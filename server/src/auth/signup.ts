@@ -1,0 +1,48 @@
+// Оюутны өөрийн бүртгэл: зөвхөн байгууллагын домэйн + имэйлээр баталгаажуулна.
+import { createHash, randomBytes } from 'node:crypto'
+import { z } from 'zod'
+import type { Config } from '../config.js'
+import type { Queryable } from '../db/database.js'
+import type { Mailer } from '../mail/mailer.js'
+import { password } from '../users/schemas.js'
+
+export const VERIFY_TTL_HOURS = 24
+export const RESEND_COOLDOWN_SEC = 60
+
+export const signupSchema = (domain: string) =>
+  z.object({
+    email: z
+      .string({ error: 'Имэйл хаягаа оруулна уу.' })
+      .trim()
+      .toLowerCase()
+      .pipe(z.email({ error: 'Имэйл хаяг буруу байна.' }))
+      .refine((v) => v.endsWith(`@${domain}`), { error: `Зөвхөн @${domain} хаягаар бүртгүүлнэ.` }),
+    full_name: z.string({ error: 'Овог, нэрээ оруулна уу.' }).trim().min(2, { error: 'Овог, нэрээ бүтэн бичнэ үү.' }).max(120),
+    student_code: z
+      .string({ error: 'Оюутны кодоо оруулна уу.' })
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z0-9]{6,12}$/, { error: 'Оюутны код 6–12 латин үсэг, тооноос бүрдэнэ.' }),
+    password,
+  })
+
+export const tokenSchema = z.object({ token: z.string({ error: 'Холбоос буруу байна.' }).min(20, { error: 'Холбоос буруу байна.' }).max(200) })
+export const emailOnlySchema = z.object({ email: z.string().trim().toLowerCase().max(200) })
+
+export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex')
+
+/** Шинэ токен үүсгэж (хуучныг солино) баталгаажуулах имэйл илгээнэ. */
+export async function issueVerification(q: Queryable, mailer: Mailer, config: Config, user: { id: number; email: string; full_name: string }) {
+  const token = randomBytes(32).toString('base64url')
+  await q.query(
+    `insert into email_verifications (user_id, token_hash, expires_at) values ($1, $2, now() + make_interval(hours => $3))
+     on conflict (user_id) do update set token_hash = excluded.token_hash, expires_at = excluded.expires_at, created_at = now()`,
+    [user.id, hashToken(token), VERIFY_TTL_HOURS],
+  )
+  const link = `${config.appUrl}/verify-email?token=${token}`
+  await mailer.send({
+    to: user.email,
+    subject: 'ДТЯУС — имэйл хаягаа баталгаажуулна уу',
+    text: `Сайн байна уу, ${user.full_name}.\n\nБүртгэлээ идэвхжүүлэхийн тулд ${VERIFY_TTL_HOURS} цагийн дотор дараах холбоосоор орно уу:\n${link}\n\nХэрэв та бүртгүүлээгүй бол энэ имэйлийг үл тооно уу.`,
+  })
+}
