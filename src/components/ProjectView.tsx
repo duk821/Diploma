@@ -97,7 +97,7 @@ export function ProjectView({ detail, onChange, onDeleted }: { detail: ProjectDe
             </Card>
           )}
           <SubmissionsCard projectId={p.id} canUpload={access.is_member} />
-          <ProtocolCard projectId={p.id} canWrite={user.role === 'secretary'} milestones={detail.milestone_scores} />
+          <ProtocolCard projectId={p.id} canWrite={user.role !== 'student'} milestones={detail.milestone_scores} />
         </>
       )}
     </div>

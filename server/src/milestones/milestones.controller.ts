@@ -4,7 +4,7 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Pu
 import { z } from 'zod'
 import { DATABASE } from '../di.js'
 import type { Database } from '../db/database.js'
-import { badRequest, notFound } from '../common/errors.js'
+import { badRequest, HttpError, notFound } from '../common/errors.js'
 import { activeYearId } from '../common/access.js'
 import { isoDate, optionalText, parseId, score, text } from '../common/validation.js'
 import { memberIds, notify } from '../notify/notify.js'
@@ -52,6 +52,30 @@ const committeeSchema = z.object({
 const slotSchema = z
   .object({ project_id: z.coerce.number().int().positive(), starts_at: z.iso.datetime({ offset: true }), ends_at: z.iso.datetime({ offset: true }), room: optionalText(100) })
   .refine((v) => v.starts_at < v.ends_at, { path: ['ends_at'], error: 'Дуусах цаг эхлэхээс хойш байна.' })
+
+const iso = z.iso.datetime({ offset: true })
+const bulkSchema = z.object({
+  slots: z
+    .array(z.object({ project_id: z.coerce.number().int().positive(), starts_at: iso.nullable(), ends_at: iso.nullable(), room: z.string().trim().max(60).nullish() }))
+    .min(1)
+    .max(300),
+  notify: z.boolean().default(false),
+})
+type BulkSlot = z.infer<typeof bulkSchema>['slots'][number]
+
+/** Илгээсэн slot-уудын дунд нэг өрөөнд (өрөөгүйг нэг өрөө гэж үзнэ) цаг давхцвал өрөөний нэрийг буцаана. */
+export function roomOverlap(slots: BulkSlot[]): string | null {
+  const timed = slots.filter((x) => x.starts_at && x.ends_at)
+  for (let i = 0; i < timed.length; i++)
+    for (let j = i + 1; j < timed.length; j++) {
+      const a = timed[i], b = timed[j]
+      const room = (x: BulkSlot) => (x.room ?? '').trim().toLowerCase()
+      if (room(a) === room(b) && new Date(a.starts_at!) < new Date(b.ends_at!) && new Date(b.starts_at!) < new Date(a.ends_at!)) return a.room?.trim() || 'өрөөгүй'
+    }
+  return null
+}
+
+const UB_WHEN = new Intl.DateTimeFormat('mn-MN', { timeZone: 'Asia/Ulaanbaatar', dateStyle: 'medium', timeStyle: 'short' })
 
 @Controller('milestones')
 export class MilestonesController {
@@ -222,6 +246,7 @@ export class MilestonesController {
   @Roles(...STAFF)
   async setSlot(@CurrentUser() user: AuthUser, @Param('id') raw: string, @Body() body: unknown) {
     const id = parseId(raw)
+    if (body && typeof body === 'object' && 'slots' in body) return this.setSlots(user, id, raw, bulkSchema.parse(body))
     const v = slotSchema.parse(body)
     await asUser(this.db, user, async (q) => {
       const p = await q.query(
@@ -235,8 +260,41 @@ export class MilestonesController {
         [id, v.project_id, v.starts_at, v.ends_at, v.room ?? null],
       )
       const ms = await q.query<{ name: string }>(`select name from milestones where id = $1`, [id])
-      const when = new Intl.DateTimeFormat('mn-MN', { timeZone: 'Asia/Ulaanbaatar', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v.starts_at))
+      const when = UB_WHEN.format(new Date(v.starts_at))
       await notify(q, await memberIds(q, v.project_id), { kind: 'schedule', title: `${ms.rows[0]?.name ?? 'Үзлэг'}: ${when}${v.room ? `, ${v.room} тоот` : ''}`, link: '/my-project' })
+    })
+    return this.schedule(user, raw)
+  }
+
+  /** /schedule хуудас: засварласан мөрүүдийг нэг дор. Цаггүй slot → хуваарийг устгана. */
+  private async setSlots(user: AuthUser, id: number, raw: string, v: z.infer<typeof bulkSchema>) {
+    for (const x of v.slots) {
+      if (!x.starts_at !== !x.ends_at) throw badRequest('Эхлэх, дуусах цагийг хоёуланг нь оруулна уу.')
+      if (x.starts_at && new Date(x.starts_at) >= new Date(x.ends_at!)) throw badRequest('Дуусах цаг эхлэхээс хойш байна.', { ends_at: 'Дуусах цаг эхлэхээс хойш байна.' })
+    }
+    if (new Set(v.slots.map((x) => x.project_id)).size !== v.slots.length) throw badRequest('Нэг төсөл давхар орсон байна.')
+    const clash = roomOverlap(v.slots)
+    if (clash) throw new HttpError(409, 'overlap', `Нэг өрөөнд (${clash}) хоёр төслийн цаг давхцаж байна.`)
+    const ids = v.slots.map((x) => x.project_id)
+    await asUser(this.db, user, async (q) => {
+      const ok = await q.query<{ n: number }>(
+        `select count(*)::int as n from projects p join milestones m on m.academic_year_id = p.academic_year_id
+          where m.id = $1 and p.id = any($2) and p.status = 'approved'`,
+        [id, ids],
+      )
+      if (ok.rows[0].n !== ids.length) throw badRequest('Энэ улирлын батлагдсан төсөлд л хуваарь ононо.')
+      // Эхлээд устгаад дахин оруулна: хоёр төслийн цагийг солих үед түр давхцал гарахгүй
+      await q.query(`delete from schedule_slots where milestone_id = $1 and project_id = any($2)`, [id, ids])
+      const ms = await q.query<{ name: string }>(`select name from milestones where id = $1`, [id])
+      for (const x of v.slots) {
+        if (!x.starts_at) continue
+        const room = x.room?.trim() || null
+        await q.query(`insert into schedule_slots (milestone_id, project_id, starts_at, ends_at, room) values ($1, $2, $3, $4, $5)`, [id, x.project_id, x.starts_at, x.ends_at, room])
+        if (v.notify) {
+          const title = `${ms.rows[0]?.name ?? 'Үзлэг'} цаг: ${UB_WHEN.format(new Date(x.starts_at))}${room ? `, ${room}` : ''}`
+          await notify(q, await memberIds(q, x.project_id), { kind: 'schedule', title, link: '/my-project' })
+        }
+      }
     })
     return this.schedule(user, raw)
   }

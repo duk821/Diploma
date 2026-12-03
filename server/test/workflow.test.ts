@@ -362,11 +362,42 @@ describe('Шүүмж, протокол, хуваарь, тайлан', () => {
     expect((await as('rev').get('/api/reviews/mine')).body.reviews).toHaveLength(1)
   })
 
-  test('W7 протоколыг зөвхөн нарийн бичиг бичнэ', async () => {
-    expect((await as('head').post(`/api/projects/${pS1}/protocol-notes`, { milestone_id: ms.insp1, note: 'x' })).status).toBe(403)
-    const res = await as('sec').post(`/api/projects/${pS1}/protocol-notes`, { milestone_id: ms.insp1, note: 'Асуулт: судалгааны арга' })
+  test('протокол: тэнхим, удирдагч, комисс бичнэ; оюутан, хамааралгүй багш 403', async () => {
+    const url = `/api/projects/${pS1}/protocol-notes`
+    expect((await as('s1').post(url, { milestone_id: ms.insp1, note: 'x' })).status).toBe(403)
+    expect((await as('t3').post(url, { milestone_id: ms.insp1, note: 'x' })).status).toBe(403)
+    expect((await as('sec').post(url, { milestone_id: ms.insp1, note: '' })).status).toBe(400)
+    const res = await as('sec').post(url, { milestone_id: ms.insp1, note: 'Асуулт: судалгааны арга' })
     expect(res.status).toBe(201)
-    expect((await as('s1').get(`/api/projects/${pS1}/protocol-notes`)).body.notes).toHaveLength(1)
+    expect((await as('t1').post(url, { milestone_id: ms.insp1, note: 'Удирдагч: тайлбар' })).status).toBe(201) // удирдагч
+    expect((await as('t2').post(url, { milestone_id: ms.insp1, note: 'Комисс: зөвлөмж' })).status).toBe(201) // комиссын дарга
+    expect((await as('s1').get(url)).status).toBe(403)
+    expect((await as('head').get(url)).body.notes).toHaveLength(3)
+  })
+
+  test('хуваарь (бөөнөөр): давхцал 409, өөр өрөө OK, эхлэх ≥ дуусах 400, цаггүй бол устгана, мэдэгдэл', async () => {
+    const url = `/api/milestones/${ms.insp2}/schedule`
+    const at = (h: string) => `2025-12-01T${h}:00+08:00`
+    const slot = (pid: number, s: string | null, e: string | null, room: string | null) => ({ project_id: pid, starts_at: s && at(s), ends_at: e && at(e), room })
+    expect((await as('s1').put(url, { slots: [slot(pS1, '09:00', '09:20', 'A')] })).status).toBe(403)
+    expect((await as('t1').put(url, { slots: [slot(pS1, '09:00', '09:20', 'A')] })).status).toBe(403)
+    expect((await as('sec').put(url, { slots: [slot(pS1, '09:20', '09:00', 'A')] })).status).toBe(400)
+    const clash = await as('sec').put(url, { slots: [slot(pS1, '09:00', '09:20', 'A'), slot(pTeam, '09:10', '09:30', ' a ')] })
+    expect(clash.status).toBe(409)
+    expect(clash.body.error.message).toMatch(/Нэг өрөөнд \(A\)/)
+    expect((await as('sec').put(url, { slots: [slot(pS1, '09:00', '09:20', null), slot(pTeam, '09:10', '09:30', null)] })).status).toBe(409)
+    const notes = async () => (await c.db.tx(ANONYMOUS, (q) => q.query<{ n: number }>(`select count(*)::int as n from notifications where kind = 'schedule'`))).rows[0].n
+    const before = await notes()
+    const ok = await as('sec').put(url, { slots: [slot(pS1, '09:00', '09:20', 'A'), slot(pTeam, '09:10', '09:30', 'B')], notify: true })
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200)
+    expect(ok.body.schedule).toHaveLength(2)
+    expect(await notes()).toBeGreaterThan(before)
+    // Цагийг солих (нэг өрөөнд) — түр давхцалгүй хадгалагдана; мэдэгдэлгүй
+    const mid = await notes()
+    expect((await as('sec').put(url, { slots: [slot(pS1, '09:20', '09:40', 'A'), slot(pTeam, '09:00', '09:20', 'A')] })).status).toBe(200)
+    expect(await notes()).toBe(mid)
+    const cleared = await as('sec').put(url, { slots: [slot(pS1, null, null, null), slot(pTeam, null, null, null)] })
+    expect(cleared.body.schedule).toHaveLength(0)
   })
 
   test('хуваарь: батлагдсан төсөлд л ононо', async () => {
@@ -807,6 +838,11 @@ describe('P8 үзлэг, хамгаалалтын бэлтгэл (logic.docx 4.8
     const d = await as('s1').get(`/api/projects/${pS1}/defense`)
     expect(d.body.suggestion.result).toBeNull()
     expect((await as('sec').post(url, { result: 'failed' })).status).toBe(400)
+    // Санал гараагүй (null) үед саналаас өөр гэж тооцохгүй; цуцлах (null) нь шийдвэрийг арилгана
+    expect((await as('sec').post(url, { result: 'passed' })).body.defense.pre_defense_result).toBe('passed')
+    const cancelled = await as('sec').post(url, { result: null })
+    expect(cancelled.status).toBe(200)
+    expect(cancelled.body.defense.pre_defense_result).toBeNull()
     const failed = await as('sec').post(url, { result: 'failed', reason: 'Бэлтгэл хангалтгүй' })
     expect(failed.body.postponed).toBe(true)
     const slot = { project_id: pS1, starts_at: '2026-01-10T09:00:00+08:00', ends_at: '2026-01-10T09:30:00+08:00', room: '401' }

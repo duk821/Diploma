@@ -174,6 +174,7 @@ export class ReviewsController {
   @Get('projects/:pid/protocol-notes')
   async notes(@CurrentUser() user: AuthUser, @Param('pid') raw: string) {
     const pid = parseId(raw)
+    if (user.role === 'student') throw forbidden('Хурлын тэмдэглэлийг багш нар, тэнхим харна.')
     const { rows } = await asUser(this.db, user, async (q) => {
       await projectAccess(q, user, pid)
       return q.query(
@@ -187,16 +188,18 @@ export class ReviewsController {
   }
 
   @Post('projects/:pid/protocol-notes')
-  @Roles('secretary')
   async addNote(@CurrentUser() user: AuthUser, @Param('pid') raw: string, @Body() body: unknown) {
     const pid = parseId(raw)
     const v = noteSchema.parse(body)
     await asUser(this.db, user, async (q) => {
-      const ok = await q.query(
-        `select 1 from projects p join milestones m on m.academic_year_id = p.academic_year_id where p.id = $1 and m.id = $2`,
-        [pid, v.milestone_id],
+      const ok = await q.query<{ allowed: boolean }>(
+        `select ($3 in ('head', 'secretary') or p.advisor_id = $4
+                 or exists (select 1 from committee_members c where c.milestone_id = m.id and c.user_id = $4)) as allowed
+           from projects p join milestones m on m.academic_year_id = p.academic_year_id where p.id = $1 and m.id = $2`,
+        [pid, v.milestone_id, user.role, user.id],
       )
       if (!ok.rows[0]) throw badRequest('Milestone энэ төслийн улиралд хамаарахгүй.')
+      if (!ok.rows[0].allowed) throw forbidden('Комиссын гишүүн, удирдагч эсвэл тэнхим тэмдэглэл хөтөлнө.')
       await q.query(`insert into protocol_notes (project_id, milestone_id, author_id, note) values ($1, $2, $3, $4)`, [pid, v.milestone_id, user.id, v.note])
     })
     return this.notes(user, raw)

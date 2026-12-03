@@ -28,7 +28,7 @@ const externalSchema = z.object({
   scores: z.array(z.object({ criterion_id: z.coerce.number().int().positive(), score, comment: z.string().trim().max(1000).default('') })).max(50),
   submit: z.boolean().default(false),
 })
-const preDefenseSchema = z.object({ result: z.enum(['passed', 'failed'], { error: 'Тэнцсэн эсвэл тэнцээгүй.' }), reason: z.string().trim().max(2000).default('') })
+const preDefenseSchema = z.object({ result: z.enum(['passed', 'failed'], { error: 'Тэнцсэн эсвэл тэнцээгүй.' }).nullable(), reason: z.string().trim().max(2000).default('') })
 const hardcopySchema = z.object({ received: z.boolean() })
 const plagiarismSchema = z.object({ pct: z.coerce.number().min(0, { error: '0–100 хооронд.' }).max(100, { error: '0–100 хооронд.' }).nullable() })
 const referenceSchema = z.object({ reference: z.string().trim().min(10, { error: 'Хамгийн багадаа 10 тэмдэгт.' }).max(8000) })
@@ -100,7 +100,7 @@ export class DefenseController {
       const m = await q.query(`select id, code, name, max_score, due_date, is_open, quorum from milestones where id = $1`, [id])
       if (!m.rows[0]) throw notFound('Үзлэг олдсонгүй.')
       const { rows } = await q.query(
-        `select p.id as project_id, t.title, (p.advisor_id = $1) as as_advisor, (${sub(CAN_EVAL)}) as can_evaluate,
+        `select p.id as project_id, t.title, (p.advisor_id = $1) as as_advisor, (select a.full_name from users a where a.id = p.advisor_id) as advisor_name, (${sub(CAN_EVAL)}) as can_evaluate,
                 coalesce((select string_agg(u.full_name, ', ' order by pm.is_leader desc) from project_members pm join users u on u.id = pm.student_id
                            where pm.project_id = p.id), '') as members,
                 (select json_build_object('id', s.id, 'version', s.version, 'created_at', s.created_at, 'late', ${LATE})
@@ -197,8 +197,14 @@ export class DefenseController {
     const v = preDefenseSchema.parse(body)
     return asUser(this.db, user, async (q) => {
       const a = await this.approved(q, user, id)
+      if (v.result === null) {
+        // Шийдвэрийг цуцална (санал руу буцна)
+        await q.query(`update project_defense set pre_defense_result = null, pre_defense_reason = null, pre_defense_by = $2, pre_defense_at = null where project_id = $1`, [id, user.id])
+        return this.loadDefense(q, a)
+      }
+      if (v.result === 'failed' && !v.reason) throw badRequest('Тэнцээгүй бол шалтгааныг бичнэ.', { reason: 'Шалтгаан бичнэ үү.' })
       const { suggestion } = await this.loadDefense(q, a)
-      if (v.result !== suggestion.result && !v.reason) {
+      if (suggestion.result !== null && v.result !== suggestion.result && !v.reason) {
         throw badRequest('Системийн саналаас өөр шийдвэрт тайлбар заавал.', { reason: 'Тайлбар бичнэ үү.' })
       }
       await q.query(
@@ -207,7 +213,13 @@ export class DefenseController {
            pre_defense_by = excluded.pre_defense_by, pre_defense_at = now()`,
         [id, v.result, v.reason || null, user.id],
       )
-      await notify(q, await memberIds(q, id), { kind: 'pre_defense', title: `Урьдчилсан хамгаалалт: ${v.result === 'passed' ? 'тэнцсэн' : 'тэнцээгүй (төгсөлт хойшилсон)'}`, body: v.reason, link: '/my-project' })
+      const to = [...(await memberIds(q, id)), ...(a.project.advisor_id ? [a.project.advisor_id] : [])]
+      await notify(q, to, {
+        kind: 'pre_defense',
+        title: v.result === 'passed' ? 'Урьдчилсан хамгаалалтад тэнцлээ' : 'Урьдчилсан хамгаалалтад тэнцээгүй тул төгсөлт хойшиллоо',
+        body: v.reason || undefined,
+        link: `/projects/${id}`,
+      })
       // Хойшилсон төслийн жинхэнэ хамгаалалтын товыг цуцална (дахин товлохыг trigger хориглоно)
       if (v.result === 'failed') {
         await q.query(`delete from schedule_slots s using milestones m where s.milestone_id = m.id and m.code = 'final_defense' and s.project_id = $1`, [id])
