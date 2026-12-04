@@ -78,7 +78,7 @@ export const NAV: Record<Role, NavGroup[]> = {
   ],
   student: [
     { items: [I.home] },
-    { title: FLOW, items: [I.registry, I.myProject, I.topics, I.evaluations, I.teachers] },
+    { title: FLOW, items: [I.registry, I.topics, I.myProject, I.evaluations, I.teachers] },
   ],
   reviewer: [{ items: [I.home] }, { title: FLOW, items: [I.evaluations, I.settings, I.teachers] }],
   admin: [{ items: [I.home] }, { title: GRADES, items: [I.users] }],
