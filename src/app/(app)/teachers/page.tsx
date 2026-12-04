@@ -13,9 +13,11 @@ const split = (s: string | null) => (s ? s.split(';').map((x) => x.trim()).filte
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 function Photo({ t, className }: { t: Teacher; className: string }) {
-  return t.has_photo ? (
+  const [failed, setFailed] = useState(false)
+  // Ачаалалт амжилтгүй бол (API дахин асаж байх үе гэх мэт) хоосон биш, нэрийн үсгээр харуулна
+  return t.has_photo && !failed ? (
     // eslint-disable-next-line @next/next/no-img-element -- cookie-той API зураг, next/image optimizer хэрэггүй
-    <img alt="" src={`/api/people/${t.id}/photo`} className={cn('shrink-0 rounded-full object-cover object-top ring-4 ring-brand-50', className)} />
+    <img alt="" src={`/api/people/${t.id}/photo`} onError={() => setFailed(true)} className={cn('shrink-0 rounded-full object-cover object-top ring-4 ring-brand-50', className)} />
   ) : (
     <Avatar name={t.full_name} className={cn('text-lg ring-4 ring-brand-50', className)} />
   )

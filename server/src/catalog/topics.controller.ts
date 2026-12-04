@@ -60,9 +60,12 @@ const STUDENT_SELECT = `
   select t.id, t.academic_year_id, t.thesis_type, t.title, t.title_en, t.problem, t.objective, t.expected_result, t.organization,
          t.status, t.created_at, tt.name as thesis_type_name, tt.min_members, tt.max_members,
          coalesce((select ol.name from org_links ol where ol.id = t.org_link_id), u.full_name) as proposed_by_name,
-         exists (select 1 from projects p join project_members m on m.project_id = p.id where p.topic_id = t.id and m.student_id = $2) as is_mine
+         exists (select 1 from projects p join project_members m on m.project_id = p.id where p.topic_id = t.id and m.student_id = $2) as is_mine,
+         t.proposed_by = $2 as is_own,
+         exists (select 1 from projects p where p.topic_id = t.id and p.status in ('submitted', 'approved')) as locked
     from topics t join thesis_types tt on tt.code = t.thesis_type join users u on u.id = t.proposed_by`
 const STUDENT_VISIBLE = `((t.status = 'open' and not exists (select 1 from projects p where p.topic_id = t.id and ${ACTIVE}))
+   or t.proposed_by = $2
    or exists (select 1 from projects p join project_members m on m.project_id = p.id where p.topic_id = t.id and m.student_id = $2))`
 
 interface TopicRow {
@@ -131,8 +134,9 @@ export class TopicsController {
     })
   }
 
+  /** Багш, оюутан санал болгоно (proposed). Оюутан хэдэн ч сэдэв оруулж, аль нэгээр нь төслийн хүсэлт гаргана. */
   @Post()
-  @Roles(...TEACHERS)
+  @Roles(...TEACHERS, 'student')
   async create(@CurrentUser() user: AuthUser, @Body() body: unknown) {
     const v = topicSchema.parse(body)
     const { rows } = await asUser(this.db, user, async (q) =>
@@ -145,7 +149,7 @@ export class TopicsController {
     return this.get(user, String(rows[0].id))
   }
 
-  /** Санал болгосон хүн эсвэл тэнхим засна. Оюутан өөрийн сэдвийг зөвхөн засвар хүссэн/татгалзсан үед засна. */
+  /** Санал болгосон хүн эсвэл тэнхим засна. Оюутан өөрийн сэдвийг хүсэлт хянагдаж/батлагдаагүй үед засна. */
   @Patch(':id')
   async update(@CurrentUser() user: AuthUser, @Param('id') raw: string, @Body() body: unknown) {
     const id = parseId(raw)
@@ -153,12 +157,8 @@ export class TopicsController {
     await asUser(this.db, user, async (q) => {
       const t = await this.editable(q, user, id)
       if (user.role === 'student') {
-        const { rows } = await q.query(
-          `select 1 from projects p join project_members m on m.project_id = p.id
-            where p.topic_id = $1 and m.student_id = $2 and p.status in ('revision_requested', 'rejected')`,
-          [t.id, user.id],
-        )
-        if (!rows[0]) throw badRequest('Сэдвээ зөвхөн тэнхим засвар хүссэн эсвэл татгалзсан үед засна.')
+        const { rows } = await q.query(`select 1 from projects where topic_id = $1 and status in ('submitted', 'approved')`, [t.id])
+        if (rows[0]) throw badRequest('Хянагдаж буй эсвэл батлагдсан хүсэлтийн сэдвийг засахгүй.')
       }
       const sets: string[] = []
       const params: unknown[] = []

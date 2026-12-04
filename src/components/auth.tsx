@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { ShieldAlert } from 'lucide-react'
-import { get, post } from '@/lib/api'
+import { ApiError, get, post } from '@/lib/api'
 import type { Role, User } from '@/lib/types'
 import { EmptyState, LoadingState } from './ui'
 
@@ -34,6 +34,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void refresh()
   }, [refresh])
+  // Cookie нь бүх tab-д нэг: өөр tab-д өөр хэрэглэгчээр нэвтэрвэл энэ tab-ыг шинэчилнэ (хүсэлт бусдын нэрээр явахаас сэргийлнэ)
+  useEffect(() => {
+    if (!user) return
+    const check = () => {
+      if (document.visibilityState !== 'visible') return
+      get<{ user: User }>('/auth/me').then(
+        (r) => r.user.id !== user.id && window.location.reload(),
+        // Сүлжээний түр алдаанд биш, зөвхөн гарсан (401) үед
+        (e) => e instanceof ApiError && e.status === 401 && window.location.reload(),
+      )
+    }
+    document.addEventListener('visibilitychange', check)
+    window.addEventListener('focus', check)
+    return () => {
+      document.removeEventListener('visibilitychange', check)
+      window.removeEventListener('focus', check)
+    }
+  }, [user])
   const logout = useCallback(async () => {
     await post('/auth/logout').catch(() => {})
     setUser(null)

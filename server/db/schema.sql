@@ -992,7 +992,7 @@ $$;
 create function trg_users_names() returns trigger language plpgsql as $$
 declare m text[];
 begin
-  if tg_op = 'INSERT' and new.first_name is null
+  if new.first_name is null
      or tg_op = 'UPDATE' and new.full_name is distinct from old.full_name
         and new.first_name is not distinct from old.first_name and new.last_name is not distinct from old.last_name then
     m := regexp_match(btrim(new.full_name), '^(\S)\.\s*(.+)$');

@@ -8,6 +8,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   reviewer: 'Шүүмжлэгч',
   secretary: 'Нарийн бичиг',
   admin: 'Системийн админ',
+  external: 'Гадны комиссын гишүүн',
 }
 
 export const PROJECT_STATUS: Record<ProjectStatus, { label: string; tone: Tone }> = {

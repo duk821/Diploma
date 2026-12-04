@@ -1,5 +1,5 @@
 // API-ийн хариуны төрлүүд (server/src-ийн SQL-тэй тохирно).
-export type Role = 'student' | 'advisor' | 'head' | 'reviewer' | 'secretary' | 'admin'
+export type Role = 'student' | 'advisor' | 'head' | 'reviewer' | 'secretary' | 'admin' | 'external'
 export type ProjectStatus = 'draft' | 'submitted' | 'revision_requested' | 'rejected' | 'approved'
 export type TopicStatus = 'proposed' | 'open' | 'taken' | 'closed'
 export type RecordStatus = 'draft' | 'submitted'
@@ -50,7 +50,12 @@ export interface AcademicYear {
   sa_min_gpa: number | string
   sa_min_exam: number
   sa_courses: string
+  secretary_id: number | null
+  review_days_before: number
+  workload_rates: Partial<Record<WorkloadKey, number>>
 }
+
+export type WorkloadKey = 'topic_discussion' | 'inspection' | 'pre_defense' | 'final_committee' | 'review' | 'chair' | 'secretary' | 'advisor'
 
 export interface ThesisType {
   code: string
@@ -84,6 +89,9 @@ export interface Topic {
   similar?: { id: number; title: string }[]
   /** Зөвхөн оюутанд: өөрийн төслийн сэдэв. */
   is_mine?: boolean
+  /** Оюутны өөрийн санал болгосон сэдэв; locked = хүсэлт хянагдаж/батлагдсан */
+  is_own?: boolean
+  locked?: boolean
   created_at: string
 }
 
@@ -136,7 +144,6 @@ export interface MilestoneScore {
   max_score: number
   points: number | null
   evaluator_count: number
-  quorum: number
   spread_pct: number | null
   divergence_pct: number
 }
@@ -162,6 +169,7 @@ export interface Criterion {
   id: number
   thesis_type: string
   name: string
+  description: string
   max_score: number
   sort_order: number
   rubric: RubricLevel[]
@@ -178,9 +186,9 @@ export interface Milestone {
   due_date: string | null
   room: string | null
   is_open: boolean
-  quorum: number
+  instructions: string
   criteria: Criterion[]
-  committee: { user_id: number; full_name: string; role: 'chair' | 'member' | 'secretary' }[]
+  committee: { user_id: number; full_name: string; role: 'chair' | 'member' | 'secretary'; external: boolean }[]
 }
 
 export interface EvaluationTask {
@@ -307,7 +315,7 @@ export type GradeStatus = 'open' | 'checked' | 'approved'
 
 export interface Gradebook {
   year: { id: number; name: string; semester: number; grade_status: GradeStatus; grade_checked_at: string | null; grade_approved_at: string | null; pass_pct: number; delta_max: number; divergence_pct: number }
-  milestones: { id: number; code: MilestoneCode; name: string; max_score: number; quorum: number }[]
+  milestones: { id: number; code: MilestoneCode; name: string; max_score: number }[]
   rows: GradeRow[]
 }
 
@@ -318,7 +326,7 @@ export interface GradeRow {
   project_id: number
   title: string
   advisor_name: string | null
-  scores: { milestone_id: number; points: number | null; evaluator_count: number; quorum: number; spread_pct: number | null }[]
+  scores: { milestone_id: number; points: number | null; evaluator_count: number; spread_pct: number | null }[]
   total_points: number
   missing_count: number
   delta: number
@@ -387,6 +395,8 @@ export interface AssignmentMilestone {
   last_submitted_at?: string | null
   points?: number | null
   evaluator_count?: number
+  /** Өмнөх үзлэгт тэнцээгүй тул энэ үзлэгт орохгүй */
+  locked?: boolean
   // багш
   projects?: number
   submitted?: number
@@ -404,6 +414,7 @@ export interface BoardRow {
   members: string
   as_advisor: boolean
   can_evaluate: boolean
+  locked: boolean
   submission: { id: number; version: number; created_at: string; late: boolean } | null
   my_status: 'none' | RecordStatus
   points: number | null
@@ -411,7 +422,7 @@ export interface BoardRow {
   postponed: boolean
 }
 export interface Board {
-  milestone: { id: number; code: MilestoneCode; name: string; max_score: number; due_date: string | null; is_open: boolean; quorum: number }
+  milestone: { id: number; code: MilestoneCode; name: string; max_score: number; due_date: string | null; is_open: boolean }
   rows: BoardRow[]
 }
 export interface SubmissionComment {
@@ -463,7 +474,7 @@ export interface Notifications {
 }
 export interface Dashboard {
   year: { id: number; name: string; semester: number; grade_status: string } | null
-  stats: { label: string; value: number | string }[]
+  stats: { label: string; value: number | string; max?: number | null }[]
   progress: { label: string; value: number; total: number | null; href: string }[]
   todo: { tone: 'accent' | 'red' | 'brand'; text: string; href: string }[]
 }

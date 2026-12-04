@@ -6,8 +6,6 @@ import { usePathname } from 'next/navigation'
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import {
   CalendarRange,
-  CalendarClock,
-  CalendarDays,
   ClipboardList,
   Contact,
   FilePenLine,
@@ -18,9 +16,7 @@ import {
   ListChecks,
   LogOut,
   Menu,
-  MessagesSquare,
   NotebookPen,
-  ShieldCheck,
   Moon,
   Settings2,
   Sheet,
@@ -48,17 +44,13 @@ interface NavGroup {
 // Нэршил ба бүлэг нь DTPMS-design.html-ийн цэстэй ижил. Одоо байгаа route-ууд л орно.
 const I = {
   home: { href: '/', label: 'Нүүр', icon: LayoutDashboard },
-  calendar: { href: '/calendar', label: 'Хуанли', icon: CalendarDays },
   tasks: { href: '/tasks', label: 'Ажлын самбар', icon: ListChecks },
-  channel: { href: '/channel', label: 'Үндсэн суваг', icon: MessagesSquare },
   registry: { href: '/registry', label: 'Төгсөгчдийн бүртгэл', icon: FilePenLine },
   myProject: { href: '/my-project', label: 'Миний төсөл', icon: FolderKanban },
   topics: { href: '/topics', label: 'Сэдвийн сан', icon: Lightbulb },
   projects: { href: '/projects', label: 'Төслүүд', icon: FolderKanban },
   evaluations: { href: '/evaluations', label: 'Үзлэг, даалгавар', icon: ClipboardList },
   notebook: { href: '/notebook', label: 'Үнэлгээний тэмдэглэл', icon: NotebookPen },
-  schedule: { href: '/schedule', label: 'Хуваарь, протокол', icon: CalendarClock },
-  readiness: { href: '/readiness', label: 'Бэлэн байдал', icon: ShieldCheck },
   gradebook: { href: '/gradebook', label: 'Дүнгийн нэгтгэл', icon: Sheet },
   reviews: { href: '/reviews', label: 'Шүүмж', icon: GraduationCap },
   settings: { href: '/settings', label: 'Үзлэгийн тохиргоо', icon: Settings2 },
@@ -69,30 +61,56 @@ const I = {
 const FLOW = 'Урсгал'
 const GRADES = 'Дүн ба тохиргоо'
 // design.html зөвхөн эрхлэгчийн цэсийг харуулна; бусад эрх нь logic.docx 2-р хэсгийн эрхээр хасагдана
+// Дүн, шүүмж нь «Үзлэг, даалгавар»-ын таб (FLOW_TABS) — хажуугийн цэсэнд гарахгүй
 const MANAGER: NavGroup[] = [
-  { items: [I.home, I.calendar, I.tasks, I.channel] },
-  { title: FLOW, items: [I.registry, I.topics, I.projects, I.evaluations, I.notebook, I.schedule, I.readiness] },
-  { title: GRADES, items: [I.gradebook, I.reviews, I.settings, I.users, I.teachers] },
+  { items: [I.home, I.tasks] },
+  { title: FLOW, items: [I.registry, I.topics, I.projects, I.evaluations, I.notebook] },
+  { title: GRADES, items: [I.settings, I.users, I.teachers] },
 ]
 
 export const NAV: Record<Role, NavGroup[]> = {
   head: MANAGER,
   secretary: MANAGER,
   advisor: [
-    { items: [I.home, I.calendar, I.channel] },
-    { title: FLOW, items: [I.topics, I.projects, I.evaluations, I.schedule] },
-    { title: GRADES, items: [I.reviews, I.teachers] },
+    { items: [I.home] },
+    { title: FLOW, items: [I.topics, I.projects, I.evaluations] },
+    { title: GRADES, items: [I.settings, I.teachers] },
   ],
   student: [
-    { items: [I.home, I.calendar, I.channel] },
+    { items: [I.home] },
     { title: FLOW, items: [I.registry, I.myProject, I.topics, I.evaluations, I.teachers] },
   ],
-  reviewer: [{ items: [I.home] }, { title: FLOW, items: [I.reviews, I.evaluations, I.teachers] }],
+  reviewer: [{ items: [I.home] }, { title: FLOW, items: [I.evaluations, I.settings, I.teachers] }],
   admin: [{ items: [I.home] }, { title: GRADES, items: [I.users] }],
+  external: [], // нэвтрэхгүй
 }
 
 
+/** «Үзлэг, даалгавар» доторх табууд; эрх нь хуудас бүрийн RoleGate-тэй ижил. */
+export const FLOW_TABS: (NavItem & { roles: Role[] })[] = [
+  { ...I.evaluations, label: 'Үзлэгүүд', roles: ['head', 'secretary', 'advisor', 'reviewer', 'student'] },
+  { ...I.gradebook, roles: ['head', 'secretary'] },
+  { ...I.reviews, roles: ['head', 'secretary', 'advisor', 'reviewer'] },
+]
+const FLOW_HREFS = FLOW_TABS.map((t) => t.href)
+
+function FlowTabs({ pathname, role }: { pathname: string; role: Role }) {
+  const tabs = FLOW_TABS.filter((t) => t.roles.includes(role))
+  if (tabs.length < 2 || !FLOW_HREFS.includes(pathname)) return null
+  return (
+    <nav aria-label="Үзлэг, даалгавар" className="mb-6 flex gap-1 overflow-x-auto rounded-lg bg-muted p-1">
+      {tabs.map((t) => (
+        <Link key={t.href} href={t.href} aria-current={pathname === t.href ? 'page' : undefined}
+          className={cn('inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-all', pathname === t.href ? 'bg-surface text-navy-950 shadow-[0_1px_3px_rgb(0_0_0/0.1)]' : 'text-slate-600 hover:text-navy-950')}>
+          <t.icon className="size-4" />{t.label}
+        </Link>
+      ))}
+    </nav>
+  )
+}
+
 function isActive(pathname: string, href: string) {
+  if (href === '/evaluations' && FLOW_HREFS.includes(pathname)) return true
   const path = href.split('?')[0]
   return pathname === path || pathname.startsWith(`${path}/`)
 }
@@ -188,6 +206,7 @@ function ThemeToggle() {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth()
+  const pathname = usePathname()
   const [open, setOpen] = useState(false)
   const [year, setYear] = useState<string | null>(null)
   // Cookie байсан ч session хүчингүй (хугацаа дууссан, эрх өөрчлөгдсөн) → нэвтрэх хуудас.
@@ -249,7 +268,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
       <main className="pt-[60px] lg:pl-[240px]">
-        <div className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 lg:py-8">{children}</div>
+        <div className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 lg:py-8">{user && <FlowTabs pathname={pathname} role={user.role} />}{children}</div>
       </main>
     </div>
   )

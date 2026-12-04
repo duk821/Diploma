@@ -47,6 +47,8 @@ const eq = (name, a, b) => (JSON.stringify(a) === JSON.stringify(b) ? ok(name) :
 // ------------------------------------------------------------------ schema
 try {
   await db.exec(readFileSync(join(here, 'schema.sql'), 'utf8'))
+  await db.exec(readFileSync(join(here, 'migrations', '008_stage_gate.sql'), 'utf8'))
+  await db.exec(readFileSync(join(here, 'migrations', '009_stage_gate_chain.sql'), 'utf8'))
   ok('schema.sql алдаагүй үүслээ')
 } catch (e) {
   bad('schema.sql', e.message)
@@ -164,8 +166,12 @@ await expectOk('оюутан PDF материал оруулна', () =>
 for (const t of [T2, T3]) await q(`insert into committee_members (milestone_id, user_id) values ($1,$2)`, [ms.insp1, t])
 await expectErr('комисст ороогүй багш үнэлэхгүй', () =>
   q(`insert into evaluations (project_id, milestone_id, evaluator_id) values ($1,$2,$3)`, [P.id, ms.insp1, T4]), /комисст/)
+await expectErr('I үзлэгт тэнцээгүй (оноогүй) төслийг II үзлэгт үнэлэхгүй', () =>
+  q(`insert into evaluations (project_id, milestone_id, evaluator_id) values ($1,$2,$3)`, [P.id, ms.insp2, HEAD]), /тэнцээгүй/)
+await expectErr('I үзлэгт тэнцээгүй төсөл II үзлэгт материал оруулахгүй', () =>
+  q(`insert into submissions (project_id, milestone_id, uploaded_by, file_name, storage_key, mime_type, size_bytes) values ($1,$2,$3,'i2.pdf','k5','application/pdf',100)`, [P.id, ms.insp2, S1]), /тэнцээгүй/)
 await expectOk('тэнхимийн эрхлэгч комисст ороогүй ч үнэлнэ', async () => {
-  const e = await one(`insert into evaluations (project_id, milestone_id, evaluator_id) values ($1,$2,$3) returning id`, [P.id, ms.insp2, HEAD])
+  const e = await one(`insert into evaluations (project_id, milestone_id, evaluator_id) values ($1,$2,$3) returning id`, [P.id, ms.insp1, HEAD])
   await q(`delete from evaluations where id=$1`, [e.id])
 })
 
@@ -190,8 +196,8 @@ eq('ноорог үнэлгээ онооны тооцоонд орохгүй', N
 await q(`update evaluations set status='submitted' where id=$1`, [E3])
 const i1 = await one(`select points, evaluator_count from v_milestone_scores where project_id=$1 and code='insp1'`, [P.id])
 eq('I үзлэг: 59+60+58 / 180 × 10 = 9.83 (тэнхимийн Excel-тэй ижил)', [Number(i1.points), i1.evaluator_count], [9.83, 3])
-const i1q = await one(`select quorum, spread_pct from v_milestone_scores where project_id=$1 and code='insp1'`, [P.id])
-eq('квор (анхдагч 2) ба зөрүү = (60−58)/60 = 3.3%', [i1q.quorum, Number(i1q.spread_pct)], [2, 3.3])
+const i1q = await one(`select spread_pct from v_milestone_scores where project_id=$1 and code='insp1'`, [P.id])
+eq('зөрүү = (60−58)/60 = 3.3%', Number(i1q.spread_pct), 3.3)
 
 await expectErr('илгээсэн үнэлгээг багш ноорог болгохгүй', () => as(T3, 'advisor', () => q(`update evaluations set status='draft' where id=$1`, [E3])), /эрхгүй/)
 await q(`update milestones set is_open=false where id=$1`, [ms.insp1])
@@ -202,10 +208,15 @@ eq('онооны засвар нарийн бичгийн нэрээр ауди�
 
 // ------------------------------------------------------------------ final defense (4 гишүүн, 40 оноо)
 for (const t of [T2, T3, T4, HEAD]) await q(`insert into committee_members (milestone_id, user_id) values ($1,$2)`, [ms.final_defense, t])
+await expectErr('урьдчилсан хамгаалалтад тэнцээгүй (оноогүй) төслийг жинхэнэ хамгаалалтад үнэлэхгүй', () =>
+  q(`insert into evaluations (project_id, milestone_id, evaluator_id) values ($1,$2,$3)`, [P.id, ms.final_defense, T2]), /тэнцээгүй/)
+// Доорх онооны тооцооны шалгалтад л үе шатны дарааллыг түр унтраана
+await q(`alter table evaluations disable trigger evaluations_stage_gate`)
 for (const [t, s] of [[T2, [9, 9, 9, 9, 9, 9]], [T3, [10, 9, 9, 9, 9, 9]], [T4, [9, 9, 9, 9, 9, 9]], [HEAD, [10, 9, 9, 9, 9, 9]]]) {
   const e = await evaluate(t, 'final_defense', s)
   await q(`update evaluations set status='submitted' where id=$1`, [e])
 }
+await q(`alter table evaluations enable trigger evaluations_stage_gate`)
 eq('Жинхэнэ хамгаалалт: 218 / 240 × 40 = 36.33 (тэнхимийн Excel-тэй ижил)',
   Number((await one(`select points from v_milestone_scores where project_id=$1 and code='final_defense'`, [P.id])).points), 36.33)
 
@@ -226,6 +237,11 @@ eq('нийт = 9.83 + 36.33 + 9.30 = 55.46 / 100, дутуу 3 milestone', [Numb
 for (const code of ['insp2', 'insp3', 'pre_defense']) {
   crit[code] = [(await one(`insert into criteria (milestone_id, thesis_type, name, max_score, sort_order) values ($1,'analysis_design','Ш1',10,1) returning id`, [ms[code]])).id]
 }
+await expectErr('II үзлэгт тэнцээгүй (оноогүй) төслийг III үзлэгт үнэлэхгүй', () =>
+  q(`insert into evaluations (project_id, milestone_id, evaluator_id) values ($1,$2,$3)`, [P.id, ms.insp3, T1]), /тэнцээгүй/)
+await expectErr('III үзлэгт тэнцээгүй (оноогүй) төслийг урьдчилсан хамгаалалтад үнэлэхгүй', () =>
+  q(`insert into evaluations (project_id, milestone_id, evaluator_id) values ($1,$2,$3)`, [P.id, ms.pre_defense, T1]), /тэнцээгүй/)
+// I үзлэг 9.83/10 ≥ 60% → II; II 8/10 → III; III 9/10 → урьдчилсан хамгаалалт (доорх давталт)
 for (const [code, score] of [['insp2', 8], ['insp3', 9], ['pre_defense', 5]]) {
   const e = await evaluate(T1, code, [score])
   await q(`update evaluations set status='submitted' where id=$1`, [e])
@@ -246,8 +262,7 @@ eq('Δ = +2 → G = round(88.46) = 88, үсэг B+', [Number(g.delta), g.final_p
 
 const status = async () => (await one(`select grade_status from academic_years where id=$1`, [YEAR])).grade_status
 await q(`update academic_years set grade_status='checked' where id=$1`, [YEAR])
-await expectErr('R4: тулгасан үед үе шатны жин өөрчлөгдөхгүй', () => q(`update milestones set max_score=15 where id=$1`, [ms.insp2]), /жин, квор/)
-await expectErr('R4: тулгасан үед квор өөрчлөгдөхгүй', () => q(`update milestones set quorum=3 where id=$1`, [ms.insp2]), /жин, квор/)
+await expectErr('R4: тулгасан үед үе шатны жин өөрчлөгдөхгүй', () => q(`update milestones set max_score=15 where id=$1`, [ms.insp2]), /жин/)
 await expectErr('тулгасан үед θ өөрчлөгдөхгүй', () => q(`update academic_years set pass_pct=50 where id=$1`, [YEAR]), /θ/)
 await expectOk('тулгасан үед хугацаа өөрчилж болно', () => q(`update milestones set due_date='2026-01-10' where id=$1`, [ms.insp2]))
 await q(`insert into committee_members (milestone_id, user_id) values ($1,$2)`, [ms.insp2, T2])

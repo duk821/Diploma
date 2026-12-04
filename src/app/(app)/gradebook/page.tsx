@@ -147,7 +147,7 @@ function StepsCard({ data, onChange }: { data: Gradebook; onChange: (g: Gradeboo
         </div>
         <p className="w-full text-xs text-slate-500">
           {status === 'open' && user.role === 'head' && 'Нарийн бичиг тулгаж шалгасны дараа батална. '}
-          {status === 'checked' && 'Тулгасны дараа оноо өөрчлөгдвөл тулгалт автоматаар цуцлагдана; үе шатны жин, квор түгжээтэй. '}
+          {status === 'checked' && 'Тулгасны дараа оноо өөрчлөгдвөл тулгалт автоматаар цуцлагдана; үе шатны жин түгжээтэй. '}
           Сургалтын албаны файлыг дүн батлагдсаны дараа гаргана. Батлагдсан дүнд хамаарах үнэлгээ, шүүмж, тохируулга түгжигдэнэ.
         </p>
       </div>
@@ -212,8 +212,8 @@ function Summary({ data, rows, onAdjust }: { data: Gradebook; rows: GradeRow[]; 
                           >
                             {formatScore(s.points)}
                           </span>
-                          <span className={cn('block text-[10px]', s.evaluator_count < s.quorum ? 'text-accent-600' : 'text-slate-400')}>
-                            {s.evaluator_count} багш{s.evaluator_count < s.quorum && ` / квор ${s.quorum}`}
+                          <span className="block text-[10px] text-slate-400">
+                            {s.evaluator_count} багш
                           </span>
                         </>
                       )}

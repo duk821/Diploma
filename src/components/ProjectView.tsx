@@ -350,7 +350,7 @@ function ScoresCard({ detail }: { detail: ProjectDetail }) {
       <CardHeader title="Оноо" description={`Нийт ${formatScore(p.total_points)} / ${formatScore(p.max_points)}${p.missing_count ? ` · ${p.missing_count} үе шат дутуу` : ''}`} />
       <Table>
         <thead>
-          <tr><Th>Үе шат</Th><Th className="text-right">Дээд</Th><Th className="text-right">Оноо</Th><Th className="text-right">Үнэлэгч / квор</Th><Th className="text-right">Зөрүү</Th></tr>
+          <tr><Th>Үе шат</Th><Th className="text-right">Дээд</Th><Th className="text-right">Оноо</Th><Th className="text-right">Үнэлэгч</Th><Th className="text-right">Зөрүү</Th></tr>
         </thead>
         <tbody>
           {detail.milestone_scores.map((m) => (
@@ -359,8 +359,7 @@ function ScoresCard({ detail }: { detail: ProjectDetail }) {
               <Td className="text-right tabular">{formatScore(m.max_score)}</Td>
               <Td className="text-right tabular font-medium">{formatScore(m.points)}</Td>
               <Td className="text-right tabular">
-                {m.evaluator_count} / {m.quorum}
-                {m.evaluator_count > 0 && m.evaluator_count < m.quorum && <Badge tone="amber" className="ml-2">Квор хүрээгүй</Badge>}
+                {m.evaluator_count}
               </Td>
               <Td className="text-right tabular">
                 {m.spread_pct === null ? '—' : `${formatScore(m.spread_pct)}%`}
@@ -481,10 +480,11 @@ export function SubmissionsCard({ projectId, canUpload, milestone }: { projectId
 
   async function upload() {
     const file = fileRef.current?.files?.[0]
-    if (!file || !milestoneId) return
+    if (!milestoneId) return
     const ok = await run(
       'upload',
       async () => {
+        if (!file) throw new Error('Илгээх файлаа сонгоно уу.')
         if (!MIME.includes(file.type)) throw new Error('Зөвхөн PDF, DOCX, PPTX файл илгээнэ.')
         if (file.size > 20 * 1024 * 1024) throw new Error('Файл 20 MB-аас ихгүй байна.')
         const u = await post<{ upload_url: string; storage_key: string }>(`/projects/${projectId}/submissions/upload-url`, {

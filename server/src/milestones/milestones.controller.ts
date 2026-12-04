@@ -21,10 +21,8 @@ const milestoneFields = {
   start_date: isoDate.nullable().optional(),
   due_date: isoDate.nullable().optional(),
   room: optionalText(100),
-  quorum: z.coerce.number().int().min(1, { error: '1-ээс багагүй.' }).max(20).optional(),
+  instructions: z.string().trim().max(4000).optional(),
 }
-/** Анхдагч квор (logic.docx 5.3): үзлэг 2, жинхэнэ хамгаалалт 3, шүүмж 1. */
-const DEFAULT_QUORUM: Record<string, number> = { final_defense: 3, review: 1 }
 const createMilestone = z.object(milestoneFields)
 const updateMilestone = z
   .object({ ...milestoneFields, is_open: z.boolean() })
@@ -34,8 +32,9 @@ const updateMilestone = z
 const criterionSchema = z.object({
   thesis_type: z.string().min(1, { error: 'Дипломын төрлийг сонгоно уу.' }),
   name: text(300),
+  description: z.string().trim().max(4000).default(''),
   max_score: score.refine((v) => v > 0, { error: '0-ээс их байна.' }),
-  sort_order: z.coerce.number().int().min(1).max(50),
+  sort_order: z.coerce.number().int().min(1).max(50).optional(),
 })
 const rubricSchema = z.object({
   levels: z
@@ -87,12 +86,12 @@ export class MilestonesController {
     const { rows } = await asUser(this.db, user, async (q) =>
       q.query(
         `select m.*,
-                coalesce((select json_agg(json_build_object('id', c.id, 'thesis_type', c.thesis_type, 'name', c.name, 'max_score', c.max_score,
+                coalesce((select json_agg(json_build_object('id', c.id, 'thesis_type', c.thesis_type, 'name', c.name, 'description', c.description, 'max_score', c.max_score,
                                                              'sort_order', c.sort_order,
                                                              'rubric', coalesce((select json_agg(r order by r.max_score desc) from rubric_levels r where r.criterion_id = c.id), '[]'))
                                            order by c.thesis_type, c.sort_order)
                             from criteria c where c.milestone_id = m.id), '[]') as criteria,
-                coalesce((select json_agg(json_build_object('user_id', u.id, 'full_name', u.full_name, 'role', cm.role) order by cm.role, u.full_name)
+                coalesce((select json_agg(json_build_object('user_id', u.id, 'full_name', u.full_name, 'role', cm.role, 'external', u.role = 'external') order by cm.role, u.full_name)
                             from committee_members cm join users u on u.id = cm.user_id where cm.milestone_id = m.id), '[]') as committee
            from milestones m where m.academic_year_id = $1 order by m.sort_order`,
         [rawYear ? parseId(rawYear) : await activeYearId(q)],
@@ -108,9 +107,9 @@ export class MilestonesController {
     const v = createMilestone.parse(body)
     const { rows } = await asUser(this.db, user, async (q) =>
       q.query(
-        `insert into milestones (academic_year_id, code, name, sort_order, max_score, start_date, due_date, room, quorum)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning *`,
-        [await activeYearId(q), v.code, v.name, v.sort_order, v.max_score, v.start_date ?? null, v.due_date ?? null, v.room ?? null, v.quorum ?? DEFAULT_QUORUM[v.code] ?? 2],
+        `insert into milestones (academic_year_id, code, name, sort_order, max_score, start_date, due_date, room)
+         values ($1, $2, $3, $4, $5, $6, $7, $8) returning *`,
+        [await activeYearId(q), v.code, v.name, v.sort_order, v.max_score, v.start_date ?? null, v.due_date ?? null, v.room ?? null],
       ),
     )
     return { milestone: rows[0] }
@@ -124,7 +123,17 @@ export class MilestonesController {
     const sets: string[] = []
     const params: unknown[] = []
     for (const [key, value] of Object.entries(v)) sets.push(`${key} = $${params.push(value ?? null)}`)
-    const { rows } = await asUser(this.db, user, (q) => q.query(`update milestones set ${sets.join(', ')} where id = $${params.push(id)} returning *`, params))
+    const { rows } = await asUser(this.db, user, async (q) => {
+      if (v.max_score !== undefined) {
+        const g = await q.query<{ locked: boolean }>(
+          `select y.grade_status <> 'open' and m.max_score <> $2 as locked
+             from milestones m join academic_years y on y.id = m.academic_year_id where m.id = $1`,
+          [id, v.max_score],
+        )
+        if (g.rows[0]?.locked) throw new HttpError(409, 'grades_locked', 'Дүн тулгагдсан эсвэл батлагдсан тул үе шатны оноог өөрчлөхгүй. Эрхлэгч эхлээд дүнг дахин нээнэ.')
+      }
+      return q.query(`update milestones set ${sets.join(', ')} where id = $${params.push(id)} returning *`, params)
+    })
     if (!rows[0]) throw notFound('Milestone олдсонгүй.')
     return { milestone: rows[0] }
   }
@@ -138,13 +147,13 @@ export class MilestonesController {
       const m = await q.query<{ code: string }>(`select code from milestones where id = $1`, [id])
       if (!m.rows[0]) throw notFound('Milestone олдсонгүй.')
       if (m.rows[0].code === 'review') throw badRequest('Шүүмжийг хувиар үнэлдэг тул шалгуур нэмэхгүй.')
-      return q.query(`insert into criteria (milestone_id, thesis_type, name, max_score, sort_order) values ($1, $2, $3, $4, $5) returning *`, [
-        id,
-        v.thesis_type,
-        v.name,
-        v.max_score,
-        v.sort_order,
-      ])
+      // Дараалал өгөөгүй бол тухайн төрлийн сүүлийнхийн дараа
+      return q.query(
+        `insert into criteria (milestone_id, thesis_type, name, description, max_score, sort_order)
+         values ($1, $2, $3, $4, $5, coalesce($6, (select coalesce(max(sort_order), 0) + 1 from criteria where milestone_id = $1 and thesis_type = $2)))
+         returning *`,
+        [id, v.thesis_type, v.name, v.description, v.max_score, v.sort_order ?? null],
+      )
     })
     return { criterion: rows[0] }
   }
@@ -153,12 +162,18 @@ export class MilestonesController {
   @Roles(...STAFF)
   async updateCriterion(@CurrentUser() user: AuthUser, @Param('cid') raw: string, @Body() body: unknown) {
     const id = parseId(raw)
-    const v = criterionSchema.omit({ thesis_type: true }).partial().parse(body)
+    const v = criterionSchema.omit({ thesis_type: true, description: true }).extend({ description: z.string().trim().max(4000) }).partial().parse(body)
     if (!Object.keys(v).length) throw badRequest('Өөрчлөх талбар алга.')
     const sets: string[] = []
     const params: unknown[] = []
     for (const [key, value] of Object.entries(v)) sets.push(`${key} = $${params.push(value)}`)
-    const { rows } = await asUser(this.db, user, (q) => q.query(`update criteria set ${sets.join(', ')} where id = $${params.push(id)} returning *`, params))
+    const { rows } = await asUser(this.db, user, async (q) => {
+      if (v.max_score !== undefined) {
+        const used = await q.query(`select 1 from evaluation_scores s join criteria c on c.id = s.criterion_id where c.id = $1 and c.max_score <> $2 limit 1`, [id, v.max_score])
+        if (used.rows[0]) throw new HttpError(409, 'criterion_scored', 'Оноо өгөгдсөн шалгуурын дээд оноог өөрчлөхгүй.')
+      }
+      return q.query(`update criteria set ${sets.join(', ')} where id = $${params.push(id)} returning *`, params)
+    })
     if (!rows[0]) throw notFound('Шалгуур олдсонгүй.')
     return { criterion: rows[0] }
   }
@@ -171,7 +186,7 @@ export class MilestonesController {
     const id = parseId(raw)
     await asUser(this.db, user, async (q) => {
       const used = await q.query(`select 1 from evaluation_scores where criterion_id = $1 limit 1`, [id])
-      if (used.rows[0]) throw badRequest('Энэ шалгуураар оноо өгсөн тул устгах боломжгүй.')
+      if (used.rows[0]) throw new HttpError(409, 'criterion_scored', 'Оноо өгөгдсөн шалгуурыг устгах боломжгүй.')
       const { rows } = await q.query(`delete from criteria where id = $1 returning id`, [id])
       if (!rows[0]) throw notFound('Шалгуур олдсонгүй.')
     })
@@ -220,8 +235,13 @@ export class MilestonesController {
         )
         if (ok.rows[0].n !== members.length) throw badRequest('Комисст зөвхөн идэвхтэй багш, эрхлэгч, шүүмжлэгч, нарийн бичиг орно.')
       }
-      await q.query(`delete from committee_members where milestone_id = $1`, [id])
+      const before = new Set((await q.query<{ user_id: number }>(`select user_id from committee_members where milestone_id = $1`, [id])).rows.map((r) => Number(r.user_id)))
+      // Гадны гишүүдийг тусад нь (externals) удирдана — энд хасагдахгүй
+      await q.query(`delete from committee_members where milestone_id = $1 and user_id not in (select user_id from external_links)`, [id])
       for (const x of members) await q.query(`insert into committee_members (milestone_id, user_id, role) values ($1, $2, $3)`, [id, x.user_id, x.role])
+      const added = members.map((x) => x.user_id).filter((u) => !before.has(u))
+      const name = (await q.query<{ name: string }>(`select name from milestones where id = $1`, [id])).rows[0].name
+      await notify(q, added, { kind: 'schedule', title: `Таныг «${name}»-ийн комисст орууллаа`, link: '/evaluations' })
     })
     return this.list(user)
   }

@@ -43,7 +43,7 @@ await db.tx({ userId: null, role: 'secretary' }, async (q) => {
      on conflict (name, semester) do update set is_active = true returning id`,
   )
   const yearId = year.rows[0].id
-  // Анхны онооны бүтэц ба квор: logic.docx 5.3 (10/10/10/20/10/40; квор үзлэг 2, жинхэнэ хамгаалалт 3, шүүмж 1)
+  // Анхны онооны бүтэц: logic.docx 5.3 (10/10/10/20/10/40)
   const milestones: [string, string, number, number, string][] = [
     ['insp1', 'I үзлэг', 1, 10, '2025-11-07'],
     ['insp2', 'II үзлэг', 2, 10, '2025-11-28'],
@@ -54,9 +54,9 @@ await db.tx({ userId: null, role: 'secretary' }, async (q) => {
   ]
   for (const [code, name, order, max, due] of milestones) {
     await q.query(
-      `insert into milestones (academic_year_id, code, name, sort_order, max_score, due_date, quorum)
-       values ($1, $2, $3, $4, $5, $6, $7) on conflict (academic_year_id, code) do nothing`,
-      [yearId, code, name, order, max, due, code === 'final_defense' ? 3 : code === 'review' ? 1 : 2],
+      `insert into milestones (academic_year_id, code, name, sort_order, max_score, due_date)
+       values ($1, $2, $3, $4, $5, $6) on conflict (academic_year_id, code) do nothing`,
+      [yearId, code, name, order, max, due],
     )
   }
 })

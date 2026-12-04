@@ -16,8 +16,8 @@ export async function loadTaskBoard(q: Queryable, manager: string) {
               (select count(*)::int from projects where academic_year_id = $1 and status in ('submitted', 'revision_requested')) as pending,
               (select count(*)::int from v_student_grades where academic_year_id = $1 and not postponed) as grades,
               (select count(*)::int from v_student_grades where academic_year_id = $1 and final_points is not null) as graded`, [year.id]),
-    q.query<{ id: number; code: string; name: string; dated: boolean; quorum: number; committee: number; rubrics: boolean; eligible: number; scheduled: number; elapsed: number; protocols: number; evaluated: number; short: number }>(
-      `select m.id, m.code, m.name, m.due_date is not null as dated, m.quorum,
+    q.query<{ id: number; code: string; name: string; dated: boolean; committee: number; rubrics: boolean; eligible: number; scheduled: number; elapsed: number; protocols: number; evaluated: number; short: number }>(
+      `select m.id, m.code, m.name, m.due_date is not null as dated,
               (select count(*)::int from committee_members cm where cm.milestone_id = m.id) as committee,
               exists (select 1 from criteria c join rubric_levels l on l.criterion_id = c.id where c.milestone_id = m.id)
                 and not exists (select 1 from criteria c where c.milestone_id = m.id
@@ -26,7 +26,7 @@ export async function loadTaskBoard(q: Queryable, manager: string) {
               count(p.id) filter (where clock.elapsed)::int as elapsed,
               count(p.id) filter (where clock.elapsed and exists (select 1 from protocol_notes n where n.milestone_id = m.id and n.project_id = p.id))::int as protocols,
               count(p.id) filter (where s.evaluator_count > 0)::int as evaluated,
-              count(p.id) filter (where clock.elapsed and coalesce(s.evaluator_count, 0) < m.quorum)::int as short
+              count(p.id) filter (where clock.elapsed and coalesce(s.evaluator_count, 0) = 0)::int as short
          from milestones m left join projects p on p.academic_year_id = m.academic_year_id and p.status = 'approved'
           and (m.code <> 'final_defense' or not project_postponed(p.id))
          left join v_milestone_scores s on s.project_id = p.id and s.milestone_id = m.id
@@ -50,7 +50,7 @@ export async function loadTaskBoard(q: Queryable, manager: string) {
          left join reviews r on r.project_id = p.id
          left join milestones fm on fm.academic_year_id = p.academic_year_id and fm.code = 'final_defense'
          left join schedule_slots fs on fs.milestone_id = fm.id and fs.project_id = p.id
-         cross join lateral (select (fs.starts_at at time zone 'Asia/Ulaanbaatar')::date - 3 as day) deadline
+         cross join lateral (select (fs.starts_at at time zone 'Asia/Ulaanbaatar')::date - y.review_days_before as day) deadline
         where p.academic_year_id = $1 and p.status = 'approved' order by p.id`, [year.id]),
     q.query<{ id: number; full_name: string }>(`select id, full_name from users where is_active and role in ('advisor', 'head') order by full_name, id`),
     q.query<{ id: number; full_name: string; minutes: number; scheduled: number; unscheduled: number }>(

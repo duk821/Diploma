@@ -7,7 +7,7 @@ import { get } from '@/lib/api'
 import { useAsync } from '@/lib/useAsync'
 import { formatDate } from '@/lib/utils'
 
-type Milestone = { id: number; code: string; name: string; dated: boolean; quorum: number; committee: number; rubrics: boolean; eligible: number; scheduled: number; elapsed: number; protocols: number; evaluated: number; short: number }
+type Milestone = { id: number; code: string; name: string; dated: boolean; committee: number; rubrics: boolean; eligible: number; scheduled: number; elapsed: number; protocols: number; evaluated: number; short: number }
 type ReviewTiming = 'on_time' | 'late' | 'missing' | 'unscheduled'
 const REVIEW_TIMING: Record<ReviewTiming, [string, Tone]> = {
   on_time: ['Хугацаандаа', 'green'], late: ['Хоцорсон', 'red'], missing: ['Илгээгээгүй', 'amber'], unscheduled: ['Товгүй', 'slate'],
@@ -54,9 +54,9 @@ function tasks(data: Board) {
   const ready = passed.filter((p) => p.reviewed && p.reference && p.documents).length
   const scheduled = sum(stages, 'scheduled')
   const protocol = sum(stages, 'protocols')
-  const committees = stages.filter((m) => m.committee >= m.quorum).length
+  const committees = stages.filter((m) => m.committee > 0).length
   const finalScheduled = final?.scheduled ?? 0
-  const finalCommittee = !!final && final.committee >= final.quorum
+  const finalCommittee = !!final && final.committee > 0
   const approved = data.year.grade_status === 'approved'
 
   return [
@@ -67,21 +67,21 @@ function tasks(data: Board) {
       tracked('Оюутны ажлын хуваарийг удирдагчаар батлуулах', `${plans}/${projects.length} төлөвлөгөө батлагдсан`, '/projects?status=approved', plans, projects.length),
     ] },
     { title: 'Явцын үзлэг', description: 'I–III үзлэг, урьдчилсан хамгаалалт', items: [
-      tracked('Явцын үзлэгийн хуваарь товлох', stages.map((m) => `${m.name}: ${m.scheduled}/${m.eligible}`).join(' · ') || 'Үе шат тохируулаагүй', '/schedule', scheduled, sum(stages, 'eligible')),
-      tracked('Үзлэгт суух багшийг товлож хуваарь хүргэх', stages.map((m) => `${m.name}: ${m.committee} багш (квор ${m.quorum})`).join(' · ') || 'Үе шат тохируулаагүй', '/settings', committees, 4),
+      tracked('Явцын үзлэгийн хуваарь товлох', stages.map((m) => `${m.name}: ${m.scheduled}/${m.eligible}`).join(' · ') || 'Үе шат тохируулаагүй', '/settings', scheduled, sum(stages, 'eligible')),
+      tracked('Үзлэгт суух багшийг товлож хуваарь хүргэх', stages.map((m) => `${m.name}: ${m.committee} багш`).join(' · ') || 'Үе шат тохируулаагүй', '/settings', committees, 4),
       tracked('Үнэлгээний үнэлэмжийн хуудас (рубрик) бэлдэх', `${rubrics}/4 үе шатанд рубрик тохирсон`, '/settings', rubrics, 4),
-      tracked('Үзлэгийн үеэр протокол хөтлөх', `${protocol}/${sum(stages, 'elapsed')} өнгөрсөн үзлэгийн протокол`, '/schedule', protocol, sum(stages, 'elapsed')),
+      tracked('Үзлэгийн үеэр протокол хөтлөх', `${protocol}/${sum(stages, 'elapsed')} өнгөрсөн үзлэгийн протокол`, '/projects', protocol, sum(stages, 'elapsed')),
       tracked('Үзлэгийн үнэлгээг нэгтгэх', `${sum(stages, 'evaluated')}/${sum(stages, 'eligible')} төслийн үзлэг үнэлэгдсэн`, '/gradebook', sum(stages, 'evaluated'), sum(stages, 'eligible'), true),
     ] },
     { title: 'Жинхэнэ хамгаалалт', description: 'Шүүмж, тодорхойлолт, комисс', items: [
-      tracked('Жинхэнэ хамгаалалтын хуваарь, комиссыг томилох', final ? `Комисс ${final.committee} гишүүн (квор ${final.quorum}) · ${finalScheduled}/${passed.length} хуваарьтай` : 'Үе шат тохируулаагүй', '/schedule', Math.min(finalScheduled, passed.length) + Number(finalCommittee), passed.length ? passed.length + 1 : 0),
+      tracked('Жинхэнэ хамгаалалтын хуваарь, комиссыг томилох', final ? `Комисс ${final.committee} гишүүн · ${finalScheduled}/${passed.length} хуваарьтай` : 'Үе шат тохируулаагүй', '/settings', Math.min(finalScheduled, passed.length) + Number(finalCommittee), passed.length ? passed.length + 1 : 0),
       tracked('Шүүмж бичих хүмүүсийг товлож ажлыг хүргүүлэх', `${assigned}/${passed.length} төсөлд шүүмжлэгч томилогдсон`, '#reviewer-suggestions', assigned, passed.length),
       tracked('Шүүмжийг хамгаалалтаас 3 өдрийн өмнө илгээх', reviewDetail, '#defense-readiness', onTime, passed.length),
       tracked('Удирдагчийн тодорхойлолт гаргуулах', `${references}/${passed.length} тодорхойлолт бүртгэгдсэн`, '#defense-readiness', references, passed.length),
       tracked('Өмнөх үзлэгийн дүнг нэгтгэж урьдчилсан шийдвэр гаргах', `${decisions}/${projects.length} төслийн шийдвэр бүртгэгдсэн`, '/projects?status=approved', decisions, projects.length),
       task('Жинхэнэ хамгаалалтын үнэлгээний хуудас бэлдэх', final?.rubrics ? 'Комиссын рубрик бэлэн' : 'Комиссын рубрик хараахан бэлэн болоогүй', '/settings', 'auto'),
       tracked('Жинхэнэ хамгаалалтын бэлтгэлийн жагсаалт', `${ready}/${passed.length} төсөл бэлэн`, '#defense-readiness', ready, passed.length),
-      tracked('Жинхэнэ хамгаалалтын протокол бичих', final?.elapsed ? `${final.protocols}/${final.elapsed} протокол` : 'Хамгаалалт болоогүй байна', '/schedule', final?.protocols ?? 0, final?.elapsed ?? 0),
+      tracked('Жинхэнэ хамгаалалтын протокол бичих', final?.elapsed ? `${final.protocols}/${final.elapsed} протокол` : 'Хамгаалалт болоогүй байна', '/projects', final?.protocols ?? 0, final?.elapsed ?? 0),
     ] },
     { title: 'Дүн ба тайлан', description: 'Батлах, сургалтын алба, цагийн тооцоо', items: [
       approved ? task('Дүн нэгтгэж танилцуулах (эрхлэгч батлах)', `${s.graded} оюутны эцсийн дүн батлагдсан`, '/gradebook', 'done')
@@ -123,8 +123,8 @@ function TaskBoard() {
       </CardBody></Card>
       <Card><CardHeader title="Анхаарах зүйл" /><CardBody className="space-y-2">
         {warnings.length ? warnings.map((m) => <Notice key={m.id} tone="amber">
-          <Link href="/gradebook" className="underline">{m.name}: хугацаа өнгөрсөн {m.short} төсөлд квор хүрээгүй</Link>
-        </Notice>) : <p className="text-sm text-slate-500">Хугацаа өнгөрсөн үзлэгт квор хүрээгүй төсөл алга.</p>}
+          <Link href="/gradebook" className="underline">{m.name}: хугацаа өнгөрсөн {m.short} төсөл үнэлгээгүй</Link>
+        </Notice>) : <p className="text-sm text-slate-500">Хугацаа өнгөрсөн үзлэгт үнэлгээгүй төсөл алга.</p>}
       </CardBody></Card>
     </div>
     <div className="grid gap-4 lg:grid-cols-2">

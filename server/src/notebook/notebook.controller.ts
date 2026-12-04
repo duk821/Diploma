@@ -51,7 +51,6 @@ interface Milestone {
   code: string
   name: string
   max_score: number
-  quorum: number
   due_date: string | null
   room: string | null
   academic_year_id: number
@@ -65,7 +64,7 @@ const COMMITTEE_LABEL: Record<string, string> = { chair: 'Комиссын да�
 export class NotebookController {
   constructor(@Inject(DATABASE) private readonly db: Database) {}
 
-  /** Үнэлгээний явц (#6): төсөл бүрийн үнэлэгчид, төлөв, оноо; квор хангасан төслийн тоо. */
+  /** Үнэлгээний явц (#6): төсөл бүрийн үнэлэгчид, төлөв, оноо; оноотой төслийн тоо. */
   @Get('milestones/:id/evaluation-status')
   @Roles('head', 'secretary')
   async status(@CurrentUser() user: AuthUser, @Param('id') raw: string) {
@@ -134,7 +133,7 @@ export class NotebookController {
           p.advisor_name,
           ...names.map(avg),
           p.points,
-          `${p.submitted}/${s.milestone.quorum}`,
+          p.submitted,
           p.postponed ? 'Хойшилсон' : p.complete ? 'Бүрэн' : 'Дутуу',
         ])
       })
@@ -209,7 +208,7 @@ export class NotebookController {
           ],
           widths: [2600, 1400, 1800, 3800],
         })
-        blocks.push({ p: `Үзлэгийн оноо: ${p.points ?? '—'} / ${s.milestone.max_score}${p.complete ? '' : ` (квор ${p.submitted}/${s.milestone.quorum})`}`, bold: true })
+        blocks.push({ p: `Үзлэгийн оноо: ${p.points ?? '—'} / ${s.milestone.max_score}${p.complete ? '' : ' (үнэлгээгүй)'}`, bold: true })
         const pn = notes.rows.filter((n) => n.project_id === p.project_id).map((n) => n.note)
         blocks.push({ p: `Тэмдэглэл: ${pn.length ? pn.join('\n') : '................................................................................................'}` })
         blocks.push({ gap: true })
@@ -292,7 +291,7 @@ function fmtTime(iso: string, timeOnly = false) {
 
 export async function loadStatus(q: Queryable, milestoneId: number) {
   const m = await q.query<Milestone>(
-    `select m.id, m.code::text as code, m.name, m.max_score, case when m.code = 'review' then 1 else m.quorum end as quorum, m.due_date, m.room,
+    `select m.id, m.code::text as code, m.name, m.max_score, m.due_date, m.room,
             m.academic_year_id, y.name as year_name
        from milestones m join academic_years y on y.id = m.academic_year_id where m.id = $1`,
     [milestoneId],
@@ -336,7 +335,7 @@ export async function loadStatus(q: Queryable, milestoneId: number) {
       order by (select s.starts_at from schedule_slots s where s.milestone_id = $1 and s.project_id = p.id) nulls last, t.title`,
     [milestoneId, milestone.academic_year_id, milestone.code],
   )
-  const projects: StatusProject[] = rows.map((p) => ({ ...p, complete: p.submitted >= milestone.quorum }))
+  const projects: StatusProject[] = rows.map((p) => ({ ...p, complete: p.submitted > 0 }))
   const active = projects.filter((p) => !p.postponed)
   return {
     milestone,

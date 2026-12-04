@@ -19,7 +19,8 @@ export class UsersController {
   @Get()
   async list(@CurrentUser() user: AuthUser, @Query() query: unknown) {
     const f = listUsersQuery.parse(query)
-    const where: string[] = []
+    // Гадны комиссын гишүүд системийн хэрэглэгч биш (холбоосоор л үнэлнэ)
+    const where: string[] = [`role <> 'external'`]
     const params: unknown[] = []
     if (f.role) {
       params.push(f.role)

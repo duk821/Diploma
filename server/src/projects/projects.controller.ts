@@ -76,12 +76,13 @@ export class ProjectsController {
         )
         topicId = r.rows[0].id
       } else {
-        const { rows } = await q.query<{ status: string; academic_year_id: number }>(`select status, academic_year_id from topics where id = $1`, [topicId])
+        const { rows } = await q.query<{ status: string; academic_year_id: number; proposed_by: number }>(`select status, academic_year_id, proposed_by from topics where id = $1`, [topicId])
         const t = rows[0]
         if (!t) throw notFound('Сэдэв олдсонгүй.')
         if (t.academic_year_id !== year) throw badRequest('Энэ сэдэв идэвхтэй улиралд хамаарахгүй.')
         // R2: сонгогдсон/хаагдсан/хэлэлцүүлэгт сэдвийг API-аар ч сонгохгүй.
-        if (t.status !== 'open') throw badRequest('Энэ сэдэв сонгох боломжгүй (хаагдсан эсвэл сонгогдсон).')
+        // Оюутан өөрийн сэдвийн сангаас (proposed) сонгож болно
+        if (t.status !== 'open' && !(t.status === 'proposed' && Number(t.proposed_by) === user.id)) throw badRequest('Энэ сэдэв сонгох боломжгүй (хаагдсан эсвэл сонгогдсон).')
       }
       const p = await q.query<{ id: number }>(`insert into projects (topic_id, academic_year_id) values ($1, $2) returning id`, [topicId, year])
       const pid = p.rows[0].id
@@ -95,7 +96,7 @@ export class ProjectsController {
       await this.assertMinMembers(q, pid)
       // Хүсэлт шууд тэнхимд очно; давхар хүсэлтийг projects_topic_active_uk хориглоно.
       await q.query(`update projects set status = 'submitted' where id = $1`, [pid])
-      await notify(q, await managerIds(q), { kind: 'topic', title: v.topic ? 'Оюутан өөрийн сэдвийг санал болголоо' : 'Сэдвийн шинэ хүсэлт ирлээ', link: `/projects/${pid}` })
+      await notify(q, await managerIds(q), { kind: 'topic', title: v.topic ? 'Оюутан өөрийн сэдвийг санал болголоо' : 'Сэдвийн шинэ хүсэлт ирлээ', link: '/topics' })
       return pid
     })
     return this.detail(user, id)
@@ -198,9 +199,8 @@ export class ProjectsController {
       const a = await projectAccess(q, user, id)
       if (!a.isLeader) throw forbidden('Зөвхөн ахлагч төслийг устгана.')
       if (!['draft', 'rejected', 'revision_requested'].includes(a.project.status)) throw badRequest('Хянагдаж буй эсвэл батлагдсан хүсэлтийг устгахгүй.')
+      // Оюутны өөрийн сэдэв сэдвийн санд нь үлдэнэ (засах, дахин хүсэлт гаргах, устгах боломжтой)
       await q.query(`delete from projects where id = $1`, [id])
-      // Оюутны өөрийн сэдэв хүсэлтгүй үлдэхгүй.
-      await q.query(`delete from topics where id = $1 and proposed_by = $2 and not exists (select 1 from projects where topic_id = $1)`, [a.project.topic_id, user.id])
     })
   }
 
@@ -274,7 +274,7 @@ export class ProjectsController {
           [id],
         ),
         q.query(
-          `select s.milestone_id, s.code, s.name, s.sort_order, s.max_score, s.points, s.evaluator_count, s.quorum, s.spread_pct, y.divergence_pct
+          `select s.milestone_id, s.code, s.name, s.sort_order, s.max_score, s.points, s.evaluator_count, s.spread_pct, y.divergence_pct
              from v_milestone_scores s join projects p on p.id = s.project_id join academic_years y on y.id = p.academic_year_id
             where s.project_id = $1 order by s.sort_order`,
           [id],

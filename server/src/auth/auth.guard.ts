@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core'
 import type { Request } from 'express'
 import { CONFIG, DATABASE } from '../di.js'
 import type { Config } from '../config.js'
-import { ANONYMOUS, type Database, type Queryable, type Role } from '../db/database.js'
+import { type Database, type Queryable, type Role } from '../db/database.js'
 import { forbidden, unauthorized } from '../common/errors.js'
 import { verifyToken } from './tokens.js'
 
@@ -53,11 +53,9 @@ export class AuthGuard implements CanActivate {
     const token: unknown = req.cookies?.[this.config.cookieName]
     const payload = typeof token === 'string' && token ? verifyToken(this.config.jwtSecret, token) : null
     if (!payload) throw unauthorized()
-    const { rows } = await this.db.tx(ANONYMOUS, (q) =>
-      q.query<AuthUser & { is_active: boolean }>(`select id, email, full_name, role, student_code, is_active from users where id = $1`, [
-        Number(payload.sub),
-      ]),
-    )
+    const { rows } = await this.db.read<AuthUser & { is_active: boolean }>(`select id, email, full_name, role, student_code, is_active from users where id = $1`, [
+      Number(payload.sub),
+    ])
     const u = rows[0]
     if (!u || !u.is_active) throw unauthorized('Таны бүртгэл идэвхгүй эсвэл устгагдсан байна.')
     if (u.role !== payload.role) throw unauthorized('Таны эрх өөрчлөгдсөн тул дахин нэвтэрнэ үү.')

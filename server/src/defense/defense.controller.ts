@@ -22,7 +22,7 @@ const CAN_EVAL = `($role = 'head' or p.advisor_id = $uid
 const sub = (sql: string) => sql.replaceAll('$uid', '$1').replaceAll('$role', '$2')
 
 const commentSchema = z.object({ body: z.string().trim().min(1, { error: 'Сэтгэгдэл бичнэ үү.' }).max(2000) })
-const externalSchema = z.object({
+export const externalSchema = z.object({
   evaluator_id: z.coerce.number().int().positive(),
   feedback: z.string().trim().max(4000).default(''),
   scores: z.array(z.object({ criterion_id: z.coerce.number().int().positive(), score, comment: z.string().trim().max(1000).default('') })).max(50),
@@ -64,7 +64,8 @@ export class DefenseController {
           `select m.id, m.code, m.name, m.sort_order, m.max_score, m.start_date, m.due_date, m.is_open,
                   (select count(*)::int from submissions s where s.project_id = $2 and s.milestone_id = m.id) as submissions,
                   (select max(s.created_at) from submissions s where s.project_id = $2 and s.milestone_id = m.id) as last_submitted_at,
-                  ms.points, coalesce(ms.evaluator_count, 0) as evaluator_count
+                  ms.points, coalesce(ms.evaluator_count, 0) as evaluator_count,
+                  $2::bigint is not null and project_stage_locked($2, m.id) as locked
              from milestones m
              left join v_milestone_scores ms on ms.project_id = $2 and ms.milestone_id = m.id
             where m.academic_year_id = $1 and m.code <> 'review'
@@ -97,10 +98,11 @@ export class DefenseController {
   async board(@CurrentUser() user: AuthUser, @Param('id') raw: string) {
     const id = parseId(raw)
     return asUser(this.db, user, async (q) => {
-      const m = await q.query(`select id, code, name, max_score, due_date, is_open, quorum from milestones where id = $1`, [id])
+      const m = await q.query(`select id, code, name, max_score, due_date, is_open from milestones where id = $1`, [id])
       if (!m.rows[0]) throw notFound('Үзлэг олдсонгүй.')
       const { rows } = await q.query(
-        `select p.id as project_id, t.title, (p.advisor_id = $1) as as_advisor, (select a.full_name from users a where a.id = p.advisor_id) as advisor_name, (${sub(CAN_EVAL)}) as can_evaluate,
+        `select p.id as project_id, t.title, (p.advisor_id = $1) as as_advisor, (select a.full_name from users a where a.id = p.advisor_id) as advisor_name, (${sub(CAN_EVAL)}) and not project_stage_locked(p.id, m.id) as can_evaluate,
+                project_stage_locked(p.id, m.id) as locked,
                 coalesce((select string_agg(u.full_name, ', ' order by pm.is_leader desc) from project_members pm join users u on u.id = pm.student_id
                            where pm.project_id = p.id), '') as members,
                 (select json_build_object('id', s.id, 'version', s.version, 'created_at', s.created_at, 'late', ${LATE})
@@ -142,7 +144,7 @@ export class DefenseController {
     })
   }
 
-  /** Гадны комиссын гишүүд (шүүмжлэгч эрхтэй, нэвтрэхгүй) ба тэдний нэрийн өмнөөс оруулсан үнэлгээ. */
+  /** Гадны комиссын гишүүд (нэвтрэхгүй) ба тэдний нэрийн өмнөөс нарийн бичгийн оруулсан үнэлгээ. */
   @Get('projects/:pid/milestones/:mid/external')
   @Roles('secretary')
   async external(@CurrentUser() user: AuthUser, @Param('pid') rawP: string, @Param('mid') rawM: string) {
@@ -158,23 +160,9 @@ export class DefenseController {
     return asUser(this.db, user, async (q) => {
       const ext = await this.loadExternal(q, pid, mid)
       const member = ext.members.find((x) => x.user_id === v.evaluator_id)
-      if (!member) throw badRequest('Энэ хүн тухайн үзлэгийн гадны комиссын гишүүн биш (комисст шүүмжлэгч эрхтэйгээр нэмнэ).')
+      if (!member) throw badRequest('Энэ хүн тухайн үзлэгийн гадны комиссын гишүүн биш.')
       if (member.evaluation?.status === 'submitted') throw forbidden('Илгээсэн үнэлгээг засах бол эхлээд «Буцааж нээх».')
-      const allowed = new Set(ext.criteria.map((c) => c.id))
-      if (v.scores.some((s) => !allowed.has(s.criterion_id))) throw badRequest('Шалгуур энэ үнэлгээнд хамаарахгүй.')
-      const e = await q.query<{ id: number }>(
-        `insert into evaluations (project_id, milestone_id, evaluator_id, feedback) values ($1, $2, $3, $4)
-         on conflict (project_id, milestone_id, evaluator_id) do update set feedback = excluded.feedback returning id`,
-        [pid, mid, v.evaluator_id, v.feedback],
-      )
-      for (const s of v.scores) {
-        await q.query(
-          `insert into evaluation_scores (evaluation_id, criterion_id, score, comment) values ($1, $2, $3, $4)
-           on conflict (evaluation_id, criterion_id) do update set score = excluded.score, comment = excluded.comment`,
-          [e.rows[0].id, s.criterion_id, s.score, s.comment],
-        )
-      }
-      if (v.submit) await q.query(`update evaluations set status = 'submitted' where id = $1`, [e.rows[0].id])
+      await writeEvaluation(q, pid, mid, ext.criteria, v)
       return this.loadExternal(q, pid, mid)
     })
   }
@@ -304,16 +292,6 @@ export class DefenseController {
     })
   }
 
-  /** Нарийн бичгийн бэлэн байдлын самбар (#11): батлагдсан төсөл бүрийн шалгах жагсаалт + жинхэнэ хамгаалалтын цаг. */
-  @Get('secretary/readiness')
-  @Roles(...MANAGERS)
-  async readinessBoard(@CurrentUser() user: AuthUser) {
-    return asUser(this.db, user, async (q) => {
-      const projects = await this.readinessRows(q)
-      return { projects, summary: { total: projects.length, ready: projects.filter((p) => p.readiness.ready).length, postponed: projects.filter((p) => p.postponed).length } }
-    })
-  }
-
   /** Урьдчилсан хамгаалалтын санал (#9): оноо ба тэнцэх босгоор санал, тэнхимийн шийдвэртэй зэрэгцүүлнэ. */
   @Get('pre-defense/suggestions')
   @Roles(...MANAGERS)
@@ -439,11 +417,30 @@ export class DefenseController {
                                                 from evaluation_scores s where s.evaluation_id = e.id), '[]'))
                    from evaluations e where e.project_id = $1 and e.milestone_id = $2 and e.evaluator_id = u.id) as evaluation
            from committee_members cm join users u on u.id = cm.user_id
-          where cm.milestone_id = $2 and u.role = 'reviewer'
+          where cm.milestone_id = $2 and u.role = 'external'
           order by u.full_name`,
         [pid, mid],
       ),
     ])
     return { project_title: c.title, milestone: c.milestone, criteria: criteria.rows, members: members.rows }
   }
+}
+
+/** Гадны гишүүний үнэлгээг бичнэ (нарийн бичиг нэрийн өмнөөс, эсвэл гишүүн өөрөө холбоосоор). */
+export async function writeEvaluation(q: Queryable, pid: number, mid: number, criteria: { id: number }[], v: z.infer<typeof externalSchema>) {
+  const allowed = new Set(criteria.map((c) => c.id))
+  if (v.scores.some((s) => !allowed.has(s.criterion_id))) throw badRequest('Шалгуур энэ үнэлгээнд хамаарахгүй.')
+  const e = await q.query<{ id: number }>(
+    `insert into evaluations (project_id, milestone_id, evaluator_id, feedback) values ($1, $2, $3, $4)
+     on conflict (project_id, milestone_id, evaluator_id) do update set feedback = excluded.feedback returning id`,
+    [pid, mid, v.evaluator_id, v.feedback],
+  )
+  for (const s of v.scores) {
+    await q.query(
+      `insert into evaluation_scores (evaluation_id, criterion_id, score, comment) values ($1, $2, $3, $4)
+       on conflict (evaluation_id, criterion_id) do update set score = excluded.score, comment = excluded.comment`,
+      [e.rows[0].id, s.criterion_id, s.score, s.comment],
+    )
+  }
+  if (v.submit) await q.query(`update evaluations set status = 'submitted' where id = $1`, [e.rows[0].id])
 }

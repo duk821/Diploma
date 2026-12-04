@@ -142,8 +142,21 @@ describe('W5 тохиргоо: хичээлийн жил, milestone, шалгу�
 describe('Сэдвийн сан (logic.docx 4.6, 5.1): санал → хэлэлцүүлэг → нийтлэх', () => {
   const t = { thesis_type: 'research', title: 'Дипломын явцын систем судалгаа' }
 
-  test('оюутан, шүүмжлэгч сэдэв нэмэхгүй; багш нэмэхэд «proposed» (хэлэлцүүлэгт)', async () => {
-    expect((await as('s1').post('/api/topics', t)).status).toBe(403)
+  test('оюутан өөрийн сэдвийн санд хэдэн ч сэдэв оруулж, засаж, устгана; бусдад харагдахгүй', async () => {
+    const ids: number[] = []
+    for (const title of ['Оюутны санал А сэдэв', 'Оюутны санал Б сэдэв']) {
+      const r = await as('s1').post('/api/topics', { ...t, title })
+      expect(r.status).toBe(201)
+      expect(r.body.topic).toMatchObject({ status: 'proposed', is_own: true })
+      ids.push(r.body.topic.id)
+    }
+    expect((await as('s1').patch(`/api/topics/${ids[0]}`, { title: 'Оюутны санал А засвар' })).status).toBe(200)
+    expect((await as('s2').get('/api/topics')).body.topics.some((x: { id: number }) => ids.includes(x.id))).toBe(false)
+    expect((await as('s2').patch(`/api/topics/${ids[0]}`, { title: 'Өөр оюутан засна' })).status).toBe(403)
+    for (const id of ids) expect((await as('s1').del(`/api/topics/${id}`)).status).toBe(204)
+  })
+
+  test('шүүмжлэгч сэдэв нэмэхгүй; багш нэмэхэд «proposed» (хэлэлцүүлэгт)', async () => {
     expect((await as('rev').post('/api/topics', t)).status).toBe(403)
     const r = await as('t1').post('/api/topics', t)
     expect(r.status).toBe(201)
@@ -326,7 +339,7 @@ describe('W6 үнэлгээ: эрхлэгч + удирдагч + комисс', 
     expect(evals.body.evaluations).toHaveLength(3)
   })
 
-  test('ажлын самбар хугацаа өнгөрсөн төслүүдээс квор хангаагүйг тоолно', async () => {
+  test('ажлын самбар хугацаа өнгөрсөн төслүүдээс үнэлгээгүйг тоолно', async () => {
     expect((await as('s1').get('/api/task-board')).status).toBe(403)
     const milestone = `/api/milestones/${ms.insp1}`
     expect((await as('sec').patch(milestone, { due_date: '2025-11-07' })).status).toBe(200)
@@ -335,7 +348,7 @@ describe('W6 үнэлгээ: эрхлэгч + удирдагч + комисс', 
       expect(board.status, JSON.stringify(board.body)).toBe(200)
       const row = board.body.milestones.find((m: { code: string }) => m.code === 'insp1')
       expect(row.eligible).toBeGreaterThan(1)
-      expect(row.short).toBe(row.eligible - 1)
+      expect(row.short).toBe(row.eligible - row.evaluated)
     } finally {
       await as('sec').patch(milestone, { due_date: null })
     }
@@ -430,7 +443,7 @@ describe('Тэмдэглэлийн дэвтэр, буцаалт, тайлан, �
   type Ev = { role: string; status: string; user_id: number }
   type Pr = { project_id: number; complete: boolean; evaluators: Ev[]; slot: { room: string } | null }
 
-  test('#6 үнэлгээний явц: удирдагч → комисс → эрхлэгч, квор; багш, оюутан 403', async () => {
+  test('#6 үнэлгээний явц: удирдагч → комисс → эрхлэгч; багш, оюутан 403', async () => {
     for (const k of ['t1', 's1']) expect((await as(k).get(`/api/milestones/${ms.insp1}/evaluation-status`)).status).toBe(403)
     const s = await as('sec').get(`/api/milestones/${ms.insp1}/evaluation-status`)
     expect(s.status).toBe(200)
@@ -488,7 +501,7 @@ describe('Тэмдэглэлийн дэвтэр, буцаалт, тайлан, �
     const rows = wb.getWorksheet('Нэгтгэл')!.getSheetValues().filter(Boolean) as unknown[][]
     const r1 = rows.find((r) => r.includes('B21FA0001'))!
     expect(r1).toContain(8.5)
-    expect(r1).toContain('3/2')
+    expect(r1).toContain(3) // үнэлэгчийн тоо
     const JSZip = (await import('jszip')).default
     const docXml = async (res: { body: Buffer }) => (await JSZip.loadAsync(res.body)).file('word/document.xml')!.async('string')
     const proto = await as('sec').get(`/api/milestones/${ms.insp1}/protocol.docx?project_id=${pS1}`).buffer(true).parse(binary)
@@ -528,17 +541,14 @@ describe('Тэмдэглэлийн дэвтэр, буцаалт, тайлан, �
     await c.db.tx(ANONYMOUS, (q) => q.query(`delete from reviews where project_id = $1`, [pTeam])) // дараагийн тестийн төлөвийг хадгална
   })
 
-  test('#9 урьдчилсан хамгаалалтын санал ба #11 бэлэн байдлын самбар', async () => {
-    for (const url of ['/api/pre-defense/suggestions', '/api/secretary/readiness']) expect((await as('t1').get(url)).status).toBe(403)
+  test('#9 урьдчилсан хамгаалалтын санал; төслийн бэлэн байдал', async () => {
+    expect((await as('t1').get('/api/pre-defense/suggestions')).status).toBe(403)
     const pre = await as('sec').get('/api/pre-defense/suggestions')
     expect(pre.status).toBe(200)
     expect(pre.body.projects.find((p: { project_id: number }) => p.project_id === pS1)).toMatchObject({ suggestion: { result: null }, decision: null, differs: false })
-    const board = await as('head').get('/api/secretary/readiness')
-    expect(board.body.summary).toMatchObject({ total: 2, ready: 0 })
-    const one = board.body.projects.find((p: { project_id: number }) => p.project_id === pS1)
-    expect(one.readiness.items.find((i: { key: string }) => i.key === 'review').ok).toBe(true)
     const mine = await as('s1').get(`/api/projects/${pS1}/readiness`)
     expect([mine.status, mine.body.readiness.ready]).toEqual([200, false])
+    expect(mine.body.readiness.items.find((i: { key: string }) => i.key === 'review').ok).toBe(true)
     expect((await as('s4').get(`/api/projects/${pS1}/readiness`)).status).toBe(403)
   })
 
@@ -749,7 +759,7 @@ describe('P7 дүнгийн нэгтгэл (logic.docx 4.12, 5.3, 5.4): тулг
     expect(checked.body.year.grade_status).toBe('checked')
     expect((await as('sec').post('/api/gradebook/check')).status).toBe(400)
     // R4: тулгасан үед жин өөрчлөгдөхгүй
-    expect((await as('sec').patch(`/api/milestones/${ms.insp2}`, { max_score: 15 })).status).toBe(403)
+    expect((await as('sec').patch(`/api/milestones/${ms.insp2}`, { max_score: 15 })).status).toBe(409)
     const evals = (await as('sec').get(`/api/projects/${pS1}/evaluations`)).body.evaluations as { id: number; evaluator_name: string; milestone_id: number }[]
     const t2Eval = evals.find((e) => e.evaluator_name === 'Тест t2' && e.milestone_id === ms.insp1)!
     expect((await as('sec').post(`/api/evaluations/${t2Eval.id}/reopen`)).status).toBe(200)
@@ -768,7 +778,13 @@ describe('P7 дүнгийн нэгтгэл (logic.docx 4.12, 5.3, 5.4): тулг
     expect(locked.status).toBe(403)
     expect(locked.body.error.message).toMatch(/Дүн батлагдсан/)
     expect((await as('head').put('/api/gradebook/adjustments', { student_id: c.ids.s1, delta: 1, reason: 'Дахин' })).status).toBe(403)
-    expect((await as('sec').patch(`/api/milestones/${ms.insp2}`, { quorum: 3 })).status).toBe(403)
+    expect((await as('sec').patch(`/api/milestones/${ms.insp2}`, { max_score: 15 })).status).toBe(409)
+    const yid = (await as('sec').get('/api/gradebook')).body.year.id
+    const yl = await as('sec').patch(`/api/academic-years/${yid}`, { divergence_pct: 25 })
+    expect(yl.status).toBe(409)
+    expect(yl.body.error.message).toMatch(/Дүн батлагдсан/)
+    expect((await as('sec').patch(`/api/academic-years/${yid}`, { review_days_before: 5 })).body.academic_year.review_days_before).toBe(5)
+    await as('sec').patch(`/api/academic-years/${yid}`, { review_days_before: 3 })
     const reg = await as('sec').get('/api/gradebook/registrar.csv')
     expect(reg.status).toBe(200)
     expect(reg.text).toMatch(/B21FA0001,.*,4 үе шат дутуу/)
@@ -785,6 +801,39 @@ describe('P7 дүнгийн нэгтгэл (logic.docx 4.12, 5.3, 5.4): тулг
     expect(h.body.events[0].reason).toBe('Шүүмжийн оноо засах')
     expect(h.body.changes.some((x: { table_name: string }) => x.table_name === 'grade_adjustments')).toBe(true)
     expect(h.body.changes.some((x: { table_name: string }) => x.table_name === 'evaluation_scores')).toBe(true)
+  })
+})
+
+describe('/settings: төгсөлт, шалгуур, комисс', () => {
+  test('нарийн бичгийг эрхлэгч л томилно; цагийн хувь хадгалагдана; оноотой шалгуур 409; шинэ комисст мэдэгдэл', async () => {
+    const yid = (await as('sec').get('/api/gradebook')).body.year.id
+    const url = `/api/academic-years/${yid}`
+    expect((await as('sec').patch(url, { secretary_id: c.ids.t3 })).status).toBe(403)
+    expect((await as('head').patch(url, { secretary_id: c.ids.s1 })).status).toBe(400)
+    const y = await as('head').patch(url, { secretary_id: c.ids.t3, workload_rates: { inspection: 0.5, advisor: 2 } })
+    expect(y.status, JSON.stringify(y.body)).toBe(200)
+    expect(y.body.academic_year).toMatchObject({ secretary_id: c.ids.t3, workload_rates: { inspection: 0.5, advisor: 2 } })
+    expect((await as('head').patch(url, { workload_rates: { unknown: 1 } })).status).toBe(400)
+
+    const crit = `/api/milestones/criteria/${critIds[0]}`
+    expect((await as('sec').patch(crit, { max_score: 12 })).status).toBe(409)
+    expect((await as('sec').patch(crit, { description: 'Судалгааны асуулт тодорхой' })).status).toBe(200)
+    const del = await as('sec').del(crit)
+    expect(del.status).toBe(409)
+    expect(del.body.error.message).toMatch(/устгах боломжгүй/)
+    const created = await as('sec').post(`/api/milestones/${ms.insp3}/criteria`, { thesis_type: 'research', name: 'Шинэ', description: 'AI шаардлага', max_score: 5 })
+    expect(created.status, JSON.stringify(created.body)).toBe(201)
+    expect(created.body.criterion).toMatchObject({ description: 'AI шаардлага', sort_order: 1 })
+    expect((await as('sec').del(`/api/milestones/criteria/${created.body.criterion.id}`)).status).toBe(204)
+
+    const titles = async () => (await as('t3').get('/api/notifications')).body.notifications?.map((n: { title: string }) => n.title) ?? []
+    const committee = `/api/milestones/${ms.insp3}/committee`
+    const prev = (await as('sec').get('/api/milestones')).body.milestones.find((m: { id: number }) => m.id === ms.insp3).committee
+    await as('sec').put(committee, { members: [...prev, { user_id: c.ids.t3 }].map((m: { user_id: number; role?: string }) => ({ user_id: m.user_id, role: m.role ?? 'member' })) })
+    expect((await titles()).filter((t: string) => t.includes('комисст орууллаа'))).toHaveLength(1)
+    await as('sec').put(committee, { members: [...prev, { user_id: c.ids.t3 }].map((m: { user_id: number; role?: string }) => ({ user_id: m.user_id, role: m.role ?? 'member' })) })
+    expect((await titles()).filter((t: string) => t.includes('комисст орууллаа'))).toHaveLength(1) // дахин хадгалахад давхар мэдэгдэхгүй
+    await as('sec').put(committee, { members: prev })
   })
 })
 
@@ -818,18 +867,43 @@ describe('P8 үзлэг, хамгаалалтын бэлтгэл (logic.docx 4.8
     expect(r.body.comments.map((x: { body: string }) => x.body)).toEqual(['Хувилбар 1-ийг шалгана уу', 'Бүлэг 2-ыг өргөжүүл'])
   })
 
-  test('гадны гишүүний оноог зөвхөн НБ, комисст орсон шүүмжлэгч эрхтэй хүний нэрээр', async () => {
-    expect((await as('sec').put(`/api/milestones/${ms.insp1}/committee`, { members: [{ user_id: c.ids.t2, role: 'chair' }, { user_id: c.ids.rev }] })).status).toBe(200)
-    const url = `/api/projects/${pS1}/milestones/${ms.insp1}/external`
-    expect((await as('head').get(url)).status).toBe(403)
-    const g = await as('sec').get(url)
-    expect(g.body.members.map((m: { user_id: number }) => m.user_id)).toEqual([c.ids.rev])
-    const body = { feedback: 'Гадны гишүүн', scores: [{ criterion_id: critIds[0], score: 7 }, { criterion_id: critIds[1], score: 7 }], submit: true }
-    expect((await as('sec').put(url, { ...body, evaluator_id: c.ids.t2 })).status).toBe(400)
-    const ok = await as('sec').put(url, { ...body, evaluator_id: c.ids.rev })
-    expect(ok.status).toBe(200)
-    expect(ok.body.members[0].evaluation.status).toBe('submitted')
-    expect((await as('sec').put(url, { ...body, evaluator_id: c.ids.rev })).status).toBe(403)
+  test('гадны гишүүн: зөвхөн жинхэнэ хамгаалалтад, нэвтрэхгүй, холбоосоор үнэлж дүнд орно', async () => {
+    const base = `/api/milestones/${ms.final_defense}/externals`
+    const person = { full_name: 'Гадны Шинжээч', organization: 'Зохиомол ХХК' }
+    expect((await as('sec').post(`/api/milestones/${ms.insp1}/externals`, person)).status).toBe(400)
+    expect((await as('t1').post(base, person)).status).toBe(403)
+    for (const i of [1, 2]) expect((await as('sec').post(`/api/milestones/${ms.final_defense}/criteria`, { thesis_type: 'research', name: `Хамгаалалт ${i}`, max_score: 10, sort_order: i })).status).toBe(201)
+    const created = await as('sec').post(base, person)
+    expect(created.status, JSON.stringify(created.body)).toBe(201)
+    const ext = created.body.externals[0] as { user_id: number; token: string }
+    // Нэвтрэх эрхгүй, хэрэглэгчийн жагсаалтад гарахгүй; багш нарын комиссыг хадгалахад хасагдахгүй
+    expect((await as('admin').get('/api/users')).body.users.some((u: { id: number }) => u.id === ext.user_id)).toBe(false)
+    expect((await as('sec').put(`/api/milestones/${ms.final_defense}/committee`, { members: [{ user_id: c.ids.t2, role: 'chair' }] })).status).toBe(200)
+    const list = (await as('sec').get('/api/milestones')).body.milestones.find((m: { id: number }) => m.id === ms.final_defense)
+    expect(list.committee.find((m: { user_id: number }) => m.user_id === ext.user_id)).toMatchObject({ external: true })
+
+    expect((await c.http().get('/api/public/eval/aaaaaaaaaaaaaaaaaaaaaaaa')).status).toBe(404)
+    const form = await c.http().get(`/api/public/eval/${ext.token}`)
+    expect(form.status).toBe(200)
+    const p = form.body.projects.find((x: { id: number }) => x.id === pS1) as { criteria: { id: number; max_score: number }[] }
+    expect(p.criteria.length, 'final_defense criteria').toBeGreaterThan(1)
+    const url = `/api/public/eval/${ext.token}/projects/${pS1}`
+    const scores = p.criteria.map((x) => ({ criterion_id: x.id, score: x.max_score }))
+    expect((await c.http().put(url).send({ scores: scores.slice(1), submit: true })).status).toBe(400)
+    const sent = await c.http().put(url).send({ scores, feedback: 'Сайн', submit: true })
+    expect(sent.status).toBe(200)
+    expect(sent.body.projects.find((x: { id: number }) => x.id === pS1).evaluation.status).toBe('submitted')
+    expect((await c.http().put(url).send({ scores, submit: true })).status).toBe(403)
+    // НБ-ийн нэгтгэлд (комиссын үнэлгээ) орсон
+    const g = await as('sec').get(`/api/projects/${pS1}/milestones/${ms.final_defense}/external`)
+    expect(g.body.members.find((m: { user_id: number }) => m.user_id === ext.user_id).evaluation.status).toBe('submitted')
+    // Үнэлгээтэй гишүүнийг хасахгүй; холбоос хаагдвал 410
+    expect((await as('sec').del(`${base}/${ext.user_id}`)).status).toBe(409)
+    expect((await as('sec').patch(`${base}/${ext.user_id}`, { is_active: false })).status).toBe(200)
+    expect((await c.http().get(`/api/public/eval/${ext.token}`)).status).toBe(410)
+    const regen = await as('sec').patch(`${base}/${ext.user_id}`, { is_active: true, regenerate: true })
+    expect(regen.body.externals[0].token).not.toBe(ext.token)
+    expect((await c.http().get(`/api/public/eval/${ext.token}`)).status).toBe(404)
   })
 
   test('урьдчилсан хамгаалалт: саналаас өөр шийдвэрт тайлбар; тэнцээгүй бол жинхэнэ хамгаалалт хаагдана', async () => {

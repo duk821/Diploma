@@ -59,7 +59,7 @@ export class CalendarController {
          values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`,
         [v.kind, v.title, v.description ?? '', v.starts_on, v.start_time ?? null, v.end_time ?? null, user.id, v.kind === 'meeting' ? v.project_id : null],
       )
-      if (v.kind === 'meeting') await notify(q, await memberIds(q, v.project_id!), { kind: 'schedule', title: `Удирдагчийн уулзалт: ${v.title}, ${v.starts_on}${v.start_time ? ` ${v.start_time}` : ''}`, link: '/calendar' })
+      if (v.kind === 'meeting') await notify(q, await memberIds(q, v.project_id!), { kind: 'schedule', title: `Удирдагчийн уулзалт: ${v.title}, ${v.starts_on}${v.start_time ? ` ${v.start_time}` : ''}`, link: '/' })
       return { id: rows[0].id }
     })
   }

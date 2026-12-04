@@ -37,7 +37,6 @@ interface MilestoneCol {
   code: string
   name: string
   max_score: number
-  quorum: number
 }
 interface Row {
   student_id: number
@@ -46,7 +45,7 @@ interface Row {
   project_id: number
   title: string
   advisor_name: string | null
-  scores: { milestone_id: number; points: number | null; evaluator_count: number; quorum: number; spread_pct: number | null }[]
+  scores: { milestone_id: number; points: number | null; evaluator_count: number; spread_pct: number | null }[]
   total_points: number
   missing_count: number
   delta: number
@@ -339,13 +338,13 @@ export class GradebookController {
       [yearId],
     )
     const ms = await q.query<MilestoneCol>(
-      `select id, code, name, max_score, case when code = 'review' then 1 else quorum end as quorum from milestones where academic_year_id = $1 order by sort_order`,
+      `select id, code, name, max_score from milestones where academic_year_id = $1 order by sort_order`,
       [yearId],
     )
     const rows = await q.query<Row>(
       `select g.student_id, u.full_name, u.student_code, p.id as project_id, t.title, a.full_name as advisor_name,
               coalesce((select json_agg(json_build_object('milestone_id', s.milestone_id, 'points', s.points, 'evaluator_count', s.evaluator_count,
-                                                          'quorum', s.quorum, 'spread_pct', s.spread_pct) order by s.sort_order)
+                                                          'spread_pct', s.spread_pct) order by s.sort_order)
                           from v_milestone_scores s where s.project_id = p.id), '[]') as scores,
               g.total_points, g.missing_count, g.delta, g.delta_reason, g.postponed, g.final_points, g.letter
          from v_student_grades g

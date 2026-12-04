@@ -1,50 +1,39 @@
 'use client'
 
-// Дипломын төслүүд (design.html pg-projects): Батлах / Засвар хүссэн / Батлагдсан / Бүгд.
+// Дипломын төслүүд: зөвхөн батлагдсан. Хүсэлтийг «Сэдвийн сан» дээр шийдвэрлэнэ.
 import Link from 'next/link'
-import { use, useState } from 'react'
+import { useState } from 'react'
 import { Search } from 'lucide-react'
 import { RoleGate } from '@/components/auth'
-import { Badge, EmptyState, ErrorState, Input, LoadingState, PageHeader, Tabs } from '@/components/ui'
+import { Badge, EmptyState, ErrorState, Input, LoadingState, PageHeader } from '@/components/ui'
 import { get } from '@/lib/api'
 import { PROJECT_STATUS } from '@/lib/labels'
 import type { Project, ProjectStatus } from '@/lib/types'
 import { useAsync } from '@/lib/useAsync'
 import { formatScore, shortName } from '@/lib/utils'
 
-type Tab = 'submitted' | 'revision_requested' | 'approved' | 'all'
-const TABS: { value: Tab; label: string }[] = [
-  { value: 'submitted', label: 'Батлах' },
-  { value: 'revision_requested', label: 'Засвар хүссэн' },
-  { value: 'approved', label: 'Батлагдсан' },
-  { value: 'all', label: 'Бүгд' },
-]
-
-export default function ProjectsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
-  const raw = use(searchParams).status as Tab | undefined
+export default function ProjectsPage() {
   return (
     <RoleGate roles={['head', 'secretary', 'advisor', 'reviewer']}>
-      <Projects initial={raw && TABS.some((t) => t.value === raw) ? raw : 'submitted'} />
+      <Projects />
     </RoleGate>
   )
 }
 
-function Projects({ initial }: { initial: Tab }) {
-  const s = useAsync(() => get<{ projects: Project[] }>('/projects'))
-  const [tab, setTab] = useState<Tab>(initial)
+function Projects() {
+  const s = useAsync(() => get<{ projects: Project[] }>('/projects?status=approved'))
   const [q, setQ] = useState('')
   const needle = q.trim().toLowerCase()
   const base = (s.data?.projects ?? []).filter(
     (p) => !needle || `${p.title} ${p.members.map((m) => `${m.full_name} ${m.student_code}`).join(' ')}`.toLowerCase().includes(needle),
   )
-  const inTab = (p: Project, t: Tab) => t === 'all' || p.status === t
-  const list = base.filter((p) => inTab(p, tab))
+  const list = base
 
   return (
     <>
       <PageHeader title="Дипломын төслүүд" />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <Tabs value={tab} onChange={setTab} label="Төслийн төлөв" items={TABS.map((t) => ({ ...t, count: base.filter((p) => inTab(p, t.value)).length }))} />
+        <p className="text-sm text-slate-500">{base.length} батлагдсан төсөл</p>
         <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute top-3 left-3 size-4 text-slate-400" aria-hidden="true" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Сэдэв, оюутан, кодоор хайх" aria-label="Хайх" className="h-10 pl-9" />

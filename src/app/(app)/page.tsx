@@ -5,14 +5,15 @@ import Link from 'next/link'
 import { CheckCircle2, FileUp, Send, Users } from 'lucide-react'
 import { useUser } from '@/components/auth'
 import { NAV } from '@/components/AppShell'
+import { Channel } from '@/components/Channel'
 import { ErrorState, LoadingState, ProgressBar } from '@/components/ui'
 import { get } from '@/lib/api'
 import { ROLE_LABEL } from '@/lib/labels'
 import type { Dashboard } from '@/lib/types'
 import { useAsync } from '@/lib/useAsync'
-import { cn, shortName, TIME_ZONE } from '@/lib/utils'
+import { cn, formatScore, shortName, TIME_ZONE } from '@/lib/utils'
 
-const QUICK = ['/registry', '/evaluations', '/gradebook', '/reviews', '/my-project', '/topics', '/projects', '/schedule', '/teachers', '/users']
+const QUICK = ['/registry', '/evaluations', '/gradebook', '/reviews', '/my-project', '/topics', '/projects', '/teachers', '/users']
 const PROGRESS_ICON = [Users, CheckCircle2, FileUp, Send]
 const DOT = { accent: 'bg-accent-500', red: 'bg-red-500', brand: 'bg-brand-600' }
 
@@ -46,7 +47,10 @@ export default function Home() {
             {stats.map((s) => (
               <div key={s.label} className="rounded-lg border border-line bg-surface px-4 py-3">
                 <p className="text-sm font-semibold text-heading">{s.label}</p>
-                <p className={cn('mt-1 font-bold text-navy-950 tabular', typeof s.value === 'number' ? 'text-2xl' : 'text-base leading-8')}>{s.value}</p>
+                <p className={cn('mt-1 font-bold text-navy-950 tabular', typeof s.value === 'number' ? 'text-2xl' : 'text-base leading-8')}>
+                  {s.value}
+                  {s.max != null && <span className="text-base font-medium text-slate-400"> / {formatScore(s.max)}</span>}
+                </p>
               </div>
             ))}
           </div>
@@ -103,6 +107,7 @@ export default function Home() {
           </section>
         )}
       </div>
+      {user.role !== 'admin' && user.role !== 'reviewer' && <Channel />}
     </>
   )
 }

@@ -92,7 +92,7 @@ export class HomeController {
     const todo: Todo[] = []
     const add = (n: number, tone: Tone, text: string, href: string) => n > 0 && todo.push({ tone, text: `${n} ${text}`, href })
     if (manager) {
-      add(c.pending_projects, 'accent', 'сэдвийн хүсэлт батлагдахыг хүлээж байна', '/projects?status=submitted')
+      add(c.pending_projects, 'accent', 'сэдвийн хүсэлт батлагдахыг хүлээж байна', '/topics')
       add(c.proposed_topics, 'brand', 'сэдэв хэлэлцүүлэгт байна', '/topics')
       add(c.students - c.registered, 'red', 'оюутан сэдэв сонгоогүй', '/projects?status=all')
       add(c.pending_regs, 'accent', 'төгсөгчийн бүртгэл шалгуулахаар ирсэн', '/registry')
@@ -119,8 +119,8 @@ export class HomeController {
   }
 
   private async student(q: Queryable, user: AuthUser, year: number) {
-    const p = await q.query<{ id: number; status: string; total: number | null; postponed: boolean; plan: string | null }>(
-      `select p.id, p.status, t.total_points as total, project_postponed(p.id) as postponed, pl.status as plan
+    const p = await q.query<{ id: number; status: string; total: number | null; max: number | null; postponed: boolean; plan: string | null }>(
+      `select p.id, p.status, t.total_points as total, t.max_points as max, project_postponed(p.id) as postponed, pl.status as plan
          from projects p join project_members pm on pm.project_id = p.id
          left join v_project_totals t on t.project_id = p.id left join project_plans pl on pl.project_id = p.id
         where pm.student_id = $1 and p.academic_year_id = $2`,
@@ -157,7 +157,7 @@ export class HomeController {
     return {
       stats: [
         { label: 'Сэдэв', value: status },
-        { label: 'Нийт оноо', value: pr?.total ?? 0 },
+        { label: 'Нийт оноо', value: pr?.total ?? 0, max: pr?.max ?? null },
         { label: 'Илгээсэн материал', value: submissions },
       ],
       progress: [],

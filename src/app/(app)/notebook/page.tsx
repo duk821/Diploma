@@ -36,7 +36,7 @@ interface StatusProject {
   evaluators: StatusEvaluator[]
 }
 interface Status {
-  milestone: { id: number; name: string; max_score: number; quorum: number }
+  milestone: { id: number; name: string; max_score: number }
   projects: StatusProject[]
   summary: { projects: number; complete: number; missing: number }
 }
@@ -125,7 +125,7 @@ function MilestoneNotebook({ id }: { id: number }) {
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-heading">Үнэлгээний явц</p>
             <p className="mt-1 text-sm text-slate-500">
-              {summary.complete}/{summary.projects} төсөл бүрэн · {summary.missing} үнэлгээ дутуу · квор {milestone.quorum} багш
+              {summary.complete}/{summary.projects} төсөл бүрэн · {summary.missing} үнэлгээ дутуу
             </p>
             <ProgressBar className="mt-3 max-w-[360px]" value={summary.complete} max={summary.projects} tone={summary.complete === summary.projects ? 'green' : 'navy'} />
           </div>
@@ -196,7 +196,7 @@ function MilestoneNotebook({ id }: { id: number }) {
                   <Td className="text-right whitespace-nowrap">
                     <p className="text-base font-semibold text-navy-900 tabular">{p.points != null ? formatScore(p.points) : '—'}</p>
                     <p className={p.complete ? 'text-xs text-emerald-700' : 'text-xs text-slate-500'}>
-                      {p.submitted}/{milestone.quorum} багш
+                      {p.submitted} багш
                     </p>
                   </Td>
                   <Td className="text-right">

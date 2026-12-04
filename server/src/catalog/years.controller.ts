@@ -3,7 +3,7 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post } from '@ne
 import { z } from 'zod'
 import { DATABASE } from '../di.js'
 import type { Database } from '../db/database.js'
-import { notFound } from '../common/errors.js'
+import { badRequest, forbidden, HttpError, notFound } from '../common/errors.js'
 import { isoDate, parseId, text } from '../common/validation.js'
 import { asUser, CurrentUser, Roles, type AuthUser } from '../auth/auth.guard.js'
 
@@ -26,6 +26,11 @@ const letterScale = z
   .refine((l) => l.some((x) => x.min === 0), { error: '0 онооноос эхэлсэн шатлал заавал байна.' })
   .transform((l) => [...l].sort((a, b) => b.min - a.min))
 
+/** Цагийн тооцооны хувь (A-8): нэгж тутмын цаг. */
+export const WORKLOAD_KEYS = ['topic_discussion', 'inspection', 'pre_defense', 'final_committee', 'review', 'chair', 'secretary', 'advisor'] as const
+/** Дүн батлагдсан үед өөрчлөхгүй дүнгийн тохиргоо. */
+const GRADE_KEYS = ['divergence_pct', 'advisor_load_max', 'pass_pct', 'delta_max', 'letter_scale', 'workload_rates']
+
 /** Улирлын тохиргоо (logic.docx 4.13, 5.3): δ, удирдагчийн ачаалал, θ, Δmax, үсгэн шатлал. Түгжээг DB шалгана. */
 const settingsSchema = z
   .object({
@@ -39,6 +44,9 @@ const settingsSchema = z
     sa_min_gpa: z.coerce.number().min(0).max(4, { error: '0–4 хооронд.' }),
     sa_min_exam: z.coerce.number().int().min(0).max(100, { error: '0–100 хооронд.' }),
     sa_courses: z.string().trim().max(2000),
+    secretary_id: z.coerce.number().int().positive().nullable(),
+    review_days_before: z.coerce.number().int().min(0, { error: '0–30 хооронд.' }).max(30, { error: '0–30 хооронд.' }),
+    workload_rates: z.partialRecord(z.enum(WORKLOAD_KEYS), z.coerce.number().min(0).max(100)),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, { error: 'Өөрчлөх талбар алга.' })
@@ -87,10 +95,22 @@ export class YearsController {
   async settings(@CurrentUser() user: AuthUser, @Param('id') raw: string, @Body() body: unknown) {
     const id = parseId(raw)
     const v = settingsSchema.parse(body)
+    if (v.secretary_id !== undefined && user.role !== 'head') throw forbidden('Төгсөлтийн нарийн бичгийг тэнхимийн эрхлэгч томилно.')
     const sets: string[] = []
     const params: unknown[] = []
-    for (const [key, value] of Object.entries(v)) sets.push(`${key} = $${params.push(key === 'letter_scale' ? JSON.stringify(value) : value)}`)
-    const { rows } = await asUser(this.db, user, (q) => q.query(`update academic_years set ${sets.join(', ')} where id = $${params.push(id)} returning *`, params))
+    for (const [key, value] of Object.entries(v)) sets.push(`${key} = $${params.push(typeof value === 'object' && value !== null ? JSON.stringify(value) : value)}`)
+    const { rows } = await asUser(this.db, user, async (q) => {
+      const y = await q.query<{ grade_status: string }>(`select grade_status from academic_years where id = $1`, [id])
+      if (!y.rows[0]) throw notFound('Хичээлийн жил олдсонгүй.')
+      if (y.rows[0].grade_status === 'approved' && GRADE_KEYS.some((k) => k in v)) {
+        throw new HttpError(409, 'grades_approved', 'Дүн батлагдсан тул дүнгийн тохиргоог өөрчлөхгүй. Эрхлэгч эхлээд дахин нээнэ.')
+      }
+      if (v.secretary_id) {
+        const ok = await q.query(`select 1 from users where id = $1 and is_active and role in ('advisor', 'head', 'secretary')`, [v.secretary_id])
+        if (!ok.rows[0]) throw badRequest('Нарийн бичгээр зөвхөн идэвхтэй багш томилно.', { secretary_id: 'Идэвхтэй багш сонгоно уу.' })
+      }
+      return q.query(`update academic_years set ${sets.join(', ')} where id = $${params.push(id)} returning *`, params)
+    })
     if (!rows[0]) throw notFound('Хичээлийн жил олдсонгүй.')
     return { academic_year: rows[0] }
   }

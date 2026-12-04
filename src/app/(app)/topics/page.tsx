@@ -8,11 +8,13 @@ import { AlertTriangle, LayoutGrid, List, MessageSquare, Plus, Search, Users } f
 import { useUser } from '@/components/auth'
 import { TopicDialog } from '@/components/TopicDialog'
 import { OrgLinksDialog } from '@/components/OrgLinksDialog'
-import { cleanCodes, EMPTY_TOPIC, PartnerCodes, TopicFields } from '@/components/TopicForm'
+import { EMPTY_TOPIC, TopicFields } from '@/components/TopicForm'
 import { Avatar, Badge, Button, Dialog, EmptyState, ErrorState, Input, LoadingState, PageHeader, Select, Tabs } from '@/components/ui'
 import { get, post } from '@/lib/api'
 import { TOPIC_STATUS } from '@/lib/labels'
-import type { ProjectDetail, ThesisType, Topic } from '@/lib/types'
+import type { Project, ProjectDetail, ThesisType, Topic } from '@/lib/types'
+import { ProjectView } from '@/components/ProjectView'
+import { PROJECT_STATUS } from '@/lib/labels'
 import { useAction } from '@/lib/useAction'
 import { useAsync } from '@/lib/useAsync'
 import { cn, shortName } from '@/lib/utils'
@@ -53,7 +55,7 @@ function Topics({ initialTab }: { initialTab: Tab }) {
   }
 
   const all = topics.data?.topics ?? []
-  const isMine = (t: Topic) => (student ? !!t.is_mine : t.proposed_by === user.id)
+  const isMine = (t: Topic) => (student ? !!t.is_mine || !!t.is_own : t.proposed_by === user.id)
   const inTab = (t: Topic, k: Tab) => (k === 'all' ? true : k === 'mine' ? isMine(t) : t.status === k)
   const needle = q.trim().toLowerCase()
   const base = all.filter(
@@ -76,8 +78,6 @@ function Topics({ initialTab }: { initialTab: Tab }) {
           {(staff || student) && (
             <Button
               icon={<Plus className="size-4" />}
-              disabled={student && hasProject}
-              title={student && hasProject ? 'Та энэ улиралд төсөлтэй байна' : undefined}
               onClick={() => setProposing(true)}
             >
               Сэдэв санал болгох
@@ -113,6 +113,7 @@ function Topics({ initialTab }: { initialTab: Tab }) {
         </div>
       </div>
 
+      {['head', 'secretary'].includes(user.role) && <RequestsPanel onChanged={topics.reload} />}
       {topics.loading ? (
         <LoadingState />
       ) : topics.error ? (
@@ -185,7 +186,7 @@ function Topics({ initialTab }: { initialTab: Tab }) {
         onChanged={topics.reload}
         onChosen={() => router.push('/my-project')}
       />
-      <ProposeDialog open={proposing} student={student} onClose={() => setProposing(false)} onDone={(pid) => (pid ? router.push('/my-project') : topics.reload())} />
+      <ProposeDialog open={proposing} student={student} onClose={() => setProposing(false)} onDone={topics.reload} />
     </>
   )
 }
@@ -235,21 +236,49 @@ function ViewButton({ onClick }: { onClick: () => void }) {
 }
 
 /** Багш: POST /topics (хэлэлцүүлэгт). Оюутан: POST /projects { topic, member_codes } (шууд тэнхимд). */
-function ProposeDialog({ open, student, onClose, onDone }: { open: boolean; student: boolean; onClose: () => void; onDone: (projectId?: number) => void }) {
+/** Оюутны төслийн хүсэлтүүд: сэдвийн сан дээрээс шийдвэрлэнэ; батлагдвал «Төслүүд» хэсэгт орно. */
+function RequestsPanel({ onChanged }: { onChanged: () => void }) {
+  const s = useAsync(() => get<{ projects: Project[] }>('/projects'))
+  const [detail, setDetail] = useState<ProjectDetail | null>(null)
+  const { run } = useAction()
+  const pending = (s.data?.projects ?? []).filter((p) => p.status === 'submitted' || p.status === 'revision_requested')
+  if (!pending.length) return null
+  const open = async (id: number) => { const d = await run(`p${id}`, () => get<ProjectDetail>(`/projects/${id}`)); if (d) setDetail(d) }
+  const changed = (d: ProjectDetail) => { setDetail(d); s.reload(); onChanged() }
+  return (
+    <section className="panel mb-5">
+      <div className="border-b border-line px-5 py-3"><h2 className="text-base font-bold text-heading">Төслийн хүсэлтүүд <Badge tone="amber">{pending.length}</Badge></h2>
+        <p className="text-[13px] text-slate-500">Оюутны сонгосон эсвэл санал болгосон сэдэв. Батлагдсан хүсэлт «Төслүүд» хэсэгт орно.</p></div>
+      <ul className="divide-y divide-line">
+        {pending.map((p) => (
+          <li key={p.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-heading">{p.title}</p>
+              <p className="text-xs text-slate-500">{p.members.map((m) => `${m.full_name} ${m.student_code}`).join(', ')}</p>
+            </div>
+            <Badge tone={PROJECT_STATUS[p.status].tone}>{PROJECT_STATUS[p.status].label}</Badge>
+            <Button size="sm" onClick={() => open(p.id)}>Шийдвэрлэх</Button>
+          </li>
+        ))}
+      </ul>
+      <Dialog open={detail !== null} onClose={() => setDetail(null)} size="xl" title={detail?.project.title ?? ''}>
+        {detail && <ProjectView detail={detail} onChange={changed} />}
+      </Dialog>
+    </section>
+  )
+}
+
+function ProposeDialog({ open, student, onClose, onDone }: { open: boolean; student: boolean; onClose: () => void; onDone: () => void }) {
   const { run, busy, fields } = useAction()
   const [form, setForm] = useState(EMPTY_TOPIC)
-  const [codes, setCodes] = useState<string[]>([])
   const topicFields = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k.replace(/^topic\./, ''), v]))
 
   async function save() {
-    const r = student
-      ? await run('save', () => post<ProjectDetail>('/projects', { topic: form, member_codes: cleanCodes(codes) }), 'Сэдвийн хүсэлт тэнхимд илгээгдлээ.')
-      : await run('save', () => post('/topics', form), 'Сэдэв хэлэлцүүлэгт нэмэгдлээ.')
+    const r = await run('save', () => post('/topics', form), student ? 'Сэдэв таны сэдвийн санд нэмэгдлээ.' : 'Сэдэв хэлэлцүүлэгт нэмэгдлээ.')
     if (!r) return
     setForm(EMPTY_TOPIC)
-    setCodes([])
     onClose()
-    onDone(student ? (r as ProjectDetail).project.id : undefined)
+    onDone()
   }
 
   return (
@@ -260,19 +289,18 @@ function ProposeDialog({ open, student, onClose, onDone }: { open: boolean; stud
       title="Сэдэв санал болгох"
       description={
         student
-          ? 'Таны сэдэв бусад оюутанд харагдахгүй. Тэнхим удирдагч томилж батална.'
+          ? 'Хэдэн ч сэдэв нэмж болно; зөвхөн танд харагдана. Аль нэгийг нь нээж «Хүсэлт илгээх» дарахад тэнхимд очно; батлагдвал төсөл болно.'
           : 'Сэдэв эхлээд «Хэлэлцүүлэгт» орно (зөвхөн багш нарт). Тэнхим нийтэлсний дараа оюутанд харагдана.'
       }
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={busy === 'save'}>Болих</Button>
-          <Button loading={busy === 'save'} onClick={save}>{student ? 'Хүсэлт илгээх' : 'Хадгалах'}</Button>
+          <Button loading={busy === 'save'} onClick={save}>Хадгалах</Button>
         </>
       }
     >
       <div className="space-y-4">
         <TopicFields form={form} setForm={setForm} fields={topicFields} />
-        {student && <PartnerCodes codes={codes} setCodes={setCodes} max={2} error={fields.member_codes} />}
       </div>
     </Dialog>
   )

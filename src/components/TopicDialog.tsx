@@ -49,12 +49,14 @@ export function TopicDialog({
   const owner = !!t && t.proposed_by === user.id
   const unlocked = !!t && (t.status === 'proposed' || t.status === 'open')
   const activeRequest = !!t?.request_status
-  const canEdit = !!t && user.role !== 'student' && user.role !== 'reviewer' && (owner || manager) && unlocked
-  const canDelete = canEdit && !activeRequest
+  const student = user.role === 'student'
+  const canEdit = !!t && unlocked && (student ? !!t.is_own && !t.locked : user.role !== 'reviewer' && (owner || manager))
+  const canDelete = canEdit && !activeRequest && !(student && t?.is_mine)
   const canPublish = !!t && manager && t.status === 'proposed' && t.proposed_by_role !== 'student'
-  const canClose = canEdit && t?.status === 'open' && !activeRequest
+  const canClose = canEdit && !student && t?.status === 'open' && !activeRequest
   const canReopen = !!t && manager && t.status === 'closed'
-  const canChoose = !!t && user.role === 'student' && t.status === 'open' && !t.is_mine && !hasProject
+  // Нээлттэй сэдэв эсвэл өөрийн санал болгосон сэдвээр хүсэлт гаргана
+  const canChoose = !!t && student && (t.status === 'open' || (t.is_own && t.status === 'proposed')) && !t.is_mine && !hasProject
 
   async function act(key: string, fn: () => Promise<Detail>, msg: string) {
     const r = await run(key, fn, msg)

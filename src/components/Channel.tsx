@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { BarChart3, ClipboardList, Download, MessageCircle, Paperclip, Pencil, Pin, PinOff, ThumbsUp, Trash2, X } from 'lucide-react'
 import { useUser } from '@/components/auth'
-import { Avatar, Badge, Button, ConfirmDialog, Dialog, ErrorState, Field, Input, LoadingState, PageHeader, Select, Tabs, Textarea } from '@/components/ui'
+import { Avatar, Badge, Button, ConfirmDialog, Dialog, ErrorState, Field, Input, LoadingState, Select, Tabs, Textarea } from '@/components/ui'
 import { del, get, post, put } from '@/lib/api'
 import { ROLE_LABEL } from '@/lib/labels'
 import type { Post, PostComment } from '@/lib/types'
@@ -51,7 +51,8 @@ async function uploadFile(postId: number, file: File) {
   await post(`/posts/${postId}/attachments`, { storage_key: u.storage_key, file_name: file.name })
 }
 
-export default function ChannelPage() {
+/** Нүүр хуудсанд харагдах тэнхимийн суваг. */
+export function Channel() {
   const user = useUser()
   const teacher = ['head', 'secretary', 'advisor'].includes(user.role)
   const manager = user.role === 'head' || user.role === 'secretary'
@@ -126,7 +127,7 @@ export default function ChannelPage() {
 
   return (
     <>
-      <PageHeader title="Тэнхимийн нэгдсэн суваг" />
+      <h2 className="mt-8 mb-4 text-lg font-bold text-heading">Тэнхимийн нэгдсэн суваг</h2>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0 space-y-4">
           {teacher && (
