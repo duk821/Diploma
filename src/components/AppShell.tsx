@@ -239,7 +239,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </span>
           <span className="leading-tight">
             <span className="block text-base font-bold text-heading">Дипломын явц</span>
-            <span className="hidden text-xs text-slate-500 sm:block">СЭЗИС · МСМ-ийн тэнхим</span>
+            <span className="hidden text-xs text-slate-500 sm:block">СЭЗИС · МСМТ</span>
           </span>
         </Link>
         <div className="ml-auto flex items-center gap-2">
