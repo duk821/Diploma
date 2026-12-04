@@ -102,7 +102,7 @@ export default function ProfilePage() {
                     ['Имэйл', user.email],
                     ['Эрх', ROLE_LABEL[user.role]],
                     ['Оюутны код', user.student_code],
-                    ['Байгууллага', user.organization ?? 'СЭЗИС, МСМ-ийн тэнхим'],
+                    ['Байгууллага', user.organization ?? 'СЭЗИС, МСМТ'],
                     ['Бүртгэсэн огноо', formatDate(user.created_at)],
                   ] as const
                 )
