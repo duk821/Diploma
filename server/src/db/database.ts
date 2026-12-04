@@ -60,6 +60,10 @@ export function createPgDatabase(connectionString: string): Database {
   return {
     async tx(ctx, fn) {
       const client = await pool.connect()
+      // Ашиглагдаж буй холболт тасарвал (ECONNRESET) процесс унахгүй: хүсэлт алдаа буцааж, эвдэрсэн client-ийг pool-оос хаяна
+      let broken: Error | undefined
+      const onError = (e: Error) => (broken = e)
+      client.on('error', onError)
       try {
         // begin + context нэг round trip-ээр (simple query протокол параметр авдаггүй тул утгыг шалгаж оруулна)
         await client.query(`begin; ${contextSql(ctx)}`)
@@ -70,7 +74,8 @@ export function createPgDatabase(connectionString: string): Database {
         await client.query('rollback').catch(() => {})
         throw err
       } finally {
-        client.release()
+        client.off('error', onError)
+        client.release(broken)
       }
     },
     async read<T>(sql: string, params?: unknown[]) {
