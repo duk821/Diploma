@@ -54,7 +54,8 @@ export function createPgDatabase(connectionString: string): Database {
   pg.types.setTypeParser(NUMERIC_OID, (v) => (v === null ? null : parseFloat(v)))
   pg.types.setTypeParser(INT8_OID, (v) => (v === null ? null : Number(v)))
   // DB алсад (~90ms/round trip): холболтыг удаан хадгалж, дахин холбогдох (~400ms) зардлаас зайлсхийнэ
-  const pool = new pg.Pool({ connectionString, idleTimeoutMillis: 300_000, keepAlive: true })
+  // Vercel (serverless): instance бүр цөөн холболт — Supabase pooler-ийн хязгаарт багтаана
+  const pool = new pg.Pool({ connectionString, idleTimeoutMillis: process.env.VERCEL ? 10_000 : 300_000, keepAlive: true, max: process.env.VERCEL ? 3 : 10 })
   // Supabase pooler сул холболтыг тасалдаг (ECONNRESET): handler-гүй бол процесс унана. Pool тэр холболтыг хаяж дараа нь шинээр нээнэ.
   pool.on('error', (err) => console.warn(`DB idle холболт тасарлаа: ${err.message}`))
   return {

@@ -28,6 +28,8 @@ export interface Config {
   /** POST /jobs/* -ийг scheduler (Vercel Cron, QStash) дуудахад шаардах нууц. Байхгүй бол endpoint хаалттай. */
   cronSecret: string | null
   skipEmailVerification: boolean
+  /** Шалгуулах/демо орчин (DEMO_MODE=1): Upstash, Resend, CRON заавал биш — нэвтрэх хязгаар санах ойд, имэйл консолд. */
+  demoMode: boolean
   /** off | heuristic (зөвхөн хурдан, локал) | claude (гүнзгий шалгалт: материал Anthropic руу илгээгдэнэ). */
   aiEngine: 'off' | 'heuristic' | 'claude'
   aiModel: string
@@ -78,23 +80,32 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     cronSecret: env.CRON_SECRET || null,
     // shortcut: имэйл илгээх тохиргоо (Resend) бэлэн болтол түр; бэлэн болмогц .env-ээс устгана
     skipEmailVerification: env.SKIP_EMAIL_VERIFICATION === '1',
+    demoMode: env.DEMO_MODE === '1',
     aiEngine: parseAiEngine(env.AI_ENGINE),
     aiModel: env.AI_MODEL || 'claude-opus-5-5',
   }
   // Production-д санах ойн fallback ашиглахгүй: serverless instance бүр тусдаа санах ойтой.
   if (production && config.skipEmailVerification) throw new Error('SKIP_EMAIL_VERIFICATION-ийг production орчинд асааж болохгүй.')
   if (production) {
-    const missing = [
+    const required: [string, unknown][] = [
       ['DATABASE_URL', config.databaseUrl],
-      ['UPSTASH_REDIS_REST_URL', config.upstashUrl],
-      ['UPSTASH_REDIS_REST_TOKEN', config.upstashToken],
       ['SUPABASE_URL', config.supabaseUrl],
       ['SUPABASE_SERVICE_ROLE_KEY', config.supabaseServiceKey],
+      ['APP_URL', env.APP_URL],
+    ]
+    const full: [string, unknown][] = [
+      ['UPSTASH_REDIS_REST_URL', config.upstashUrl],
+      ['UPSTASH_REDIS_REST_TOKEN', config.upstashToken],
       ['RESEND_API_KEY', config.resendApiKey],
       ['EMAIL_FROM', config.emailFrom],
       ['CRON_SECRET', config.cronSecret],
-      ['APP_URL', env.APP_URL],
-    ].filter(([, v]) => !v).map(([k]) => k)
+    ]
+    // Демо горимд эдгээр нь заавал биш, гэхдээ дутууг логт сануулна
+    if (config.demoMode) {
+      const soft = full.filter(([, v]) => !v).map(([k]) => k)
+      if (soft.length) console.warn(`[config] DEMO_MODE: ${soft.join(', ')} тохируулаагүй — нэвтрэх хязгаар санах ойд, имэйл илгээхгүй (консолд), jobs хаалттай.`)
+    }
+    const missing = (config.demoMode ? required : [...required, ...full]).filter(([, v]) => !v).map(([k]) => k)
     if (missing.length) throw new Error(`Production орчинд дараах хувьсагч заавал: ${missing.join(', ')}`)
   }
   return config
