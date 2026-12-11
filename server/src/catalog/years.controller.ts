@@ -109,6 +109,16 @@ export class YearsController {
         const ok = await q.query(`select 1 from users where id = $1 and is_active and role in ('advisor', 'head', 'secretary')`, [v.secretary_id])
         if (!ok.rows[0]) throw badRequest('Нарийн бичгээр зөвхөн идэвхтэй багш томилно.', { secretary_id: 'Идэвхтэй багш сонгоно уу.' })
       }
+      // Нарийн бичгийн эрх томилгоог дагана: өмнө томилогдсон нь багш болж, шинэ нь (эрхлэгч биш бол) нарийн бичиг болно.
+      // Томилгоогоор биш үүссэн нарийн бичгийн данс (жишээ нь тэнхимийн нийтлэг данс) хөндөгдөхгүй.
+      if (v.secretary_id !== undefined) {
+        await q.query(
+          `update users set role = 'advisor' where role = 'secretary' and id is distinct from $2
+              and id = (select secretary_id from academic_years where id = $1)`,
+          [id, v.secretary_id],
+        )
+        if (v.secretary_id) await q.query(`update users set role = 'secretary' where id = $1 and role = 'advisor'`, [v.secretary_id])
+      }
       return q.query(`update academic_years set ${sets.join(', ')} where id = $${params.push(id)} returning *`, params)
     })
     if (!rows[0]) throw notFound('Хичээлийн жил олдсонгүй.')

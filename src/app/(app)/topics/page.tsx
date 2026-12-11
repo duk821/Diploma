@@ -11,7 +11,7 @@ import { OrgLinksDialog } from '@/components/OrgLinksDialog'
 import { EMPTY_TOPIC, TopicFields } from '@/components/TopicForm'
 import { Avatar, Badge, Button, Dialog, EmptyState, ErrorState, Input, LoadingState, PageHeader, Select, Tabs } from '@/components/ui'
 import { get, post } from '@/lib/api'
-import { TOPIC_STATUS } from '@/lib/labels'
+import { THESIS_TYPE_INFO, TOPIC_STATUS } from '@/lib/labels'
 import type { Project, ProjectDetail, ThesisType, Topic } from '@/lib/types'
 import { ProjectView } from '@/components/ProjectView'
 import { PROJECT_STATUS } from '@/lib/labels'
@@ -113,6 +113,20 @@ function Topics({ initialTab }: { initialTab: Tab }) {
         </div>
       </div>
 
+      {student && !!types.data?.thesis_types.length && (
+        <details open={!hasProject} className="mb-5 rounded-lg border border-line bg-surface">
+          <summary className="cursor-pointer px-4 py-3 text-sm font-bold text-navy-950">Сэдвийн ангиллууд юу хийдэг вэ?</summary>
+          <div className="grid gap-3 px-4 pb-4 sm:grid-cols-2">
+            {types.data.thesis_types.map((t) => (
+              <div key={t.code} className="rounded-lg bg-paper p-3">
+                <p className="text-sm font-semibold text-navy-950">{t.name}</p>
+                <p className="mt-1 text-sm text-slate-600">{THESIS_TYPE_INFO[t.code]}</p>
+                <p className="mt-2 text-xs text-slate-500">{t.min_members === t.max_members ? `${t.max_members} оюутан` : `${t.min_members}–${t.max_members} оюутан`}</p>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
       {['head', 'secretary'].includes(user.role) && <RequestsPanel onChanged={topics.reload} />}
       {topics.loading ? (
         <LoadingState />

@@ -20,6 +20,8 @@ import { GradebookController } from './gradebook/gradebook.controller.js'
 import { ImportsController } from './imports/imports.controller.js'
 import { DefenseController } from './defense/defense.controller.js'
 import { ExternalController } from './defense/external.controller.js'
+import { ProtocolController } from './defense/protocol.controller.js'
+import { FinalReportController } from './reports/final-report.controller.js'
 import { JobsController, JobsService } from './notify/jobs.js'
 import { HomeController } from './notify/home.controller.js'
 import { CalendarController } from './notify/calendar.controller.js'
@@ -58,6 +60,8 @@ class HealthController {
     ImportsController,
     DefenseController,
     ExternalController,
+    ProtocolController,
+    FinalReportController,
     JobsController,
     HomeController,
     CalendarController,

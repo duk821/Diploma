@@ -7,6 +7,7 @@ import { DATABASE } from '../di.js'
 import type { Database, Queryable } from '../db/database.js'
 import { badRequest, forbidden, notFound } from '../common/errors.js'
 import { activeYearId } from '../common/access.js'
+import { toCsv } from '../common/csv.js'
 import { optionalText, parseId } from '../common/validation.js'
 import { asUser, CurrentUser, Roles, type AuthUser } from '../auth/auth.guard.js'
 import { managerIds, notify } from '../notify/notify.js'
@@ -194,17 +195,30 @@ export class RegistryController {
   @Header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
   @Header('Content-Disposition', 'attachment; filename="registrations.xlsx"')
   async export(@CurrentUser() user: AuthUser) {
-    const rows = await asUser(this.db, user, (q) => this.loadList(q))
-    const label = { none: 'Бөглөөгүй', submitted: 'Илгээсэн', approved: 'Баталсан', returned: 'Буцаасан' }
     const wb = new ExcelJS.Workbook()
     const ws = wb.addWorksheet('Төгсөгчид')
-    ws.addRow(['Оюутан', 'Код', 'Имэйл', 'Утас', 'Төлөв', 'Дипломын төрөл', 'Байгууллага', 'Сонирхол', 'Ур чадвар', 'Багийн тэмдэглэл', 'Хүссэн удирдагч', 'Кредит', 'ҮГД', 'Нэгдсэн шалгалт', 'Анхааруулга', 'Тэнхимийн тайлбар'])
-    for (const r of rows) {
-      ws.addRow([r.full_name, r.student_code, r.email, r.phone, label[r.status], r.thesis_type_name, r.organization, r.interests, r.skills, r.team_note, r.preferred_advisor_name,
-        r.credits, r.gpa === null ? null : Number(r.gpa), r.exam_score, r.flags.join('; '), r.comment])
-    }
+    ws.addRows(await this.table(user))
     ws.getRow(1).font = { bold: true }
     return new StreamableFile(Buffer.from(await wb.xlsx.writeBuffer()))
+  }
+
+  @Get('registrations/export.csv')
+  @Roles(...MANAGERS)
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="students.csv"')
+  async exportCsv(@CurrentUser() user: AuthUser) {
+    return toCsv(await this.table(user))
+  }
+
+  /** Оюутны мэдээллийн хүснэгт (Excel, CSV-д ижил). */
+  private async table(user: AuthUser): Promise<unknown[][]> {
+    const rows = await asUser(this.db, user, (q) => this.loadList(q))
+    const label = { none: 'Бөглөөгүй', submitted: 'Илгээсэн', approved: 'Баталсан', returned: 'Буцаасан' }
+    return [
+      ['Оюутан', 'Код', 'Имэйл', 'Утас', 'Төлөв', 'Дипломын төрөл', 'Байгууллага', 'Сонирхол', 'Ур чадвар', 'Багийн тэмдэглэл', 'Хүссэн удирдагч', 'Кредит', 'ҮГД', 'Нэгдсэн шалгалт', 'Анхааруулга', 'Тэнхимийн тайлбар'],
+      ...rows.map((r) => [r.full_name, r.student_code, r.email, r.phone, label[r.status], r.thesis_type_name, r.organization, r.interests, r.skills, r.team_note, r.preferred_advisor_name,
+        r.credits, r.gpa === null ? null : Number(r.gpa), r.exam_score, r.flags.join('; '), r.comment]),
+    ]
   }
 
   private async loadSa(q: Queryable, uid: number) {

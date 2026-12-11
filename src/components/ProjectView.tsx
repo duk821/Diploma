@@ -97,7 +97,7 @@ export function ProjectView({ detail, onChange, onDeleted }: { detail: ProjectDe
             </Card>
           )}
           <SubmissionsCard projectId={p.id} canUpload={access.is_member} />
-          <ProtocolCard projectId={p.id} canWrite={user.role !== 'student'} milestones={detail.milestone_scores} />
+          {user.role !== 'student' && <ProtocolCard projectId={p.id} />}
         </>
       )}
     </div>
@@ -570,50 +570,23 @@ export function SubmissionsCard({ projectId, canUpload, milestone }: { projectId
   )
 }
 
-function ProtocolCard({ projectId, canWrite, milestones }: { projectId: number; canWrite: boolean; milestones: { milestone_id: number; name: string }[] }) {
+/** Жинхэнэ хамгаалалтын протоколд энэ төслийн талаар хөтөлсөн мөрүүд (зөвхөн харна; хөтлөх нь /protocol — тэнхимийн зохицуулагч). */
+function ProtocolCard({ projectId }: { projectId: number }) {
   const notes = useAsync(() => get<{ notes: ProtocolNote[] }>(`/projects/${projectId}/protocol-notes`), [projectId])
-  const { run, busy, fields } = useAction()
-  const [milestoneId, setMilestoneId] = useState('')
-  const [note, setNote] = useState('')
-  async function add() {
-    const r = await run('note', () => post<{ notes: ProtocolNote[] }>(`/projects/${projectId}/protocol-notes`, { milestone_id: Number(milestoneId), note }), 'Протокол хадгалагдлаа.')
-    if (r) {
-      notes.setData(r)
-      setNote('')
-    }
-  }
   const list = notes.data?.notes ?? []
-  if (!canWrite && list.length === 0) return null
+  if (list.length === 0) return null
   return (
     <Card id="protocol">
-      <CardHeader title="Протокол" />
-      <CardBody className="space-y-4">
-        {list.length === 0 ? (
-          <EmptyState title="Протоколын тэмдэглэл алга" />
-        ) : (
-          <ul className="space-y-3">
-            {list.map((n) => (
-              <li key={n.id} className="text-sm">
-                <p className="text-slate-500"><span className="font-medium text-slate-800">{n.milestone_name}</span> · {n.author_name} · {formatDateTime(n.created_at)}</p>
-                <p className="mt-1 whitespace-pre-line">{n.note}</p>
-              </li>
-            ))}
-          </ul>
-        )}
-        {canWrite && (
-          <div className="space-y-3 border-t border-slate-100 pt-4">
-            <Field label="Үе шат">
-              {(id) => (
-                <Select id={id} value={milestoneId} onChange={(e) => setMilestoneId(e.target.value)}>
-                  <option value="">Сонгох…</option>
-                  {milestones.map((m) => <option key={m.milestone_id} value={m.milestone_id}>{m.name}</option>)}
-                </Select>
-              )}
-            </Field>
-            <Field label="Тэмдэглэл" error={fields.note}>{(id) => <Textarea id={id} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
-            <Button loading={busy === 'note'} disabled={!milestoneId || !note.trim()} onClick={add}>Нэмэх</Button>
-          </div>
-        )}
+      <CardHeader title="Хамгаалалтын протокол" description={`${list[0].milestone_name} · тэнхимийн зохицуулагч хөтөлсөн`} />
+      <CardBody>
+        <ul className="space-y-2">
+          {list.map((n) => (
+            <li key={n.id} className={n.speaker ? 'text-sm whitespace-pre-line' : 'indent-6 text-sm whitespace-pre-line text-slate-700'}>
+              {n.speaker && <span className="font-semibold text-navy-900">{n.speaker}: </span>}
+              {n.note}
+            </li>
+          ))}
+        </ul>
       </CardBody>
     </Card>
   )

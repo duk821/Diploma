@@ -1,7 +1,7 @@
 // Үнэлгээний тэмдэглэлийн дэвтэр (#3, #6): үзлэг бүрийн төсөл × үнэлэгчийн төлөв, сануулга,
-// тэнхимийн Excel тайлан (#5), протокол ба шүүмжийн .docx (#4).
+// тэнхимийн Excel тайлан (#5), шүүмжийн .docx (#4). Протокол → defense/protocol.controller.ts (зөвхөн жинхэнэ хамгаалалт).
 // Үнэлэгч = тэнхимийн эрхлэгч(үүд) + төслийн удирдагч + тухайн үзлэгийн комисс (evaluations ELIGIBLE-тэй ижил).
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Res, StreamableFile } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Res, StreamableFile } from '@nestjs/common'
 import type { Response } from 'express'
 import ExcelJS from 'exceljs'
 import { z } from 'zod'
@@ -10,14 +10,14 @@ import type { Database, Queryable } from '../db/database.js'
 import { badRequest, forbidden, notFound } from '../common/errors.js'
 import { projectAccess } from '../common/access.js'
 import { parseId } from '../common/validation.js'
-import { attachment, docx, type Block } from '../common/docx.js'
+import { attachment } from '../common/docx.js'
 import { notify } from '../notify/notify.js'
 import { asUser, CurrentUser, Roles, type AuthUser } from '../auth/auth.guard.js'
+import { reviewSheetDocx } from '../reviews/review-sheet.js'
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 const remindSchema = z.object({ user_ids: z.array(z.coerce.number().int().positive()).max(200).optional() })
-const projectQuery = z.object({ project_id: z.coerce.number().int().positive().optional() })
 
 export type EvaluatorRole = 'advisor' | 'committee' | 'head'
 export interface StatusEvaluator {
@@ -58,7 +58,6 @@ interface Milestone {
 }
 
 const ROLE_LABEL: Record<EvaluatorRole, string> = { advisor: 'Удирдагч', committee: 'Комисс', head: 'Эрхлэгч' }
-const COMMITTEE_LABEL: Record<string, string> = { chair: 'Комиссын дарга', member: 'Комиссын гишүүн', secretary: 'Нарийн бичиг' }
 
 @Controller()
 export class NotebookController {
@@ -152,76 +151,7 @@ export class NotebookController {
     })
   }
 
-  /** Үзлэг/хамгаалалтын протокол (#4). project_id өгвөл нэг төсөл; эс бөгөөс хуваарийн дарааллаар бүх төсөл. */
-  @Get('milestones/:id/protocol.docx')
-  @Roles('head', 'secretary')
-  async protocol(@CurrentUser() user: AuthUser, @Param('id') raw: string, @Query() query: unknown, @Res({ passthrough: true }) res: Response) {
-    const f = projectQuery.parse(query)
-    return asUser(this.db, user, async (q) => {
-      const s = await loadStatus(q, parseId(raw))
-      if (s.milestone.code === 'review') throw badRequest('Шүүмжид протокол гаргахгүй; шүүмжийн .docx-ийг ашиглана уу.')
-      const projects = f.project_id ? s.projects.filter((p) => p.project_id === f.project_id) : s.projects
-      if (!projects.length) throw notFound('Төсөл олдсонгүй.')
-      const [committee, notes] = await Promise.all([
-        q.query<{ full_name: string; role: string; organization: string | null; position: string | null }>(
-          `select u.full_name, c.role::text as role, u.organization, u.position from committee_members c join users u on u.id = c.user_id
-            where c.milestone_id = $1 order by array_position(array['chair', 'member', 'secretary'], c.role::text), u.full_name`,
-          [s.milestone.id],
-        ),
-        q.query<{ project_id: number; note: string }>(`select project_id, note from protocol_notes where milestone_id = $1 order by created_at`, [s.milestone.id]),
-      ])
-      const blocks: Block[] = [
-        { p: 'САНХҮҮ ЭДИЙН ЗАСГИЙН ИХ СУРГУУЛЬ', bold: true, align: 'center' },
-        { p: 'Мэдээллийн систем, менежментийн тэнхим', align: 'center' },
-        { gap: true },
-        { h: `${s.milestone.name.toUpperCase()}-ИЙН ПРОТОКОЛ` },
-        { p: `${s.milestone.year_name} хичээлийн жил${s.milestone.room ? ` · Өрөө: ${s.milestone.room}` : ''}`, align: 'center' },
-        { gap: true },
-      ]
-      if (committee.rows.length) {
-        blocks.push({ h: 'Комиссын бүрэлдэхүүн', level: 2 })
-        blocks.push({
-          table: [['Үүрэг', 'Овог нэр', 'Албан тушаал, байгууллага'], ...committee.rows.map((c) => [COMMITTEE_LABEL[c.role] ?? c.role, c.full_name, [c.position, c.organization].filter(Boolean).join(', ')])],
-          widths: [2200, 3200, 4200],
-        })
-      }
-      projects.forEach((p, i) => {
-        blocks.push({ h: `${i + 1}. ${p.title}`, level: 2 })
-        blocks.push({
-          p: [
-            `Оюутан: ${p.members.map((m) => `${m.full_name} (${m.student_code})`).join(', ')}`,
-            `Удирдагч: ${p.advisor_name ?? '—'}`,
-            p.slot ? `Хугацаа: ${fmtTime(p.slot.starts_at)}–${fmtTime(p.slot.ends_at, true)}${p.slot.room ? `, ${p.slot.room}` : ''}` : null,
-          ]
-            .filter(Boolean)
-            .join('\n'),
-        })
-        blocks.push({
-          table: [
-            ['Үнэлэгч', 'Үүрэг', `Оноо (хувиар)`, 'Санал, зөвлөмж'],
-            ...p.evaluators.map((e) => [
-              e.full_name,
-              ROLE_LABEL[e.role],
-              e.status === 'submitted' && e.total != null && e.max_total ? `${e.total}/${e.max_total} (${Math.round((e.total / e.max_total) * 100)}%)` : 'Үнэлээгүй',
-              e.status === 'submitted' ? e.feedback : '',
-            ]),
-          ],
-          widths: [2600, 1400, 1800, 3800],
-        })
-        blocks.push({ p: `Үзлэгийн оноо: ${p.points ?? '—'} / ${s.milestone.max_score}${p.complete ? '' : ' (үнэлгээгүй)'}`, bold: true })
-        const pn = notes.rows.filter((n) => n.project_id === p.project_id).map((n) => n.note)
-        blocks.push({ p: `Тэмдэглэл: ${pn.length ? pn.join('\n') : '................................................................................................'}` })
-        blocks.push({ gap: true })
-      })
-      blocks.push({ p: 'Комиссын дарга: ............................ /                          /' })
-      blocks.push({ p: 'Нарийн бичиг:   ............................ /                          /' })
-      res.setHeader('Content-Type', DOCX)
-      res.setHeader('Content-Disposition', attachment(`${s.milestone.name} протокол.docx`, `milestone-${s.milestone.id}-protocol.docx`))
-      return new StreamableFile(await docx(blocks))
-    })
-  }
-
-  /** Шүүмж .docx (#4): шүүмжлэгч, эрхлэгч, нарийн бичиг, удирдагч; гишүүн зөвхөн илгээсний дараа. */
+  /** Шүүмжийн хуудас .docx: сэдвийн төрлөөр тэнхимийн 4 загварын аль нэгийг автоматаар сонгоно. Шүүмжлэгч, эрхлэгч, нарийн бичиг; гишүүн зөвхөн илгээсний дараа. */
   @Get('reviews/:id/review.docx')
   async reviewDocx(@CurrentUser() user: AuthUser, @Param('id') raw: string, @Res({ passthrough: true }) res: Response) {
     const id = parseId(raw)
@@ -230,63 +160,45 @@ export class NotebookController {
         project_id: number
         status: string
         title: string
+        thesis_type: string
         reviewer_name: string
-        reviewer_org: string | null
-        reviewer_position: string | null
         significance: string
+        ideas: string
         analysis: string
         weaknesses: string
         conclusion: string
+        criteria: (number | null)[]
         score_percent: number | null
-        submitted_at: string | null
         members: string
-        advisor_name: string | null
       }>(
-        `select r.project_id, r.status, r.significance, r.analysis, r.weaknesses, r.conclusion, r.score_percent, r.submitted_at, t.title,
-                u.full_name as reviewer_name, u.organization as reviewer_org, u.position as reviewer_position, a.full_name as advisor_name,
-                coalesce((select string_agg(su.full_name || ' (' || su.student_code || ')', ', ' order by m.is_leader desc)
+        `select r.project_id, r.status, r.significance, r.ideas, r.analysis, r.weaknesses, r.conclusion, r.criteria, r.score_percent, t.title, t.thesis_type,
+                u.full_name as reviewer_name,
+                coalesce((select string_agg(su.full_name, ', ' order by m.is_leader desc, su.full_name)
                             from project_members m join users su on su.id = m.student_id where m.project_id = p.id), '') as members
            from reviews r join projects p on p.id = r.project_id join topics t on t.id = p.topic_id
-           join users u on u.id = r.reviewer_id left join users a on a.id = p.advisor_id
+           join users u on u.id = r.reviewer_id
           where r.id = $1`,
         [id],
       )
       const r = rows[0]
       if (!r) throw notFound('Шүүмж олдсонгүй.')
       const a = await projectAccess(q, user, r.project_id)
-      if (!(a.isReviewer || a.isStaff || a.isAdvisor || (a.isMember && r.status === 'submitted'))) throw forbidden()
-      const blocks: Block[] = [
-        { p: 'САНХҮҮ ЭДИЙН ЗАСГИЙН ИХ СУРГУУЛЬ', bold: true, align: 'center' },
-        { p: 'Мэдээллийн систем, менежментийн тэнхим', align: 'center' },
-        { gap: true },
-        { h: 'ДИПЛОМЫН АЖЛЫН ШҮҮМЖ' },
-        { p: [`Сэдэв: ${r.title}`, `Оюутан: ${r.members}`, `Удирдагч: ${r.advisor_name ?? '—'}`].join('\n') },
-        { h: '1. Сэдвийн ач холбогдол', level: 2 },
-        { p: r.significance || '—' },
-        { h: '2. Ажлын агуулга, шинжилгээ', level: 2 },
-        { p: r.analysis || '—' },
-        { h: '3. Дутагдал, зөвлөмж', level: 2 },
-        { p: r.weaknesses || '—' },
-        { h: '4. Дүгнэлт', level: 2 },
-        { p: r.conclusion || '—' },
-        { p: `Үнэлгээ: ${r.score_percent ?? '—'}%`, bold: true },
-        { gap: true },
-        { p: `Шүүмжлэгч: ${[r.reviewer_position, r.reviewer_org].filter(Boolean).join(', ')}${r.reviewer_position || r.reviewer_org ? ' ' : ''}${r.reviewer_name}` },
-        { p: 'Гарын үсэг: ............................' },
-        { p: `Огноо: ${r.submitted_at ? fmtTime(r.submitted_at).slice(0, 10) : '....... он ..... сар ..... өдөр'}` },
-      ]
-      if (r.status !== 'submitted') blocks.unshift({ p: 'НООРОГ — илгээгээгүй', bold: true, align: 'right' })
+      if (!(a.isReviewer || a.isStaff || (a.isMember && r.status === 'submitted'))) throw forbidden()
+      const buf = await reviewSheetDocx({
+        thesis_type: r.thesis_type,
+        title: r.title,
+        students: r.members,
+        reviewer: r.reviewer_name,
+        criteria: (r.criteria ?? []).map((v) => (v == null ? null : Number(v))),
+        score_percent: r.score_percent == null ? null : Number(r.score_percent),
+        sections: { significance: r.significance, ideas: r.ideas, analysis: r.analysis, weaknesses: r.weaknesses, conclusion: r.conclusion },
+        draft: r.status !== 'submitted',
+      })
       res.setHeader('Content-Type', DOCX)
-      res.setHeader('Content-Disposition', attachment(`Шүүмж - ${r.title.slice(0, 60)}.docx`, `review-${id}.docx`))
-      return new StreamableFile(await docx(blocks))
+      res.setHeader('Content-Disposition', attachment(`Шүүмжийн хуудас - ${r.members || r.title.slice(0, 60)}.docx`, `review-${id}.docx`))
+      return new StreamableFile(buf)
     })
   }
-}
-
-/** Улаанбаатарын цагаар «YYYY-MM-DD HH:mm» (timeOnly бол «HH:mm»). */
-function fmtTime(iso: string, timeOnly = false) {
-  const s = new Date(iso).toLocaleString('sv-SE', { timeZone: 'Asia/Ulaanbaatar', hour12: false }).slice(0, 16)
-  return timeOnly ? s.slice(11) : s
 }
 
 export async function loadStatus(q: Queryable, milestoneId: number) {

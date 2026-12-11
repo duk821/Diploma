@@ -13,7 +13,7 @@ import type { Dashboard } from '@/lib/types'
 import { useAsync } from '@/lib/useAsync'
 import { cn, formatScore, shortName, TIME_ZONE } from '@/lib/utils'
 
-const QUICK = ['/registry', '/evaluations', '/gradebook', '/reviews', '/my-project', '/topics', '/projects', '/teachers', '/users']
+const QUICK = ['/registry', '/evaluations', '/final-report', '/reviews', '/my-project', '/topics', '/projects', '/teachers', '/users']
 const PROGRESS_ICON = [Users, CheckCircle2, FileUp, Send]
 const DOT = { accent: 'bg-accent-500', red: 'bg-red-500', brand: 'bg-brand-600' }
 
@@ -107,7 +107,7 @@ export default function Home() {
           </section>
         )}
       </div>
-      {user.role !== 'admin' && user.role !== 'reviewer' && <Channel />}
+      {user.role !== 'admin' && user.role !== 'reviewer' && user.role !== 'dept_assistant' && <Channel />}
     </>
   )
 }

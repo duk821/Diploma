@@ -2,17 +2,17 @@
 
 // Үзлэг, даалгавар (design.html pg-assignments; logic.docx 4.9): үзлэгүүдийн timeline, дэлгэхэд хуудаснаас гаралгүй ажиллана.
 import { useState } from 'react'
-import { FileSpreadsheet, Search, X } from 'lucide-react'
+import { Search, X } from 'lucide-react'
 import { useUser } from '@/components/auth'
 import { EvaluationGrid } from '@/components/EvaluationGrid'
 import { ExternalScores } from '@/components/ExternalScores'
 import { SubmissionsCard } from '@/components/ProjectView'
-import { Badge, buttonClass, Dialog, EmptyState, ErrorState, Input, LoadingState, Notice, PageHeader } from '@/components/ui'
+import { Badge, Dialog, EmptyState, ErrorState, Input, LoadingState, Notice, PageHeader } from '@/components/ui'
 import { get } from '@/lib/api'
 import { RECORD_STATUS } from '@/lib/labels'
 import type { AssignmentMilestone, Assignments, Board, BoardRow } from '@/lib/types'
 import { useAsync } from '@/lib/useAsync'
-import { cn, formatScore, TIME_ZONE } from '@/lib/utils'
+import { cn, formatScore, scoreColor, TIME_ZONE } from '@/lib/utils'
 
 /** УБ цагаар өнөөдрөөс хугацаа хүртэлх хоног (R1). Сөрөг = хэтэрсэн. */
 function daysLeft(due: string | null) {
@@ -36,7 +36,6 @@ export default function AssignmentsPage() {
   const current = open ?? new Set(auto === null ? [] : [auto])
   const toggle = (id: number) => setOpen(() => { const n = new Set(current); if (n.has(id)) n.delete(id); else n.add(id); return n })
 
-  const manager = user.role === 'head' || user.role === 'secretary'
   const shown = milestones.filter((m) => current.has(m.id))
 
   return (
@@ -44,7 +43,6 @@ export default function AssignmentsPage() {
       <PageHeader
         title="Үзлэгүүд"
         description="Хэд хэдэн үзлэгийг сонгож доор нь зэрэгцүүлэн харьцуулна."
-        actions={manager && <a href="/api/gradebook/export.xlsx" className={buttonClass('success')}><FileSpreadsheet className="size-4" aria-hidden="true" />Дүнгийн нэгтгэл (.xlsx)</a>}
       />
       {milestones.length === 0 ? (
         <EmptyState title="Үзлэг тохируулаагүй байна" description="Нарийн бичиг Үзлэгийн тохиргооноос үзлэгүүдийг үүсгэнэ." />
@@ -85,7 +83,7 @@ export default function AssignmentsPage() {
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-line px-5 py-4">
                   <p className="min-w-0 flex-1 text-[15px] font-bold text-heading">{m.name}</p>
                   <div className="w-14 text-right leading-tight" title={`Дээд оноо ${formatScore(m.max_score)}`}>
-                    <p className="text-base font-bold text-navy-900 tabular">
+                    <p className={cn('text-base font-bold text-navy-900 tabular', student && scoreColor(m.points, m.max_score))}>
                       {student && m.points != null ? formatScore(m.points) : '—'}
                       <span className="text-xs font-normal text-slate-400">/{formatScore(m.max_score)}</span>
                     </p>
@@ -174,7 +172,7 @@ function BoardPanel({ milestoneId, secretary, onChange }: { milestoneId: number;
                     {r.can_evaluate ? <Badge tone={RECORD_STATUS[r.my_status].tone}>{RECORD_STATUS[r.my_status].label}</Badge> : <span className="text-slate-300">—</span>}
                   </td>
                   <td className="border-b border-line px-3 py-4 text-right align-middle">
-                    <span className="font-semibold text-navy-900 tabular">{r.points == null ? '—' : formatScore(r.points)}</span>
+                    <span className={cn('font-semibold text-navy-900 tabular', scoreColor(r.points, milestone.max_score))}>{r.points == null ? '—' : formatScore(r.points)}</span>
                     <span className="text-xs text-slate-400">/{formatScore(milestone.max_score)}</span>
                   </td>
                 </tr>

@@ -14,7 +14,7 @@ type Externals = { externals: External[] }
 const SECTION = 'mb-3 text-[11px] font-semibold tracking-[0.14em] text-slate-400 uppercase'
 const evalUrl = (token: string) => `${window.location.origin}/eval/${token}`
 
-export function ExternalMembers({ milestoneId, onSaved }: { milestoneId: number; onSaved: () => void }) {
+export function ExternalMembers({ milestoneId, onSaved, canEdit = true }: { milestoneId: number; onSaved: () => void; canEdit?: boolean }) {
   const base = `/milestones/${milestoneId}/externals`
   const s = useAsync(() => get<Externals>(base), [base])
   const [form, setForm] = useState({ full_name: '', organization: '', position: '' })
@@ -30,7 +30,6 @@ export function ExternalMembers({ milestoneId, onSaved }: { milestoneId: number;
   return (
     <div>
       <h3 className={SECTION}>Гадны комиссын гишүүд</h3>
-      <p className="mb-3 text-[13px] text-slate-500">Системд нэвтрэх эрхгүй. Холбоос эсвэл QR-ээр үнэлгээний маягт нээж бөглөнө; илгээсэн оноо комиссын дундаж, дүнгийн нэгтгэлд орно.</p>
       {s.loading ? <LoadingState /> : s.error ? <ErrorState error={s.error} onRetry={s.reload} /> : (
         <ul className="mb-4 space-y-2">
           {s.data?.externals.map((x) => (
@@ -39,21 +38,21 @@ export function ExternalMembers({ milestoneId, onSaved }: { milestoneId: number;
                 <p className="font-semibold">{x.full_name} <Badge tone={x.is_active ? 'green' : 'slate'}>{x.is_active ? 'Нээлттэй' : 'Хаасан'}</Badge></p>
                 <p className="text-xs text-slate-500">{[x.organization, x.position].filter(Boolean).join(' · ') || '—'} · {x.submitted} төсөл үнэлсэн</p>
               </div>
-              <div className="flex flex-wrap gap-2">
+              {canEdit && <div className="flex flex-wrap gap-2">
                 <Button size="sm" variant="secondary" disabled={!x.is_active} onClick={() => setQr(x)}>Холбоос, QR</Button>
                 <Button size="sm" variant="ghost" loading={busy === `t${x.user_id}`} disabled={!!busy} onClick={async () => done(await run(`t${x.user_id}`, () => patch<Externals>(`${base}/${x.user_id}`, { is_active: !x.is_active }), x.is_active ? 'Холбоос хаагдлаа.' : 'Холбоос нээгдлээ.'))}>{x.is_active ? 'Хаах' : 'Нээх'}</Button>
                 {x.submitted === 0 && <Button size="sm" variant="ghost" loading={busy === `d${x.user_id}`} disabled={!!busy} onClick={async () => done(await run(`d${x.user_id}`, () => del<Externals>(`${base}/${x.user_id}`), 'Гадны гишүүн хасагдлаа.'))}>Хасах</Button>}
-              </div>
+              </div>}
             </li>
           ))}
         </ul>
       )}
-      <form onSubmit={create} className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
+      {canEdit && <form onSubmit={create} className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
         <Field label="Овог нэр" required error={fields.full_name}>{(id) => <Input id={id} required minLength={2} maxLength={120} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />}</Field>
         <Field label="Байгууллага" error={fields.organization}>{(id) => <Input id={id} maxLength={200} value={form.organization} onChange={(e) => setForm({ ...form, organization: e.target.value })} />}</Field>
         <Field label="Албан тушаал" error={fields.position}>{(id) => <Input id={id} maxLength={120} value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} />}</Field>
         <Button type="submit" loading={busy === 'create'} disabled={!!busy}>Нэмэх</Button>
-      </form>
+      </form>}
       {qr && <QrDialog member={qr} onRegenerate={async () => {
         const r = await run('regen', () => patch<Externals>(`${base}/${qr.user_id}`, { regenerate: true }), 'Шинэ холбоос үүслээ. Хуучин холбоос ажиллахаа болив.')
         done(r)

@@ -8,7 +8,7 @@ import { RECORD_STATUS } from '@/lib/labels'
 import type { BoardRow, EvaluationForm } from '@/lib/types'
 import { useAction } from '@/lib/useAction'
 import { useAsync } from '@/lib/useAsync'
-import { formatScore } from '@/lib/utils'
+import { formatScore, scoreColor } from '@/lib/utils'
 
 type Item = { row: BoardRow; url: string; form: EvaluationForm }
 type Draft = { scores: Record<number, string>; comments: Record<number, string>; feedback: string }
@@ -166,7 +166,7 @@ export function EvaluationGrid({ rows, milestoneId, onSaved }: { rows: BoardRow[
                           </td>,
                         ]
                       })}
-                      <td className={`${cell} text-center font-semibold tabular`}>{filled.length ? formatScore(total) : '—'}</td>
+                      <td className={`${cell} text-center font-semibold tabular ${filled.length === criteria.length ? scoreColor(total, max) : ''}`}>{filled.length ? formatScore(total) : '—'}</td>
                       <td className={cell}>
                         <Input disabled={locked} aria-label={`${it.row.members}: санал`} className="h-8" value={d.feedback} onChange={(e) => set({ feedback: e.target.value })} />
                       </td>

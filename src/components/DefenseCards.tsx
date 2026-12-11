@@ -97,6 +97,8 @@ function DefenseCard({ projectId, d, onChange, isAdvisor }: { projectId: number;
   const [reason, setReason] = useState('')
   const [pct, setPct] = useState(def?.plagiarism_pct == null ? '' : String(def.plagiarism_pct))
   const [reference, setReference] = useState(def?.reference ?? '')
+  const [suspending, setSuspending] = useState(false)
+  const [suspendReason, setSuspendReason] = useState('')
 
   async function call(key: string, path: string, body: unknown, msg: string, method: 'post' | 'put' = 'post') {
     const r = await run(key, () => (method === 'put' ? put<Defense>(path, body) : post<Defense>(path, body)), msg)
@@ -114,7 +116,23 @@ function DefenseCard({ projectId, d, onChange, isAdvisor }: { projectId: number;
     <Card>
       <CardHeader title="Хамгаалалтын бэлтгэл" actions={<Badge tone={d.readiness.ready ? 'green' : 'amber'} dot>{d.readiness.ready ? 'Хамгаалалтад бэлэн' : 'Бэлэн биш'}</Badge>} />
       <CardBody className="space-y-5 text-sm">
-        {d.postponed && <Notice tone="red" title="Төгсөлт хойшилсон">Урьдчилсан хамгаалалтад тэнцээгүй тул жинхэнэ хамгаалалтад үнэлэх, товлох боломжгүй.</Notice>}
+        {def?.suspended_at ? (
+          <Notice tone="red" title="Төсөл түтгэлзсэн">
+            {def.suspended_reason}
+            <span className="block text-slate-500">{def.suspended_by_name} · {formatDateTime(def.suspended_at)}</span>
+          </Notice>
+        ) : (
+          d.postponed && <Notice tone="red" title="Төгсөлт хойшилсон">Урьдчилсан хамгаалалтад тэнцээгүй тул жинхэнэ хамгаалалтад үнэлэх, товлох боломжгүй.</Notice>
+        )}
+        {manager && (
+          <div>
+            {def?.suspended_at ? (
+              <Button size="sm" variant="secondary" loading={busy === 'sus'} onClick={() => call('sus', `/projects/${projectId}/suspend`, { suspended: false }, 'Түтгэлзүүлэлт цуцлагдлаа.')}>Түтгэлзүүлэлт цуцлах</Button>
+            ) : (
+              <Button size="sm" variant="secondary" onClick={() => setSuspending(true)}>Төслийг түтгэлзүүлэх</Button>
+            )}
+          </div>
+        )}
         <ul className="grid gap-2 sm:grid-cols-2">
           {d.readiness.items.map((i) => (
             <li key={i.key} className="flex items-center gap-2">
@@ -180,6 +198,28 @@ function DefenseCard({ projectId, d, onChange, isAdvisor }: { projectId: number;
           )}
         </section>
       </CardBody>
+      <Dialog
+        open={suspending}
+        onClose={() => setSuspending(false)}
+        title="Төслийг түтгэлзүүлэх"
+        description="Үзлэгт багш нар шаардлага хангаагүй гэж үзсэн бол. Төсөл хойшилж, цаашдын үзлэгт материал илгээх, үнэлүүлэх боломжгүй болно; товууд цуцлагдана."
+        footer={
+          <Button
+            loading={busy === 'sus'}
+            disabled={!suspendReason.trim()}
+            onClick={async () => {
+              if (await call('sus', `/projects/${projectId}/suspend`, { suspended: true, reason: suspendReason }, 'Төсөл түтгэлзлээ.')) {
+                setSuspending(false)
+                setSuspendReason('')
+              }
+            }}
+          >
+            Түтгэлзүүлэх
+          </Button>
+        }
+      >
+        <Field label="Шалтгаан" required error={fields.reason}>{(id) => <Textarea id={id} value={suspendReason} onChange={(e) => setSuspendReason(e.target.value)} />}</Field>
+      </Dialog>
       <Dialog
         open={decision !== null}
         onClose={() => setDecision(null)}

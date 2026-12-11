@@ -5,7 +5,7 @@ import pg from 'pg'
 import { PGlite } from '@electric-sql/pglite'
 import { mkdirSync } from 'node:fs'
 
-export type Role = 'student' | 'advisor' | 'head' | 'reviewer' | 'secretary' | 'admin' | 'external'
+export type Role = 'student' | 'advisor' | 'head' | 'reviewer' | 'secretary' | 'admin' | 'external' | 'dept_assistant'
 
 export interface QueryResult<T> {
   rows: T[]

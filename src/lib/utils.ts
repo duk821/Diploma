@@ -54,3 +54,10 @@ export function shortName(full: string): string {
   const initial = parts[0].replace(/\.$/, '').charAt(0).toUpperCase()
   return `${initial}.${last}`
 }
+
+/** Онооны өнгө: ≥80% ногоон, 60–80% шар, <60% улаан. */
+export function scoreColor(points: number | string | null | undefined, max: number | string | null | undefined) {
+  if (points == null || points === '' || !Number(max)) return ''
+  const pct = (Number(points) / Number(max)) * 100
+  return pct >= 80 ? 'text-emerald-600' : pct >= 60 ? 'text-amber-500' : 'text-red-600'
+}

@@ -47,7 +47,7 @@ export class ExternalController {
   }
 
   @Post('milestones/:id/externals')
-  @Roles(...MANAGERS)
+  @Roles('secretary')
   async create(@CurrentUser() user: AuthUser, @Param('id') raw: string, @Body() body: unknown) {
     const id = parseId(raw)
     const v = memberSchema.parse(body)
@@ -70,7 +70,7 @@ export class ExternalController {
 
   /** Холбоосыг хаах/нээх эсвэл шинэчлэх (хуучин холбоос, QR ажиллахаа болино). */
   @Patch('milestones/:id/externals/:uid')
-  @Roles(...MANAGERS)
+  @Roles('secretary')
   async update(@CurrentUser() user: AuthUser, @Param('id') raw: string, @Param('uid') rawU: string, @Body() body: unknown) {
     const id = parseId(raw)
     const v = patchSchema.parse(body)
@@ -86,7 +86,7 @@ export class ExternalController {
   }
 
   @Delete('milestones/:id/externals/:uid')
-  @Roles(...MANAGERS)
+  @Roles('secretary')
   async remove(@CurrentUser() user: AuthUser, @Param('id') raw: string, @Param('uid') rawU: string) {
     const id = parseId(raw)
     const uid = parseId(rawU)

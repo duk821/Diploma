@@ -1,5 +1,5 @@
 // API-ийн хариуны төрлүүд (server/src-ийн SQL-тэй тохирно).
-export type Role = 'student' | 'advisor' | 'head' | 'reviewer' | 'secretary' | 'admin' | 'external'
+export type Role = 'student' | 'advisor' | 'head' | 'reviewer' | 'secretary' | 'admin' | 'external' | 'dept_assistant'
 export type ProjectStatus = 'draft' | 'submitted' | 'revision_requested' | 'rejected' | 'approved'
 export type TopicStatus = 'proposed' | 'open' | 'taken' | 'closed'
 export type RecordStatus = 'draft' | 'submitted'
@@ -233,15 +233,26 @@ export interface Review {
   reviewer_id: number
   reviewer_name: string
   title: string
+  thesis_type: string
+  thesis_type_name: string
+  members: string
   due_date: string | null
   significance: string
+  ideas: string
   analysis: string
   weaknesses: string
   conclusion: string
   score_percent: number | null
+  criteria: (number | null)[]
   status: RecordStatus
   submitted_at: string | null
   return_reason: string | null
+}
+
+/** Шүүмжийн хуудасны загвар (сэдвийн төрлөөр сервер сонгоно). */
+export interface ReviewSheet {
+  criteria: string[]
+  sections: { key: 'significance' | 'ideas' | 'analysis' | 'weaknesses' | 'conclusion'; label: string }[]
 }
 
 export interface ReviewListItem {
@@ -254,6 +265,8 @@ export interface ReviewListItem {
   title: string
   thesis_type_name: string
   members: string
+  year_name?: string
+  current?: boolean
 }
 
 export interface Submission {
@@ -293,6 +306,7 @@ export interface ProtocolNote {
   id: number
   milestone_id: number
   milestone_name: string
+  speaker: string | null
   note: string
   created_at: string
   author_name: string
@@ -451,6 +465,9 @@ export interface Defense {
     plagiarism_at: string | null
     reference: string | null
     reference_at: string | null
+    suspended_at: string | null
+    suspended_by_name: string | null
+    suspended_reason: string | null
   } | null
   plan: { content: string; status: PlanStatus; comment: string | null; decided_by_name: string | null; decided_at: string | null; updated_at: string } | null
   suggestion: { points: number | null; max_score: number | null; pass_pct: number | null; result: 'passed' | 'failed' | null }

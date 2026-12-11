@@ -66,7 +66,7 @@ export class ImportsController {
 
   /** Багш нар (design pg-teachers): идэвхтэй багш, удирдаж буй оюутан, нээлттэй сэдвийн тоо. */
   @Get('teachers')
-  async teachers(@CurrentUser() user: AuthUser) {
+  async teachers(@CurrentUser() user: AuthUser, @Query('with') extra?: string) {
     const { rows } = await asUser(this.db, user, (q) =>
       q.query(
         `select u.id, u.full_name, u.role, u.email, u.position, u.degree, u.room, u.research, u.courses, u.bio,
@@ -77,8 +77,9 @@ export class ImportsController {
                 (select count(*)::int from topics t join academic_years y on y.id = t.academic_year_id and y.is_active
                   where t.proposed_by = u.id and t.status = 'open') as open_topics
            from users u
-          where u.is_active and u.role in ${STAFF_SQL}
+          where u.is_active and (u.role in ${STAFF_SQL} or ($1 and u.role = 'reviewer'))
           order by (u.role = 'head') desc, u.full_name`,
+        [extra === 'reviewers'],
       ),
     )
     return { teachers: rows }

@@ -97,8 +97,9 @@ export class HomeController {
       add(c.students - c.registered, 'red', 'оюутан сэдэв сонгоогүй', '/projects?status=all')
       add(c.pending_regs, 'accent', 'төгсөгчийн бүртгэл шалгуулахаар ирсэн', '/registry')
       add(c.no_reg, 'red', 'оюутан төгсөгчийн бүртгэлээ бөглөөгүй', '/registry')
-      if (user.role === 'head' && gradeStatus === 'checked') todo.push({ tone: 'accent', text: 'Нарийн бичиг тулгасан дүн батлахыг хүлээж байна', href: '/gradebook' })
+      if (user.role === 'head' && gradeStatus === 'checked') todo.push({ tone: 'accent', text: 'Нарийн бичиг тулгасан дүн батлахыг хүлээж байна', href: '/final-report' })
     }
+    if (user.role === 'dept_assistant') todo.push({ tone: 'brand', text: 'Жинхэнэ хамгаалалтын протокол хөтлөх', href: '/protocol' })
     add(c.my_evals, 'accent', 'үнэлгээ хийх ажил хүлээгдэж байна', '/evaluations')
     add(c.my_plans, 'accent', 'ажлын төлөвлөгөө батлуулахаар ирсэн', '/projects?status=approved')
     add(c.my_reviews, 'red', 'шүүмж бичигдээгүй байна', '/reviews')
@@ -112,7 +113,7 @@ export class HomeController {
         { label: 'Бүртгүүлсэн', value: c.registered, total: c.students, href: manager ? '/projects?status=all' : '/topics' },
         { label: 'Сэдэв батлагдсан', value: c.approved_students, total: c.students, href: '/projects?status=approved' },
         { label: 'Илгээсэн материал', value: c.submissions, total: null, href: '/evaluations' },
-        { label: 'Илгээсэн үнэлгээ', value: c.evaluations, total: null, href: manager ? '/gradebook' : '/evaluations' },
+        { label: 'Илгээсэн үнэлгээ', value: c.evaluations, total: null, href: manager ? '/final-report' : '/evaluations' },
       ],
       todo,
     }
@@ -141,7 +142,7 @@ export class HomeController {
     else if (pr.status === 'revision_requested' || pr.status === 'rejected') todo.push({ tone: 'red', text: 'Тэнхим сэдвийн хүсэлтэд засвар хүссэн', href: '/my-project' })
     let submissions = 0
     if (pr?.status === 'approved') {
-      if (pr.postponed) todo.push({ tone: 'red', text: 'Урьдчилсан хамгаалалтад тэнцээгүй: төгсөлт хойшилсон', href: '/my-project' })
+      if (pr.postponed) todo.push({ tone: 'red', text: 'Төгсөлт хойшилсон (төсөл түтгэлзсэн эсвэл урьдчилсан хамгаалалтад тэнцээгүй)', href: '/my-project' })
       if (!pr.plan || pr.plan === 'draft' || pr.plan === 'returned') todo.push({ tone: 'accent', text: pr.plan === 'returned' ? 'Ажлын төлөвлөгөө буцаагдсан' : 'Ажлын төлөвлөгөөгөө илгээнэ үү', href: '/my-project' })
       const next = await q.query<{ name: string; n: number }>(
         `select m.name, (m.due_date - ${TODAY}) as n from milestones m

@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { use, useState } from 'react'
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
-import { RoleGate } from '@/components/auth'
+import { RoleGate, useUser } from '@/components/auth'
 import { Button, Card, CardBody, CardHeader, Dialog, EmptyState, ErrorState, Field, Input, LoadingState, Notice, PageHeader, Select, Table, Td, Th } from '@/components/ui'
 import { del, get, patch, post, put } from '@/lib/api'
 import { COMMITTEE_ROLE } from '@/lib/labels'
@@ -140,9 +140,10 @@ function RubricDialog({ c, onClose, onSaved }: { c: Criterion; onClose: () => vo
 function CommitteeCard({ m, onSaved }: { m: Milestone; onSaved: (d: MilestonesRes) => void }) {
   const users = useAsync(() => get<{ users: User[] }>('/users?active=true'))
   const { run, busy } = useAction()
+  const canEdit = useUser().role === 'secretary' // комиссыг зөвхөн нарийн бичиг томилно
   const [members, setMembers] = useState(m.committee.map((c) => ({ user_id: c.user_id, role: c.role })))
   const [pick, setPick] = useState('')
-  const pool = (users.data?.users ?? []).filter((u) => ['advisor', 'head', 'reviewer', 'secretary'].includes(u.role))
+  const pool = (users.data?.users ?? []).filter((u) => u.role !== 'student' && u.role !== 'external')
   const name = (id: number) => pool.find((u) => u.id === id)?.full_name ?? m.committee.find((c) => c.user_id === id)?.full_name ?? `#${id}`
   async function save() {
     const r = await run('committee', () => put<MilestonesRes>(`/milestones/${m.id}/committee`, { members }), 'Комисс хадгалагдлаа.')
@@ -150,7 +151,7 @@ function CommitteeCard({ m, onSaved }: { m: Milestone; onSaved: (d: MilestonesRe
   }
   return (
     <Card>
-      <CardHeader title="Комисс" description="Комиссын гишүүд энэ үе шатад бүх батлагдсан төслийг үнэлнэ. Эрхлэгч, удирдагч комиссгүйгээр ч үнэлнэ." actions={<Button size="sm" loading={busy === 'committee'} onClick={save}>Хадгалах</Button>} />
+      <CardHeader title="Комисс" description="Комиссын гишүүд энэ үе шатад бүх батлагдсан төслийг үнэлнэ. Эрхлэгч, удирдагч комиссгүйгээр ч үнэлнэ." actions={canEdit && <Button size="sm" loading={busy === 'committee'} onClick={save}>Хадгалах</Button>} />
       <CardBody className="space-y-3">
         {members.length === 0 && <p className="text-sm text-slate-500">Гишүүн алга.</p>}
         {members.map((x, i) => (
@@ -162,13 +163,13 @@ function CommitteeCard({ m, onSaved }: { m: Milestone; onSaved: (d: MilestonesRe
             <Button variant="ghost" size="sm" icon={<Trash2 className="size-4" />} onClick={() => setMembers(members.filter((_, j) => j !== i))} aria-label="Хасах" />
           </div>
         ))}
-        <div className="flex gap-2 pt-2">
+        {canEdit && <div className="flex gap-2 pt-2">
           <Select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Гишүүн сонгох">
             <option value="">Гишүүн сонгох…</option>
             {pool.filter((u) => !members.some((x) => x.user_id === u.id)).map((u) => <option key={u.id} value={u.id}>{u.full_name}{u.organization ? ` (${u.organization})` : ''}</option>)}
           </Select>
           <Button variant="secondary" icon={<Plus className="size-4" />} disabled={!pick} onClick={() => { setMembers([...members, { user_id: Number(pick), role: 'member' }]); setPick('') }}>Нэмэх</Button>
-        </div>
+        </div>}
       </CardBody>
     </Card>
   )

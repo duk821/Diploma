@@ -1,6 +1,6 @@
 // Шүүмж: эрхлэгч/нарийн бичиг батлагдсан төсөлд шүүмжлэгч ононо (удирдагч өөрөө биш — trigger),
 // шүүмжлэгч бичиж хувиар үнэлнэ. Протокол: зөвхөн нарийн бичиг бичнэ.
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common'
+import { Body, Controller, Get, Header, HttpCode, Inject, Param, Post, Put } from '@nestjs/common'
 import { z } from 'zod'
 import { DATABASE } from '../di.js'
 import type { Database } from '../db/database.js'
@@ -10,16 +10,21 @@ import { isoDate, parseId, text } from '../common/validation.js'
 import { notify } from '../notify/notify.js'
 import { returnSchema } from '../evaluations/evaluations.controller.js'
 import { similarity } from '../catalog/similarity.js'
+import { toCsv } from '../common/csv.js'
 import type { Queryable } from '../db/database.js'
 import { asUser, CurrentUser, Roles, type AuthUser } from '../auth/auth.guard.js'
+import { criteriaFor, overall, REVIEW_SECTIONS } from './review-sheet.js'
 
 const assignSchema = z.object({ reviewer_id: z.coerce.number({ error: 'Шүүмжлэгчээ сонгоно уу.' }).int().positive(), due_date: isoDate.nullable().optional() })
+const pctSchema = z.coerce.number().min(0, { error: '0–100 хооронд.' }).max(100, { error: '0–100 хооронд.' })
 const reviewSchema = z.object({
   significance: z.string().trim().max(4000).default(''),
+  ideas: z.string().trim().max(6000).default(''),
   analysis: z.string().trim().max(8000).default(''),
   weaknesses: z.string().trim().max(4000).default(''),
   conclusion: z.string().trim().max(4000).default(''),
-  score_percent: z.coerce.number().min(0, { error: '0–100 хооронд.' }).max(100, { error: '0–100 хооронд.' }).nullable().optional(),
+  // Шалгуур бүрийн хувь (сэдвийн төрлийн загварын дарааллаар); ерөнхий дүн = дундаж
+  criteria: z.array(pctSchema.nullable()).max(12).default([]),
   submit: z.boolean().default(false),
 })
 const bulkSchema = z.object({
@@ -46,10 +51,10 @@ export class ReviewsController {
   async suggestions(@CurrentUser() user: AuthUser) {
     return asUser(this.db, user, async (q) => {
       const year = await activeYearId(q)
-      const projects = await q.query<{ project_id: number; title: string; topic_text: string; advisor_id: number | null; advisor_name: string | null; member_ids: number[]; current: { reviewer_id: number; full_name: string; status: string; due_date: string | null } | null }>(
+      const projects = await q.query<{ project_id: number; title: string; topic_text: string; advisor_id: number | null; advisor_name: string | null; member_ids: number[]; current: { id: number; reviewer_id: number; full_name: string; status: string; due_date: string | null; score_percent: number | null } | null }>(
         `select p.id as project_id, t.title, concat_ws(' ', t.title, t.title_en, t.problem, t.objective) as topic_text, p.advisor_id, a.full_name as advisor_name,
                 coalesce((select json_agg(pm.student_id) from project_members pm where pm.project_id = p.id), '[]') as member_ids,
-                (select json_build_object('reviewer_id', r.reviewer_id, 'full_name', u.full_name, 'status', r.status, 'due_date', r.due_date)
+                (select json_build_object('id', r.id, 'reviewer_id', r.reviewer_id, 'full_name', u.full_name, 'status', r.status, 'due_date', r.due_date, 'score_percent', r.score_percent)
                    from reviews r join users u on u.id = r.reviewer_id where r.project_id = p.id) as current
            from projects p join topics t on t.id = p.topic_id left join users a on a.id = p.advisor_id
           where p.academic_year_id = $1 and p.status = 'approved' and not project_postponed(p.id)
@@ -97,33 +102,65 @@ export class ReviewsController {
   async mine(@CurrentUser() user: AuthUser) {
     const { rows } = await asUser(this.db, user, async (q) =>
       q.query(
-        `select r.id, r.project_id, r.status, r.due_date, r.submitted_at, r.score_percent, t.title, tt.name as thesis_type_name,
+        // Бүх улирлын шүүмж хадгалагдаж, дараа нь эргэж харна: идэвхтэй улирал эхэнд
+        `select r.id, r.project_id, r.status, r.due_date, r.submitted_at, r.score_percent, t.title, tt.name as thesis_type_name, y.name as year_name,
+                p.academic_year_id = $2 as current,
                 coalesce((select string_agg(u.full_name, ', ' order by m.is_leader desc) from project_members m join users u on u.id = m.student_id
                            where m.project_id = r.project_id), '') as members
            from reviews r join projects p on p.id = r.project_id join topics t on t.id = p.topic_id join thesis_types tt on tt.code = t.thesis_type
-          where r.reviewer_id = $1 and p.academic_year_id = $2 order by r.status, r.due_date nulls last`,
+           join academic_years y on y.id = p.academic_year_id
+          where r.reviewer_id = $1 order by p.academic_year_id = $2 desc, y.name desc, r.status, r.due_date nulls last`,
         [user.id, await activeYearId(q)],
       ),
     )
     return { reviews: rows }
   }
 
-  /** Шүүмжийн бүрэн текст: шүүмжлэгч, эрхлэгч, нарийн бичиг, удирдагч; гишүүн зөвхөн илгээсний дараа. */
+  /** Идэвхтэй улирлын бүх шүүмж нэг CSV-д (reviews/:id-ээс өмнө байх ёстой). */
+  @Get('reviews/export.csv')
+  @Roles('head', 'secretary')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="reviews.csv"')
+  async exportCsv(@CurrentUser() user: AuthUser) {
+    const { rows } = await asUser(this.db, user, async (q) =>
+      q.query<Record<string, unknown>>(
+        `select t.title, coalesce((select string_agg(su.full_name || ' (' || su.student_code || ')', ', ' order by m.is_leader desc)
+                                    from project_members m join users su on su.id = m.student_id where m.project_id = p.id), '') as members,
+                a.full_name as advisor, u.full_name as reviewer, u.organization, r.status, r.score_percent,
+                r.significance, r.ideas, r.analysis, r.weaknesses, r.conclusion, to_char(r.submitted_at at time zone 'Asia/Ulaanbaatar', 'YYYY-MM-DD HH24:MI') as submitted_at
+           from reviews r join projects p on p.id = r.project_id join topics t on t.id = p.topic_id
+           join users u on u.id = r.reviewer_id left join users a on a.id = p.advisor_id
+          where p.academic_year_id = $1 order by t.title`,
+        [await activeYearId(q)],
+      ),
+    )
+    const head = ['Сэдэв', 'Оюутан', 'Удирдагч', 'Шүүмжлэгч', 'Байгууллага', 'Төлөв', 'Оноо %', 'Ач холбогдол', 'Үндсэн санаа, шийдэл', 'Шинжилгээ', 'Сул тал', 'Дүгнэлт', 'Илгээсэн']
+    const status = { draft: 'Ноорог', submitted: 'Илгээсэн' } as Record<string, string>
+    return toCsv([head, ...rows.map((r) => [r.title, r.members, r.advisor, r.reviewer, r.organization, status[String(r.status)], r.score_percent, r.significance, r.ideas, r.analysis, r.weaknesses, r.conclusion, r.submitted_at])])
+  }
+
+  /** Шүүмжийн бүрэн текст + загварын шалгуур: шүүмжлэгч, эрхлэгч, нарийн бичиг; гишүүн зөвхөн илгээсний дараа. */
   @Get('reviews/:id')
   async get(@CurrentUser() user: AuthUser, @Param('id') raw: string) {
     const id = parseId(raw)
     const { rows } = await asUser(this.db, user, async (q) => {
       const r = await q.query<{ project_id: number; status: string; reviewer_id: number }>(
-        `select r.*, u.full_name as reviewer_name, t.title from reviews r join users u on u.id = r.reviewer_id
-           join projects p on p.id = r.project_id join topics t on t.id = p.topic_id where r.id = $1`,
+        `select r.*, u.full_name as reviewer_name, t.title, t.thesis_type, tt.name as thesis_type_name,
+                coalesce((select string_agg(su.full_name, ', ' order by m.is_leader desc) from project_members m join users su on su.id = m.student_id
+                           where m.project_id = r.project_id), '') as members
+           from reviews r join users u on u.id = r.reviewer_id
+           join projects p on p.id = r.project_id join topics t on t.id = p.topic_id join thesis_types tt on tt.code = t.thesis_type where r.id = $1`,
         [id],
       )
       if (!r.rows[0]) throw notFound('Шүүмж олдсонгүй.')
       const a = await projectAccess(q, user, r.rows[0].project_id)
-      if (!(a.isReviewer || a.isStaff || a.isAdvisor || (a.isMember && r.rows[0].status === 'submitted'))) throw forbidden()
+      // Шүүмжийг зөвхөн оноогдсон шүүмжлэгч, тэнхим (эрхлэгч, нарийн бичиг), илгээсний дараа оюутан харна
+      if (!(a.isReviewer || a.isStaff || (a.isMember && r.rows[0].status === 'submitted'))) throw forbidden()
       return r
     })
-    return { review: rows[0] }
+    // Сэдвийн төрлөөр загвар автоматаар сонгогдоно
+    const type = (rows[0] as unknown as { thesis_type: string }).thesis_type
+    return { review: rows[0], sheet: { criteria: criteriaFor(type), sections: REVIEW_SECTIONS } }
   }
 
   @Put('reviews/:id')
@@ -132,20 +169,27 @@ export class ReviewsController {
     const id = parseId(raw)
     const v = reviewSchema.parse(body)
     await asUser(this.db, user, async (q) => {
-      const r = await q.query<{ reviewer_id: number; status: string }>(`select reviewer_id, status from reviews where id = $1`, [id])
+      const r = await q.query<{ reviewer_id: number; status: string; thesis_type: string }>(
+        `select r.reviewer_id, r.status, t.thesis_type from reviews r join projects p on p.id = r.project_id join topics t on t.id = p.topic_id where r.id = $1`,
+        [id],
+      )
       if (!r.rows[0]) throw notFound('Шүүмж олдсонгүй.')
       if (r.rows[0].reviewer_id !== user.id) throw forbidden('Танд оноогдоогүй шүүмж.')
       if (r.rows[0].status === 'submitted') throw forbidden('Илгээсэн шүүмжийг засах бол нарийн бичигт хандана уу.')
-      if (v.submit && (v.score_percent == null || !v.conclusion)) {
-        throw badRequest('Илгээхийн өмнө дүгнэлт, оноогоо бөглөнө үү.', {
-          ...(v.score_percent == null ? { score_percent: 'Оноогоо оруулна уу.' } : {}),
+      const n = criteriaFor(r.rows[0].thesis_type).length
+      if (v.criteria.length > n) throw badRequest(`Энэ төрлийн шүүмж ${n} шалгууртай.`, { criteria: `${n} шалгуур.` })
+      const criteria = Array.from({ length: n }, (_, i) => v.criteria[i] ?? null)
+      const score = overall(criteria, n)
+      if (v.submit && (score == null || !v.conclusion)) {
+        throw badRequest('Илгээхийн өмнө бүх шалгуурын үнэлгээ, дүгнэлтээ бөглөнө үү.', {
+          ...(score == null ? { criteria: 'Бүх шалгуурт хувь өгнө үү.' } : {}),
           ...(!v.conclusion ? { conclusion: 'Дүгнэлтээ бичнэ үү.' } : {}),
         })
       }
       await q.query(
-        `update reviews set significance = $1, analysis = $2, weaknesses = $3, conclusion = $4, score_percent = $5, status = $6,
-                return_reason = case when $8 then null else return_reason end where id = $7`,
-        [v.significance, v.analysis, v.weaknesses, v.conclusion, v.score_percent ?? null, v.submit ? 'submitted' : 'draft', id, v.submit],
+        `update reviews set significance = $1, ideas = $2, analysis = $3, weaknesses = $4, conclusion = $5, criteria = $6::jsonb, score_percent = $7, status = $8,
+                return_reason = case when $10 then null else return_reason end where id = $9`,
+        [v.significance, v.ideas, v.analysis, v.weaknesses, v.conclusion, JSON.stringify(criteria), score, v.submit ? 'submitted' : 'draft', id, v.submit],
       )
     })
     return this.get(user, raw)
@@ -176,30 +220,30 @@ export class ReviewsController {
     const pid = parseId(raw)
     if (user.role === 'student') throw forbidden('Хурлын тэмдэглэлийг багш нар, тэнхим харна.')
     const { rows } = await asUser(this.db, user, async (q) => {
-      await projectAccess(q, user, pid)
+      if (user.role !== 'dept_assistant') await projectAccess(q, user, pid) // зохицуулагч: протокол хөтлөхийн тулд бүх төслийн мөрийг харна
       return q.query(
-        `select n.id, n.milestone_id, m.name as milestone_name, n.note, n.created_at, u.full_name as author_name
+        `select n.id, n.milestone_id, m.name as milestone_name, n.speaker, n.note, n.created_at, u.full_name as author_name
            from protocol_notes n join milestones m on m.id = n.milestone_id join users u on u.id = n.author_id
-          where n.project_id = $1 order by m.sort_order, n.created_at`,
+          where n.project_id = $1 order by m.sort_order, n.id`,
         [pid],
       )
     })
     return { notes: rows }
   }
 
+  /** Протоколын мөр: зөвхөн тэнхимийн зохицуулагч, зөвхөн жинхэнэ хамгаалалтад (хэлсэн хүнтэй хөтлөх нь /protocol хуудсанд). */
   @Post('projects/:pid/protocol-notes')
+  @Roles('dept_assistant')
   async addNote(@CurrentUser() user: AuthUser, @Param('pid') raw: string, @Body() body: unknown) {
     const pid = parseId(raw)
     const v = noteSchema.parse(body)
     await asUser(this.db, user, async (q) => {
-      const ok = await q.query<{ allowed: boolean }>(
-        `select ($3 in ('head', 'secretary') or p.advisor_id = $4
-                 or exists (select 1 from committee_members c where c.milestone_id = m.id and c.user_id = $4)) as allowed
-           from projects p join milestones m on m.academic_year_id = p.academic_year_id where p.id = $1 and m.id = $2`,
-        [pid, v.milestone_id, user.role, user.id],
+      const ok = await q.query<{ code: string }>(
+        `select m.code::text as code from projects p join milestones m on m.academic_year_id = p.academic_year_id where p.id = $1 and m.id = $2`,
+        [pid, v.milestone_id],
       )
       if (!ok.rows[0]) throw badRequest('Milestone энэ төслийн улиралд хамаарахгүй.')
-      if (!ok.rows[0].allowed) throw forbidden('Комиссын гишүүн, удирдагч эсвэл тэнхим тэмдэглэл хөтөлнө.')
+      if (ok.rows[0].code !== 'final_defense') throw badRequest('Протокол зөвхөн жинхэнэ хамгаалалтад хөтлөгдөнө.')
       await q.query(`insert into protocol_notes (project_id, milestone_id, author_id, note) values ($1, $2, $3, $4)`, [pid, v.milestone_id, user.id, v.note])
     })
     return this.notes(user, raw)

@@ -3,9 +3,8 @@
 // Үзлэг, шалгуур, комисс: эрхлэгч, нарийн бичиг засна; бусад ажилтан зөвхөн харна.
 import Link from 'next/link'
 import { useState, type ReactNode } from 'react'
-import { CalendarRange, CheckCircle2, ChevronDown, Plus, Save, SlidersHorizontal, Trash2, Users } from 'lucide-react'
+import { CalendarRange, CheckCircle2, ChevronDown, Plus, Save, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { RoleGate, useUser } from '@/components/auth'
-import { ExternalMembers } from '@/components/ExternalMembers'
 import { Badge, Button, Card, Dialog, ErrorState, Field, Input, LoadingState, Notice, PageHeader, Select, Tabs, Textarea } from '@/components/ui'
 import { del, get, patch, post, put } from '@/lib/api'
 import { MILESTONE_CODES } from '@/lib/labels'
@@ -73,9 +72,10 @@ function Settings() {
       {manager && year && <GradeCard key={`d${year.id}`} year={year} onSaved={s.reload} />}
       {!year && <Notice tone="amber">Идэвхтэй хичээлийн жил алга. Доорх «Хичээлийн жил, улирал» хэсгээс нэмж идэвхжүүлнэ үү.</Notice>}
       {milestones.length > 0 && s.data.total !== 100 && <Notice tone="amber">Үе шатуудын дээд онооны нийлбэр {formatScore(s.data.total)} байна (100 байх ёстой).</Notice>}
+      {manager && <Notice tone="blue">Комиссын гишүүд, үе шат бүрт суух багш, гадны гишүүдийг <Link href="/committee" className="font-semibold underline">Комисс томилох</Link> хуудаснаас бүртгэнэ.</Notice>}
       <div className="space-y-3">
         {milestones.map((m) => (
-          <MilestoneCard key={m.id} m={m} manager={manager} teachers={s.data!.teachers} types={s.data!.types} onSaved={s.reload} />
+          <MilestoneCard key={m.id} m={m} manager={manager} types={s.data!.types} onSaved={s.reload} />
         ))}
         {manager && year && used.size < MILESTONE_CODES.length && <AddMilestone used={used} onSaved={s.reload} />}
       </div>
@@ -227,7 +227,7 @@ function GradeCard({ year, onSaved }: { year: AcademicYear; onSaved: () => void 
 
 const msInit = (m: Milestone) => ({ start_date: m.start_date ?? '', due_date: m.due_date ?? '', max_score: String(m.max_score), instructions: m.instructions ?? '' })
 
-function MilestoneCard({ m, manager, teachers, types, onSaved }: { m: Milestone; manager: boolean; teachers: Teacher[]; types: ThesisType[]; onSaved: () => void }) {
+function MilestoneCard({ m, manager, types, onSaved }: { m: Milestone; manager: boolean; types: ThesisType[]; onSaved: () => void }) {
   const { run, busy, fields } = useAction()
   const [form, setForm] = useState(() => msInit(m))
   const isReview = m.code === 'review'
@@ -272,8 +272,6 @@ function MilestoneCard({ m, manager, teachers, types, onSaved }: { m: Milestone;
         </div>
       )}
       {!isReview && <CriteriaSection m={m} manager={manager} types={types} onSaved={onSaved} />}
-      {!isReview && <CommitteeSection m={m} manager={manager} teachers={teachers} onSaved={onSaved} />}
-      {m.code === 'final_defense' && manager && <ExternalMembers milestoneId={m.id} onSaved={onSaved} />}
     </Collapse>
   )
 }
@@ -347,46 +345,6 @@ function CriterionRow({ c, milestoneId, manager, onSaved }: { c: Criterion; mile
       <Textarea aria-label="Тайлбар (AI шалгалтын шаардлага)" rows={2} placeholder="Тайлбар (AI шалгалтын шаардлага)" disabled={!manager} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
       {manager && dirty && <Button size="sm" icon={<Save className="size-4" />} loading={busy === 'save'} onClick={save}>Хадгалах</Button>}
     </li>
-  )
-}
-
-function CommitteeSection({ m, manager, teachers, onSaved }: { m: Milestone; manager: boolean; teachers: Teacher[]; onSaved: () => void }) {
-  const { run, busy } = useAction()
-  const init = m.committee.filter((x) => !x.external).map((x) => x.user_id).sort((a, b) => a - b)
-  const [picked, setPicked] = useState<number[]>(init)
-  const changed = JSON.stringify([...picked].sort((a, b) => a - b)) !== JSON.stringify(init)
-  const role = new Map(m.committee.map((x) => [x.user_id, x.role]))
-  const flip = (id: number) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
-  async function save() {
-    // Одоо байгаа гишүүдийн үүрэг (дарга, нарийн бичиг) хадгалагдана; шинэ нь «гишүүн»
-    const members = picked.map((user_id) => ({ user_id, role: role.get(user_id) ?? 'member' }))
-    if (await run('committee', () => put(`/milestones/${m.id}/committee`, { members }), 'Комисс хадгалагдлаа.')) onSaved()
-  }
-  return (
-    <div>
-      <h3 className={SECTION}>Комисс (үнэлэх багш нар)</h3>
-      <div className="flex flex-wrap gap-2">
-        {teachers.map((t) => {
-          const on = picked.includes(t.id)
-          return (
-            <button
-              key={t.id}
-              type="button"
-              aria-pressed={on}
-              disabled={!manager}
-              onClick={() => flip(t.id)}
-              className={cn(
-                'rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors disabled:cursor-default',
-                on ? 'bg-brand-600 text-white' : 'bg-surface text-slate-600 ring-1 ring-line hover:bg-paper',
-              )}
-            >
-              {t.full_name}
-            </button>
-          )
-        })}
-      </div>
-      {manager && changed && <Button size="sm" className="mt-3" icon={<Users className="size-4" />} loading={busy === 'committee'} onClick={save}>Комисс хадгалах</Button>}
-    </div>
   )
 }
 

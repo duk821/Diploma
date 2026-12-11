@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const ROLES = ['student', 'advisor', 'head', 'reviewer', 'secretary', 'admin'] as const
+export const ROLES = ['student', 'advisor', 'head', 'reviewer', 'secretary', 'admin', 'dept_assistant'] as const
 
 export const USER_COLUMNS =
   'id, email, full_name, last_name, first_name, role, student_code, phone, position, organization, degree, room, research, courses, bio, is_active, email_verified_at, created_at, updated_at'

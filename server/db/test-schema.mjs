@@ -49,6 +49,8 @@ try {
   await db.exec(readFileSync(join(here, 'schema.sql'), 'utf8'))
   await db.exec(readFileSync(join(here, 'migrations', '008_stage_gate.sql'), 'utf8'))
   await db.exec(readFileSync(join(here, 'migrations', '009_stage_gate_chain.sql'), 'utf8'))
+  await db.exec(readFileSync(join(here, 'migrations', '010_stage_gate_late_join.sql'), 'utf8'))
+  await db.exec(readFileSync(join(here, 'migrations', '011_project_suspend.sql'), 'utf8'))
   ok('schema.sql алдаагүй үүслээ')
 } catch (e) {
   bad('schema.sql', e.message)
@@ -166,10 +168,15 @@ await expectOk('оюутан PDF материал оруулна', () =>
 for (const t of [T2, T3]) await q(`insert into committee_members (milestone_id, user_id) values ($1,$2)`, [ms.insp1, t])
 await expectErr('комисст ороогүй багш үнэлэхгүй', () =>
   q(`insert into evaluations (project_id, milestone_id, evaluator_id) values ($1,$2,$3)`, [P.id, ms.insp1, T4]), /комисст/)
-await expectErr('I үзлэгт тэнцээгүй (оноогүй) төслийг II үзлэгт үнэлэхгүй', () =>
-  q(`insert into evaluations (project_id, milestone_id, evaluator_id) values ($1,$2,$3)`, [P.id, ms.insp2, HEAD]), /тэнцээгүй/)
-await expectErr('I үзлэгт тэнцээгүй төсөл II үзлэгт материал оруулахгүй', () =>
-  q(`insert into submissions (project_id, milestone_id, uploaded_by, file_name, storage_key, mime_type, size_bytes) values ($1,$2,$3,'i2.pdf','k5','application/pdf',100)`, [P.id, ms.insp2, S1]), /тэнцээгүй/)
+// Хожуу орсон төсөл: өмнөх шатанд оноогүй бол дараагийн шатанд орно
+await expectOk('I үзлэгт оноогүй төслийг II үзлэгт үнэлнэ', async () => {
+  const e = await one(`insert into evaluations (project_id, milestone_id, evaluator_id) values ($1,$2,$3) returning id`, [P.id, ms.insp2, HEAD])
+  await q(`delete from evaluations where id=$1`, [e.id])
+})
+await expectOk('I үзлэгт оноогүй төсөл II үзлэгт материал оруулна', async () => {
+  const s = await one(`insert into submissions (project_id, milestone_id, uploaded_by, file_name, storage_key, mime_type, size_bytes) values ($1,$2,$3,'i2.pdf','k5','application/pdf',100) returning id`, [P.id, ms.insp2, S1])
+  await q(`delete from submissions where id=$1`, [s.id])
+})
 await expectOk('тэнхимийн эрхлэгч комисст ороогүй ч үнэлнэ', async () => {
   const e = await one(`insert into evaluations (project_id, milestone_id, evaluator_id) values ($1,$2,$3) returning id`, [P.id, ms.insp1, HEAD])
   await q(`delete from evaluations where id=$1`, [e.id])
@@ -208,8 +215,6 @@ eq('онооны засвар нарийн бичгийн нэрээр ауди�
 
 // ------------------------------------------------------------------ final defense (4 гишүүн, 40 оноо)
 for (const t of [T2, T3, T4, HEAD]) await q(`insert into committee_members (milestone_id, user_id) values ($1,$2)`, [ms.final_defense, t])
-await expectErr('урьдчилсан хамгаалалтад тэнцээгүй (оноогүй) төслийг жинхэнэ хамгаалалтад үнэлэхгүй', () =>
-  q(`insert into evaluations (project_id, milestone_id, evaluator_id) values ($1,$2,$3)`, [P.id, ms.final_defense, T2]), /тэнцээгүй/)
 // Доорх онооны тооцооны шалгалтад л үе шатны дарааллыг түр унтраана
 await q(`alter table evaluations disable trigger evaluations_stage_gate`)
 for (const [t, s] of [[T2, [9, 9, 9, 9, 9, 9]], [T3, [10, 9, 9, 9, 9, 9]], [T4, [9, 9, 9, 9, 9, 9]], [HEAD, [10, 9, 9, 9, 9, 9]]]) {
@@ -237,15 +242,12 @@ eq('нийт = 9.83 + 36.33 + 9.30 = 55.46 / 100, дутуу 3 milestone', [Numb
 for (const code of ['insp2', 'insp3', 'pre_defense']) {
   crit[code] = [(await one(`insert into criteria (milestone_id, thesis_type, name, max_score, sort_order) values ($1,'analysis_design','Ш1',10,1) returning id`, [ms[code]])).id]
 }
-await expectErr('II үзлэгт тэнцээгүй (оноогүй) төслийг III үзлэгт үнэлэхгүй', () =>
-  q(`insert into evaluations (project_id, milestone_id, evaluator_id) values ($1,$2,$3)`, [P.id, ms.insp3, T1]), /тэнцээгүй/)
-await expectErr('III үзлэгт тэнцээгүй (оноогүй) төслийг урьдчилсан хамгаалалтад үнэлэхгүй', () =>
-  q(`insert into evaluations (project_id, milestone_id, evaluator_id) values ($1,$2,$3)`, [P.id, ms.pre_defense, T1]), /тэнцээгүй/)
 // I үзлэг 9.83/10 ≥ 60% → II; II 8/10 → III; III 9/10 → урьдчилсан хамгаалалт (доорх давталт)
 for (const [code, score] of [['insp2', 8], ['insp3', 9], ['pre_defense', 5]]) {
   const e = await evaluate(T1, code, [score])
   await q(`update evaluations set status='submitted' where id=$1`, [e])
 }
+eq('урьдчилсан хамгаалалтад 5/10 < 60% авсан төсөл жинхэнэ хамгаалалтад түгжээтэй', (await one(`select project_stage_locked($1,$2) as l`, [P.id, ms.final_defense])).l, true)
 const grade = () => one(`select total_points, missing_count, postponed, final_points, letter, delta from v_student_grades where student_id=$1`, [S1])
 let g = await grade()
 eq('урьдчилсан хамгаалалт 10/20 = 50% < θ 60% → «Хойшилсон», эцсийн дүн гарахгүй', [Number(g.total_points), g.missing_count, g.postponed, g.final_points], [82.46, 0, true, null])

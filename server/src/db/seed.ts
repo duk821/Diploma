@@ -1,4 +1,4 @@
-// Demo өгөгдөл: хэрэглэгчид (5 эрх), идэвхтэй улирал, milestone-ууд.
+// Demo өгөгдөл: хэрэглэгчид (6 эрх, тэнхимийн зохицуулагч орно), идэвхтэй улирал, milestone-ууд.
 // Бүх нэр зохиомол; тэнхимийн бодит файлын хувийн мэдээллийг ашиглахгүй.
 // Ажиллуулах: SEED_DEMO_PASSWORD=... npm run seed
 import { loadConfig } from '../config.js'
@@ -24,6 +24,7 @@ const users: { email: string; name: string; role: Role; code?: string; position?
   { email: 'advisor2@example.com', name: 'Г. Сарантуяа', role: 'advisor', position: 'Ахлах багш' },
   { email: 'advisor3@example.com', name: 'Л. Ганзориг', role: 'advisor', position: 'Багш' },
   { email: 'reviewer@example.com', name: 'Ц. Мөнхжаргал', role: 'reviewer', position: 'МТ-ийн мэргэжилтэн' },
+  { email: 'assistant@example.com', name: 'А. Наранцацрал', role: 'dept_assistant', position: 'МСМТ-ийн зохицуулагч' },
   { email: 'student1@example.com', name: 'Т. Ану', role: 'student', code: 'B21FA9001' },
   { email: 'student2@example.com', name: 'Э. Тэмүүлэн', role: 'student', code: 'B21FA9002' },
   { email: 'student3@example.com', name: 'О. Номин', role: 'student', code: 'B21FA9003' },

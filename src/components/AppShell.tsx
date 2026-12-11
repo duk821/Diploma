@@ -9,6 +9,7 @@ import {
   ClipboardList,
   Contact,
   FilePenLine,
+  FileText,
   FolderKanban,
   GraduationCap,
   LayoutDashboard,
@@ -17,10 +18,11 @@ import {
   LogOut,
   Menu,
   NotebookPen,
+  ScrollText,
   Moon,
   Settings2,
-  Sheet,
   Sun,
+  UserCheck,
   Users,
   X,
 } from 'lucide-react'
@@ -51,8 +53,10 @@ const I = {
   projects: { href: '/projects', label: 'Төслүүд', icon: FolderKanban },
   evaluations: { href: '/evaluations', label: 'Үзлэг, даалгавар', icon: ClipboardList },
   notebook: { href: '/notebook', label: 'Үнэлгээний тэмдэглэл', icon: NotebookPen },
-  gradebook: { href: '/gradebook', label: 'Дүнгийн нэгтгэл', icon: Sheet },
+  protocol: { href: '/protocol', label: 'Хамгаалалтын протокол', icon: ScrollText },
+  finalReport: { href: '/final-report', label: 'Тайлан', icon: FileText },
   reviews: { href: '/reviews', label: 'Шүүмж', icon: GraduationCap },
+  committee: { href: '/committee', label: 'Комисс томилох', icon: UserCheck },
   settings: { href: '/settings', label: 'Үзлэгийн тохиргоо', icon: Settings2 },
   users: { href: '/users', label: 'Хэрэглэгчид', icon: Users },
   teachers: { href: '/teachers', label: 'Багш нар', icon: Contact },
@@ -64,8 +68,8 @@ const GRADES = 'Дүн ба тохиргоо'
 // Дүн, шүүмж нь «Үзлэг, даалгавар»-ын таб (FLOW_TABS) — хажуугийн цэсэнд гарахгүй
 const MANAGER: NavGroup[] = [
   { items: [I.home, I.tasks] },
-  { title: FLOW, items: [I.registry, I.topics, I.projects, I.evaluations, I.notebook] },
-  { title: GRADES, items: [I.settings, I.users, I.teachers] },
+  { title: FLOW, items: [I.registry, I.topics, I.projects, I.evaluations, I.reviews, I.notebook, I.protocol, I.finalReport] },
+  { title: GRADES, items: [I.committee, I.settings, I.users, I.teachers] },
 ]
 
 export const NAV: Record<Role, NavGroup[]> = {
@@ -83,15 +87,29 @@ export const NAV: Record<Role, NavGroup[]> = {
   reviewer: [{ items: [I.home] }, { title: FLOW, items: [I.evaluations, I.settings, I.teachers] }],
   admin: [{ items: [I.home] }, { title: GRADES, items: [I.users] }],
   external: [], // нэвтрэхгүй
+  // Тэнхимийн зохицуулагч: зөвхөн жинхэнэ хамгаалалтын протокол хөтөлнө
+  dept_assistant: [{ items: [I.home] }, { title: FLOW, items: [I.protocol] }],
 }
 
 
-/** «Үзлэг, даалгавар» доторх табууд; эрх нь хуудас бүрийн RoleGate-тэй ижил. */
+/** «Үзлэг, даалгавар» доторх табууд (дүнгийн нэгтгэл хасагдсан — дүн эцсийн тайланд; шүүмж тусдаа цэс). */
 export const FLOW_TABS: (NavItem & { roles: Role[] })[] = [
   { ...I.evaluations, label: 'Үзлэгүүд', roles: ['head', 'secretary', 'advisor', 'reviewer', 'student'] },
-  { ...I.gradebook, roles: ['head', 'secretary'] },
-  { ...I.reviews, roles: ['head', 'secretary', 'advisor', 'reviewer'] },
 ]
+
+/** Шүүмжийн цэс: тэнхимд үргэлж; багш, шүүмжлэгчид зөвхөн шүүмж оноогдсон үед. */
+function useHasReviews(role: Role) {
+  const [has, setHas] = useState(false)
+  useEffect(() => {
+    if (role !== 'advisor' && role !== 'reviewer') return
+    get<{ reviews: unknown[] }>('/reviews/mine').then((r) => setHas(r.reviews.length > 0), () => setHas(false))
+  }, [role])
+  return has
+}
+function navFor(role: Role, hasReviews: boolean): NavGroup[] {
+  if (!hasReviews) return NAV[role]
+  return NAV[role].map((g) => (g.title === FLOW ? { ...g, items: [...g.items.slice(0, 1), I.reviews, ...g.items.slice(1)] } : g))
+}
 const FLOW_HREFS = FLOW_TABS.map((t) => t.href)
 
 function FlowTabs({ pathname, role }: { pathname: string; role: Role }) {
@@ -118,6 +136,7 @@ function isActive(pathname: string, href: string) {
 function Sidebar({ role, name, year, onNavigate }: { role: Role; name: string; year: string | null; onNavigate?: () => void }) {
   const pathname = usePathname()
   const { logout } = useAuth()
+  const hasReviews = useHasReviews(role)
   return (
     <div className="flex h-full flex-col">
       {year && (
@@ -127,7 +146,7 @@ function Sidebar({ role, name, year, onNavigate }: { role: Role; name: string; y
         </div>
       )}
       <nav className="min-h-0 flex-1 overflow-y-auto py-1.5" aria-label="Үндсэн цэс">
-        {NAV[role].map((g, gi) => (
+        {navFor(role, hasReviews).map((g, gi) => (
           <div key={g.title ?? gi} className={cn(gi > 0 && 'mt-1.5 border-t border-line pt-1.5')}>
             {g.title && <p className="px-5 pb-0.5 text-[11px] font-semibold text-slate-500">{g.title}</p>}
             {g.items.map((item) => {
@@ -247,7 +266,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <NotificationBell />
           <Link href="/profile" className="hidden items-center gap-2 rounded-lg py-1 pr-3 pl-1 hover:bg-paper sm:flex">
             <Avatar name={user.full_name} src={user.has_photo ? `/api/people/${user.id}/photo?v=${user.photo_version}` : null} />
-            <span className="text-sm font-medium text-navy-900">{shortName(user.full_name)}</span>
+            <span className="text-sm font-medium text-navy-900">{shortName(user.full_name)}{user.role === 'secretary' && <span className="font-normal text-brand-700"> (Нарийн бичиг)</span>}</span>
           </Link>
         </div>
       </header>

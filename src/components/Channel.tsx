@@ -208,11 +208,11 @@ export function Channel() {
             </ul>
           </section>
           {manager && (
-            <Link href="/gradebook" className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 shadow-card transition hover:shadow-lift">
+            <Link href="/final-report" className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 shadow-card transition hover:shadow-lift">
               <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><BarChart3 className="size-5" aria-hidden="true" /></span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[13.5px] font-semibold text-slate-900">Дүн ба статистик</span>
-                <span className="block text-xs text-slate-500">Бүх үнэлгээ нэг дор, Excel-ээр татна</span>
+                <span className="block text-[13.5px] font-semibold text-slate-900">Тайлан</span>
+                <span className="block text-xs text-slate-500">Дүн, цагийн тооцоо · Excel, Word-оор татна</span>
               </span>
             </Link>
           )}

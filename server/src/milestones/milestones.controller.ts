@@ -217,9 +217,9 @@ export class MilestonesController {
     return { rubric: rows }
   }
 
-  /** Комиссын бүрэлдэхүүнийг бүхэлд нь солино. Гишүүн нь багш, эрхлэгч, шүүмжлэгч, нарийн бичиг байна. */
+  /** Комиссын бүрэлдэхүүнийг бүхэлд нь солино. Зөвхөн нарийн бичиг; гишүүн нь оюутнаас бусад идэвхтэй бүртгэлтэй хэрэглэгч. */
   @Put(':id/committee')
-  @Roles(...STAFF)
+  @Roles('secretary')
   async setCommittee(@CurrentUser() user: AuthUser, @Param('id') raw: string, @Body() body: unknown) {
     const id = parseId(raw)
     const { members } = committeeSchema.parse(body)
@@ -230,10 +230,10 @@ export class MilestonesController {
       if (!m.rows[0]) throw notFound('Milestone олдсонгүй.')
       if (members.length) {
         const ok = await q.query<{ n: number }>(
-          `select count(*)::int as n from users where id = any($1::bigint[]) and is_active and role in ('advisor', 'head', 'reviewer', 'secretary')`,
+          `select count(*)::int as n from users where id = any($1::bigint[]) and is_active and role not in ('student', 'external')`,
           [members.map((x) => x.user_id)],
         )
-        if (ok.rows[0].n !== members.length) throw badRequest('Комисст зөвхөн идэвхтэй багш, эрхлэгч, шүүмжлэгч, нарийн бичиг орно.')
+        if (ok.rows[0].n !== members.length) throw badRequest('Комисст оюутнаас бусад идэвхтэй бүртгэлтэй хэрэглэгч орно.')
       }
       const before = new Set((await q.query<{ user_id: number }>(`select user_id from committee_members where milestone_id = $1`, [id])).rows.map((r) => Number(r.user_id)))
       // Гадны гишүүдийг тусад нь (externals) удирдана — энд хасагдахгүй

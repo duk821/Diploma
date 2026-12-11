@@ -333,6 +333,13 @@ export class GradebookController {
   }
 
   private async load(q: Queryable, yearId: number): Promise<Gradebook> {
+    return loadGradebook(q, yearId)
+  }
+}
+
+/** Нэгтгэсэн дүн (v_milestone_scores → v_student_grades); эцсийн тайлангийн Excel ч үүнийг ашиглана. */
+export async function loadGradebook(q: Queryable, yearId: number): Promise<Gradebook> {
+  {
     const y = await q.query<Year>(
       `select id, name, semester, grade_status, grade_checked_at, grade_approved_at, pass_pct, delta_max, divergence_pct from academic_years where id = $1`,
       [yearId],
@@ -360,7 +367,7 @@ export class GradebookController {
   }
 }
 
-function summaryTable(g: Gradebook): unknown[][] {
+export function summaryTable(g: Gradebook): unknown[][] {
   const header = ['Код', 'Оюутан', 'Сэдэв', 'Удирдагч', ...g.milestones.map((m) => `${m.name} (${m.max_score})`), 'Нийт', 'Δ', 'Эцсийн оноо', 'Үсэг', 'Тайлбар']
   return [
     header,

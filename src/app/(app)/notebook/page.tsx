@@ -1,7 +1,7 @@
 'use client'
 
 // Үнэлгээний тэмдэглэл (#3): үзлэг бүрийн төсөл × үнэлэгчийн явц (#6), сануулга, буцаалт (#7),
-// протокол .docx (#4), тэнхимийн Excel тайлан (#5).
+// протокол .docx (#4, зөвхөн жинхэнэ хамгаалалт), тэнхимийн Excel тайлан (#5).
 import { useState } from 'react'
 import { BellRing, FileSpreadsheet, FileText, Undo2 } from 'lucide-react'
 import { RoleGate, useUser } from '@/components/auth'
@@ -59,6 +59,8 @@ function Notebook() {
   if (ms.error || !ms.data) return <ErrorState error={ms.error} onRetry={ms.reload} />
   const list = ms.data.milestones.filter((m) => m.code !== 'review')
   const current = sel ?? list[0]?.id ?? null
+  // Протокол зөвхөн жинхэнэ хамгаалалтад (тэнхимийн зохицуулагч /protocol хуудсанд хөтөлнө)
+  const final = list.find((m) => m.id === current)?.code === 'final_defense'
   return (
     <>
       <PageHeader
@@ -66,10 +68,12 @@ function Notebook() {
         actions={
           current !== null && (
             <>
-              <a href={`/api/milestones/${current}/protocol.docx`} className={buttonClass('secondary')}>
-                <FileText className="size-4" aria-hidden />
-                Протокол (.docx)
-              </a>
+              {final && (
+                <a href={`/api/milestones/${current}/protocol.docx`} className={buttonClass('secondary')}>
+                  <FileText className="size-4" aria-hidden />
+                  Протокол (.docx)
+                </a>
+              )}
               <a href={`/api/milestones/${current}/report.xlsx`} className={buttonClass('secondary')}>
                 <FileSpreadsheet className="size-4" aria-hidden />
                 Тайлан (.xlsx)
@@ -85,14 +89,14 @@ function Notebook() {
           <div className="mb-5">
             <Tabs value={String(current)} onChange={(v) => setSel(Number(v))} label="Үзлэг" items={list.map((m) => ({ value: String(m.id), label: m.name }))} />
           </div>
-          <MilestoneNotebook key={current} id={current} />
+          <MilestoneNotebook key={current} id={current} final={final} />
         </>
       )}
     </>
   )
 }
 
-function MilestoneNotebook({ id }: { id: number }) {
+function MilestoneNotebook({ id, final }: { id: number; final: boolean }) {
   const user = useUser()
   const s = useAsync(() => get<Status>(`/milestones/${id}/evaluation-status`), [id])
   const act = useAction()
@@ -200,10 +204,12 @@ function MilestoneNotebook({ id }: { id: number }) {
                     </p>
                   </Td>
                   <Td className="text-right">
-                    <a href={`/api/milestones/${id}/protocol.docx?project_id=${p.project_id}`} className={buttonClass('ghost', 'sm')} title="Энэ төслийн протокол">
-                      <FileText className="size-3.5" aria-hidden />
-                      Протокол
-                    </a>
+                    {final && !p.postponed && (
+                      <a href={`/api/milestones/${id}/protocol.docx?project_id=${p.project_id}`} className={buttonClass('ghost', 'sm')} title="Энэ төслийн протокол">
+                        <FileText className="size-3.5" aria-hidden />
+                        Протокол
+                      </a>
+                    )}
                   </Td>
                 </tr>
               ))}

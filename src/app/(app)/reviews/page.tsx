@@ -2,9 +2,9 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { Sparkles } from 'lucide-react'
+import { Download, Sparkles } from 'lucide-react'
 import { RoleGate, useUser } from '@/components/auth'
-import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, LoadingState, PageHeader, Select, Table, Td, Th } from '@/components/ui'
+import { Badge, Button, buttonClass, Card, CardHeader, EmptyState, ErrorState, Field, Input, LoadingState, PageHeader, Select, Table, Td, Th } from '@/components/ui'
 import { get, post } from '@/lib/api'
 import { useAction } from '@/lib/useAction'
 import { RECORD_STATUS } from '@/lib/labels'
@@ -25,7 +25,11 @@ function Reviews() {
   const manager = user.role === 'head' || user.role === 'secretary'
   return (
     <>
-      <PageHeader title="Шүүмж" description={manager ? 'Шүүмжлэгч хуваарилах, танд оноогдсон шүүмж.' : 'Танд оноогдсон дипломын шүүмж.'} />
+      <PageHeader
+        title="Шүүмж"
+        description={manager ? 'Шүүмжлэгч хуваарилах, танд оноогдсон шүүмж.' : 'Танд оноогдсон дипломын шүүмж.'}
+        actions={manager && <a href="/api/reviews/export.csv" className={buttonClass('secondary')}><Download className="size-4" aria-hidden="true" />Бүх шүүмж (CSV)</a>}
+      />
       {manager && <Assign />}
       {user.role !== 'secretary' && <Mine />}
     </>
@@ -44,7 +48,7 @@ interface SugProject {
   project_id: number
   title: string
   advisor_name: string | null
-  current: { reviewer_id: number; full_name: string; status: 'draft' | 'submitted'; due_date: string | null } | null
+  current: { id: number; reviewer_id: number; full_name: string; status: 'draft' | 'submitted'; due_date: string | null; score_percent: number | null } | null
   suggestions: Suggestion[]
 }
 
@@ -93,7 +97,19 @@ function Assign() {
               return (
                 <tr key={p.project_id}>
                   <Td><p className="font-medium text-navy-900">{p.title}</p>{p.advisor_name && <p className="text-xs text-slate-500">Удирдагч: {p.advisor_name}</p>}</Td>
-                  <Td className="text-sm">{p.current ? <>{p.current.full_name} <Badge tone={RECORD_STATUS[p.current.status].tone}>{RECORD_STATUS[p.current.status].label}</Badge></> : <span className="text-slate-500">Оноогоогүй</span>}</Td>
+                  <Td className="text-sm">
+                    {p.current ? (
+                      <>
+                        {p.current.full_name} <Badge tone={RECORD_STATUS[p.current.status].tone}>{RECORD_STATUS[p.current.status].label}</Badge>
+                        {p.current.score_percent != null && <span className="ml-1 tabular text-slate-600">{formatScore(p.current.score_percent)}%</span>}
+                        {/* Хадгалсан шүүмжийг эргэж харах, загвараар татах */}
+                        <span className="mt-1 flex gap-3 text-xs">
+                          <Link href={`/reviews/${p.current.id}`} className="text-brand-700 hover:underline">Харах</Link>
+                          <a href={`/api/reviews/${p.current.id}/review.docx`} className="text-brand-700 hover:underline">Шүүмжийн хуудас (.docx)</a>
+                        </span>
+                      </>
+                    ) : <span className="text-slate-500">Оноогоогүй</span>}
+                  </Td>
                   <Td>
                     <Select
                       aria-label={`${p.title}: шүүмжлэгч`}
@@ -133,15 +149,17 @@ function Mine() {
           <EmptyState title="Танд оноогдсон шүүмж алга" />
         ) : (
           <Table>
-            <thead><tr><Th>Сэдэв</Th><Th>Оюутан</Th><Th>Хугацаа</Th><Th>Оноо</Th><Th>Төлөв</Th></tr></thead>
+            <thead><tr><Th>Сэдэв</Th><Th>Оюутан</Th><Th>Хичээлийн жил</Th><Th>Хугацаа</Th><Th>Оноо</Th><Th>Төлөв</Th><Th /></tr></thead>
             <tbody>
               {s.data.reviews.map((r) => (
                 <tr key={r.id} className="hover:bg-slate-50">
                   <Td><Link href={`/reviews/${r.id}`} className="font-medium text-brand-700 hover:underline">{r.title}</Link><p className="text-xs text-slate-500">{r.thesis_type_name}</p></Td>
                   <Td className="text-sm">{r.members}</Td>
+                  <Td className="text-sm">{r.year_name}{r.current === false && <span className="ml-1 text-xs text-slate-500">(архив)</span>}</Td>
                   <Td>{formatDate(r.due_date)}</Td>
                   <Td className="tabular">{r.score_percent != null ? `${formatScore(r.score_percent)}%` : '—'}</Td>
                   <Td><Badge tone={RECORD_STATUS[r.status].tone}>{RECORD_STATUS[r.status].label}</Badge></Td>
+                  <Td><a href={`/api/reviews/${r.id}/review.docx`} className="text-sm text-brand-700 hover:underline">Шүүмжийн хуудас</a></Td>
                 </tr>
               ))}
             </tbody>

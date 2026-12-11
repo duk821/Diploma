@@ -30,6 +30,9 @@ export const externalSchema = z.object({
 })
 const preDefenseSchema = z.object({ result: z.enum(['passed', 'failed'], { error: 'Тэнцсэн эсвэл тэнцээгүй.' }).nullable(), reason: z.string().trim().max(2000).default('') })
 const hardcopySchema = z.object({ received: z.boolean() })
+const suspendSchema = z
+  .object({ suspended: z.boolean(), reason: z.string().trim().max(2000).default('') })
+  .refine((v) => !v.suspended || v.reason.length > 0, { path: ['reason'], error: 'Түтгэлзүүлэх шалтгааныг бичнэ үү.' })
 const plagiarismSchema = z.object({ pct: z.coerce.number().min(0, { error: '0–100 хооронд.' }).max(100, { error: '0–100 хооронд.' }).nullable() })
 const referenceSchema = z.object({ reference: z.string().trim().min(10, { error: 'Хамгийн багадаа 10 тэмдэгт.' }).max(8000) })
 const planSchema = z.object({ content: z.string().max(8000).default(''), submit: z.boolean().default(false) })
@@ -216,6 +219,35 @@ export class DefenseController {
     })
   }
 
+  /** Үзлэгт багш нар зөвлөлдөж шаардлага хангаагүй гэж үзвэл тэнхим төслийг түтгэлзүүлнэ (буцааж сэргээж болно). */
+  @Post('projects/:id/suspend')
+  @Roles(...MANAGERS)
+  @HttpCode(200)
+  async suspend(@CurrentUser() user: AuthUser, @Param('id') raw: string, @Body() body: unknown) {
+    const id = parseId(raw)
+    const v = suspendSchema.parse(body)
+    return asUser(this.db, user, async (q) => {
+      const a = await this.approved(q, user, id)
+      await q.query(`insert into project_defense (project_id) values ($1) on conflict (project_id) do nothing`, [id])
+      await q.query(`update project_defense set suspended_at = case when $2 then now() end, suspended_by = $3, suspended_reason = $4 where project_id = $1`, [
+        id,
+        v.suspended,
+        user.id,
+        v.suspended ? v.reason : null,
+      ])
+      // Түтгэлзсэн төслийн цаашдын товыг цуцална
+      if (v.suspended) await q.query(`delete from schedule_slots where project_id = $1 and starts_at > now()`, [id])
+      const to = [...(await memberIds(q, id)), ...(a.project.advisor_id ? [a.project.advisor_id] : [])]
+      await notify(q, to, {
+        kind: 'pre_defense',
+        title: v.suspended ? 'Дипломын төсөл түтгэлзлээ' : 'Дипломын төслийн түтгэлзүүлэлт цуцлагдлаа',
+        body: v.suspended ? v.reason : undefined,
+        link: `/projects/${id}`,
+      })
+      return this.loadDefense(q, a)
+    })
+  }
+
   @Post('projects/:id/hardcopy')
   @Roles(...MANAGERS)
   @HttpCode(200)
@@ -350,8 +382,9 @@ export class DefenseController {
     const id = a.project.id
     const [d, plan, pre, review, postponed] = await Promise.all([
       q.query<DefenseRow>(
-        `select d.*, u1.full_name as pre_defense_by_name, u2.full_name as hardcopy_by_name, u3.full_name as plagiarism_by_name
+        `select d.*, u1.full_name as pre_defense_by_name, u2.full_name as hardcopy_by_name, u3.full_name as plagiarism_by_name, u4.full_name as suspended_by_name
            from project_defense d left join users u1 on u1.id = d.pre_defense_by left join users u2 on u2.id = d.hardcopy_by left join users u3 on u3.id = d.plagiarism_by
+           left join users u4 on u4.id = d.suspended_by
           where d.project_id = $1`,
         [id],
       ),
