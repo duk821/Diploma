@@ -184,7 +184,7 @@ function TeamCard({ detail, onChange, onDeleted }: { detail: ProjectDetail; onCh
             <li key={m.student_id} className="flex items-center justify-between gap-3 py-2 text-sm">
               <span>
                 <span className="font-medium">{m.full_name}</span> <span className="text-slate-500">{m.student_code}</span>
-                {m.is_leader && <Badge tone="navy" className="ml-2">Ахлагч</Badge>}
+                {team && m.is_leader && <Badge tone="navy" className="ml-2">Ахлагч</Badge>}
               </span>
               {editable && !m.is_leader && (access.is_leader || m.student_id === user.id) && (
                 <Button variant="ghost" size="sm" loading={busy === `rm${m.student_id}`} icon={<UserMinus className="size-4" />} onClick={() => remove(m.student_id)}>
