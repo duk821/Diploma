@@ -19,7 +19,7 @@ type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success'
 type ButtonSize = 'sm' | 'md'
 
 const buttonVariants: Record<ButtonVariant, string> = {
-  primary: 'bg-brand-600 text-white hover:bg-brand-500 disabled:bg-muted disabled:text-slate-400',
+  primary: 'btn-primary text-white hover:brightness-110 disabled:bg-none disabled:bg-muted disabled:text-slate-400 disabled:shadow-none',
   secondary: 'bg-surface text-navy-900 ring-1 ring-inset ring-control hover:bg-paper disabled:text-slate-400',
   ghost: 'text-navy-800 hover:bg-muted disabled:text-slate-400',
   danger: 'bg-surface text-red-700 ring-1 ring-inset ring-red-300 hover:bg-red-50 disabled:text-red-300',
@@ -29,8 +29,8 @@ const buttonVariants: Record<ButtonVariant, string> = {
 /** Товчны classname (татах холбоос <a>-д товчийн хэлбэр өгөхөд). */
 export const buttonClass = (variant: ButtonVariant = 'primary', size: ButtonSize = 'md') =>
   cn(
-    'inline-flex items-center justify-center gap-2 rounded-lg font-semibold whitespace-nowrap transition-colors active:translate-y-px disabled:cursor-not-allowed disabled:active:translate-y-0',
-    size === 'sm' ? 'h-[30px] px-3.5 text-xs' : 'h-9 px-[18px] text-sm',
+    'inline-flex items-center justify-center gap-2 rounded-full font-semibold whitespace-nowrap transition-all active:translate-y-px disabled:cursor-not-allowed disabled:active:translate-y-0',
+    size === 'sm' ? 'h-8 px-4 text-xs' : 'h-10 px-5 text-sm',
     buttonVariants[variant],
   )
 
@@ -61,10 +61,10 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 
 // ------------------------------------------------------------------ Form controls
 const controlBase =
-  'w-full rounded-lg border border-control bg-surface px-3 text-sm text-navy-900 placeholder:text-[#adb5bd] transition-colors focus:border-brand-600 focus:outline-none disabled:bg-muted disabled:text-slate-500 aria-[invalid=true]:border-red-500 aria-[invalid=true]:text-red-700'
+  'w-full rounded-xl border border-control bg-surface px-3.5 text-sm text-navy-900 placeholder:text-[#adb5bd] transition-colors focus:border-brand-600 focus:outline-none disabled:bg-muted disabled:text-slate-500 aria-[invalid=true]:border-red-500 aria-[invalid=true]:text-red-700'
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...props }, ref) {
-  return <input ref={ref} className={cn(controlBase, 'h-9', className)} {...props} />
+  return <input ref={ref} className={cn(controlBase, 'h-10', className)} {...props} />
 })
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea(
@@ -76,7 +76,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
 
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select({ className, children, ...props }, ref) {
   return (
-    <select ref={ref} className={cn(controlBase, 'h-9 pr-9', className)} {...props}>
+    <select ref={ref} className={cn(controlBase, 'h-10 pr-9', className)} {...props}>
       {children}
     </select>
   )
@@ -136,7 +136,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
   return (
     <div className="mb-6 flex animate-rise flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 className="text-[22px] leading-tight font-bold text-heading sm:text-2xl">{title}</h1>
+        <h1 className="title-gradient text-[26px] leading-tight font-bold tracking-tight sm:text-[30px]">{title}</h1>
         {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}

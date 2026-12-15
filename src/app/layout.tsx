@@ -10,12 +10,12 @@ export const metadata: Metadata = {
   icons: { icon: '/favicon.svg' },
 }
 
-// Будахаас өмнө хадгалсан темийг тавина (шөнийн темд цагаан анивчихгүй).
-const THEME_SCRIPT = `try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}`
+// Будахаас өмнө темийг тавина: анхдагч нь шөнийн (гүн хөх) тем, хэрэглэгч сонгосон бол түүнийг (цагаан анивчихгүй).
+const THEME_SCRIPT = `try{document.documentElement.dataset.theme=localStorage.getItem('theme')||'dark'}catch(e){document.documentElement.dataset.theme='dark'}`
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="mn" suppressHydrationWarning>
+    <html lang="mn" data-theme="dark" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>

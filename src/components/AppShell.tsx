@@ -17,6 +17,8 @@ import {
   ListChecks,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   NotebookPen,
   ScrollText,
   Moon,
@@ -145,22 +147,43 @@ function isActive(pathname: string, href: string) {
   return pathname === path || pathname.startsWith(`${path}/`)
 }
 
-function Sidebar({ role, name, year, onNavigate }: { role: Role; name: string; year: string | null; onNavigate?: () => void }) {
+/** Хажуугийн цэс: хураахад зөвхөн дугуй дүрсүүд үлдэнэ (сонголт хөтчид хадгалагдана). */
+function Sidebar({ role, collapsed, onToggle, onNavigate }: { role: Role; collapsed: boolean; onToggle?: () => void; onNavigate?: () => void }) {
   const pathname = usePathname()
   const { logout } = useAuth()
   const hasReviews = useHasReviews(role)
   return (
     <div className="flex h-full flex-col">
-      {year && (
-        <div className="mx-3 mt-2.5 flex items-center gap-2 rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-brand-600">
-          <CalendarRange className="size-4" aria-hidden />
-          {year}
-        </div>
-      )}
-      <nav className="min-h-0 flex-1 overflow-y-auto py-1.5" aria-label="Үндсэн цэс">
+      <div className={cn('flex items-center gap-2.5 pt-5 pb-4', collapsed ? 'flex-col px-2' : 'px-5')}>
+        <Link href="/" onClick={onNavigate} className="flex min-w-0 items-center gap-2.5" title="Дипломын явц">
+          <span className="sb-icon-active flex h-10 w-12 shrink-0 items-center justify-center rounded-2xl">
+            {/* eslint-disable-next-line @next/next/no-img-element -- жижиг статик лого */}
+            <img src="/ufe-logo.webp" alt="СЭЗИС" className="h-3 w-auto" />
+          </span>
+          {!collapsed && (
+            <span className="min-w-0 leading-tight">
+              <span className="block truncate text-[15px] font-bold text-heading">Дипломын явц</span>
+              <span className="block text-[11px] text-slate-500">СЭЗИС · МСМТ</span>
+            </span>
+          )}
+        </Link>
+        {onToggle && (
+          <button
+            type="button"
+            onClick={onToggle}
+            className={cn('flex size-8 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-muted hover:text-heading', !collapsed && 'ml-auto')}
+            aria-label={collapsed ? 'Цэс дэлгэх' : 'Цэс хураах'}
+            title={collapsed ? 'Цэс дэлгэх' : 'Цэс хураах'}
+            aria-expanded={!collapsed}
+          >
+            {collapsed ? <PanelLeftOpen className="size-[18px]" aria-hidden /> : <PanelLeftClose className="size-[18px]" aria-hidden />}
+          </button>
+        )}
+      </div>
+      <nav className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-2" aria-label="Үндсэн цэс">
         {navFor(role, hasReviews).map((g, gi) => (
-          <div key={g.title ?? gi} className={cn(gi > 0 && 'mt-1.5 border-t border-line pt-1.5')}>
-            {g.title && <p className="px-5 pb-0.5 text-[11px] font-semibold text-slate-500">{g.title}</p>}
+          <div key={g.title ?? gi} className={cn(gi > 0 && 'mt-3')}>
+            {g.title && (collapsed ? <div className="mx-auto mb-2 h-px w-8 bg-line" aria-hidden /> : <p className="px-6 pb-1.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">{g.title}</p>)}
             {g.items.map((item) => {
               const active = isActive(pathname, item.href)
               return (
@@ -169,53 +192,45 @@ function Sidebar({ role, name, year, onNavigate }: { role: Role; name: string; y
                   href={item.href}
                   onClick={onNavigate}
                   aria-current={active ? 'page' : undefined}
-                  // design: идэвхтэй цэсийн «pill» (шөнийн темд градиент + гэрэлтэлт)
-                  style={active ? { background: 'var(--pill)', boxShadow: '0 6px 16px var(--pill-glow)' } : undefined}
+                  title={collapsed ? item.label : undefined}
+                  aria-label={collapsed ? item.label : undefined}
                   className={cn(
-                    'relative mx-2 flex h-7 items-center gap-3 rounded-lg px-3 text-sm transition-colors duration-200',
-                    active ? 'font-medium text-white' : 'text-navy-800 hover:bg-muted hover:text-brand-600',
+                    'group mx-3 flex h-11 items-center gap-3 rounded-full pr-3 pl-1 text-[13.5px] transition-colors duration-200',
+                    collapsed && 'justify-center px-0',
+                    active ? 'sb-row-active font-semibold text-heading' : 'text-slate-600 hover:text-heading',
                   )}
                 >
-                  <item.icon className="size-4" />
-                  {item.label}
+                  <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-full transition-all duration-200', active ? 'sb-icon-active text-white' : 'sb-icon text-slate-500 group-hover:text-brand-600')}>
+                    <item.icon className="size-[17px]" />
+                  </span>
+                  {!collapsed && <span className="truncate">{item.label}</span>}
                 </Link>
               )
             })}
           </div>
         ))}
       </nav>
-      <div className="border-t border-line px-3 py-2">
-        <div className="flex items-center gap-1">
-          <Link
-            href="/profile"
-            onClick={onNavigate}
-            aria-current={isActive(pathname, '/profile') ? 'page' : undefined}
-            className={cn('flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-1.5', isActive(pathname, '/profile') ? 'bg-brand-100' : 'hover:bg-muted')}
-          >
-            <Avatar name={name} />
-            <div className="min-w-0 flex-1 leading-tight">
-              <p className="truncate text-sm font-semibold text-navy-900">{shortName(name)}</p>
-              <p className="truncate text-xs text-slate-500">{ROLE_LABEL[role]}</p>
-            </div>
-          </Link>
-          <button
-            type="button"
-            onClick={() => void logout()}
-            className="flex size-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-700"
-            aria-label="Гарах"
-            title="Гарах"
-          >
-            <LogOut className="size-4" aria-hidden />
-          </button>
-        </div>
+      <div className="px-0 pt-2 pb-4">
+        <button
+          type="button"
+          onClick={() => void logout()}
+          title={collapsed ? 'Гарах' : undefined}
+          aria-label="Гарах"
+          className={cn('group mx-3 flex h-11 w-[calc(100%-1.5rem)] items-center gap-3 rounded-full pr-3 pl-1 text-[13.5px] text-slate-600 transition-colors hover:text-red-700', collapsed && 'justify-center px-0')}
+        >
+          <span className="sb-icon flex size-9 shrink-0 items-center justify-center rounded-full text-slate-500 group-hover:text-red-700">
+            <LogOut className="size-[17px]" aria-hidden />
+          </span>
+          {!collapsed && 'Гарах'}
+        </button>
       </div>
     </div>
   )
 }
 
 function ThemeToggle() {
-  const [dark, setDark] = useState(false)
-  useEffect(() => setDark(document.documentElement.dataset.theme === 'dark'), [])
+  const [dark, setDark] = useState(true)
+  useEffect(() => setDark(document.documentElement.dataset.theme !== 'light'), [])
   const toggle = () => {
     const next = dark ? 'light' : 'dark'
     const html = document.documentElement
@@ -229,17 +244,32 @@ function ThemeToggle() {
   }
   const label = dark ? 'Өдрийн тем' : 'Шөнийн тем'
   return (
-    <button type="button" onClick={toggle} className="flex size-9 items-center justify-center rounded-lg text-slate-500 hover:bg-muted hover:text-navy-900" aria-label={label} title={label}>
-      {dark ? <Sun className="size-[19px]" aria-hidden /> : <Moon className="size-[19px]" aria-hidden />}
+    <button type="button" onClick={toggle} className="top-chip flex size-10 items-center justify-center rounded-full text-slate-500 hover:text-heading" aria-label={label} title={label}>
+      {dark ? <Sun className="size-[18px]" aria-hidden /> : <Moon className="size-[18px]" aria-hidden />}
     </button>
   )
 }
+
+const SB_KEY = 'sidebar-collapsed'
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth()
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
   const [year, setYear] = useState<string | null>(null)
+  useEffect(() => {
+    try {
+      setCollapsed(localStorage.getItem(SB_KEY) === '1')
+    } catch {} // хадгалах боломжгүй бол дэлгэсэн хэвээр
+  }, [])
+  const toggleSidebar = () =>
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem(SB_KEY, c ? '0' : '1')
+      } catch {}
+      return !c
+    })
   // Cookie байсан ч session хүчингүй (хугацаа дууссан, эрх өөрчлөгдсөн) → нэвтрэх хуудас.
   useEffect(() => {
     if (!loading && !user) window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`
@@ -257,50 +287,52 @@ export function AppShell({ children }: { children: ReactNode }) {
     )
   }, [user])
   if (loading || !user || user.needs_self_assessment) return <LoadingState />
+  const sb = collapsed ? 84 : 268
   return (
-    <div className="min-h-screen">
-      <header className="glass-bar fixed inset-x-0 top-0 z-30 flex h-[60px] items-center gap-3 border-b border-line px-4">
-        <button type="button" className="rounded-lg p-2 text-slate-600 hover:bg-paper lg:hidden" onClick={() => setOpen(true)} aria-label="Цэс нээх">
-          <Menu className="size-5" />
-        </button>
-        <Link href="/" className="flex items-center gap-2.5">
-          <span className="flex h-9 shrink-0 items-center justify-center rounded-lg bg-brand-600 px-2.5">
-            {/* eslint-disable-next-line @next/next/no-img-element -- жижиг статик лого */}
-            <img src="/ufe-logo.webp" alt="СЭЗИС" className="h-4 w-auto" />
-          </span>
-          <span className="leading-tight">
-            <span className="block text-base font-bold text-heading">Дипломын явц</span>
-            <span className="hidden text-xs text-slate-500 sm:block">СЭЗИС · МСМТ</span>
-          </span>
-        </Link>
-        <div className="ml-auto flex items-center gap-2">
-          <ThemeToggle />
-          <NotificationBell />
-          <Link href="/profile" className="hidden items-center gap-2 rounded-lg py-1 pr-3 pl-1 hover:bg-paper sm:flex">
-            <Avatar name={user.full_name} src={user.has_photo ? `/api/people/${user.id}/photo?v=${user.photo_version}` : null} />
-            <span className="text-sm font-medium text-navy-900">{shortName(user.full_name)}{user.role === 'secretary' && <span className="font-normal text-brand-700"> (Нарийн бичиг)</span>}</span>
-          </Link>
-        </div>
-      </header>
-      <aside className="glass-bar fixed top-[60px] bottom-0 left-0 z-20 hidden w-[240px] border-r border-line lg:block">
-        <Sidebar role={user.role} name={user.full_name} year={year} />
+    <div className="min-h-screen" style={{ ['--sb' as string]: `${sb}px` }}>
+      <aside className="panel fixed top-3 bottom-3 left-3 z-30 hidden overflow-hidden rounded-[28px] transition-[width] duration-300 ease-out lg:block" style={{ width: sb }}>
+        <Sidebar role={user.role} collapsed={collapsed} onToggle={toggleSidebar} />
       </aside>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Цэс">
-          <div className="absolute inset-0 bg-[rgb(5_7_15/0.5)]" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-[260px] bg-surface">
-            <button type="button" className="absolute top-3 right-3 rounded-lg p-1 text-slate-500 hover:bg-paper" onClick={() => setOpen(false)} aria-label="Цэс хаах">
+          <div className="absolute inset-0 bg-[rgb(5_7_15/0.6)] backdrop-blur-sm" onClick={() => setOpen(false)} />
+          <aside className="panel absolute top-3 bottom-3 left-3 w-[264px] overflow-hidden rounded-[28px] bg-surface">
+            <button type="button" className="absolute top-5 right-4 z-10 rounded-full p-1.5 text-slate-500 hover:bg-muted" onClick={() => setOpen(false)} aria-label="Цэс хаах">
               <X className="size-5" />
             </button>
-            <div className="h-full pt-10">
-              <Sidebar role={user.role} name={user.full_name} year={year} onNavigate={() => setOpen(false)} />
-            </div>
+            <Sidebar role={user.role} collapsed={false} onNavigate={() => setOpen(false)} />
           </aside>
         </div>
       )}
-      <main className="pt-[60px] lg:pl-[240px]">
-        <div className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 lg:py-8">{user && <FlowTabs pathname={pathname} role={user.role} />}{children}</div>
-      </main>
+      <div className="transition-[padding] duration-300 ease-out lg:pl-[calc(var(--sb)+12px)]">
+        <header className="sticky top-0 z-20 px-3 pt-3 sm:px-6">
+          <div className="flex h-14 items-center gap-3">
+            <button type="button" className="top-chip flex size-10 items-center justify-center rounded-full text-slate-600 lg:hidden" onClick={() => setOpen(true)} aria-label="Цэс нээх">
+              <Menu className="size-5" />
+            </button>
+            {year && (
+              <span className="top-chip hidden h-10 items-center gap-2 rounded-full px-4 text-[13px] font-medium text-slate-600 sm:inline-flex">
+                <CalendarRange className="size-4 text-brand-600" aria-hidden />
+                {year}
+              </span>
+            )}
+            <div className="ml-auto flex items-center gap-2">
+              <ThemeToggle />
+              <div className="top-chip flex size-10 items-center justify-center rounded-full">
+                <NotificationBell />
+              </div>
+              <Link href="/profile" className="top-chip flex h-10 items-center gap-2.5 rounded-full py-1 pr-1 pl-1 hover:text-heading sm:pr-4" aria-current={isActive(pathname, '/profile') ? 'page' : undefined}>
+                <Avatar name={user.full_name} className="size-8 text-[11px]" src={user.has_photo ? `/api/people/${user.id}/photo?v=${user.photo_version}` : null} />
+                <span className="hidden leading-tight sm:block">
+                  <span className="block text-[13px] font-semibold text-heading">{shortName(user.full_name)}</span>
+                  <span className="block text-[11px] text-slate-500">{ROLE_LABEL[user.role]}</span>
+                </span>
+              </Link>
+            </div>
+          </div>
+        </header>
+        <main className="mx-auto max-w-[1320px] px-3 pt-4 pb-10 sm:px-6 lg:pt-6">{user && <FlowTabs pathname={pathname} role={user.role} />}{children}</main>
+      </div>
     </div>
   )
 }

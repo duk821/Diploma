@@ -67,6 +67,12 @@
   --panel-shadow-hover: 0 2px 4px rgb(16 24 40 / 0.05), 0 16px 36px rgb(16 24 40 / 0.11);
   --pill: #3b6bff;
   --pill-glow: rgb(59 107 255 / 0.25);
+  --chip: rgb(255 255 255 / 0.8);
+  --icon-bg: #eef2f8;
+  --row-active: linear-gradient(90deg, rgb(59 107 255 / 0.12), rgb(59 107 255 / 0.02));
+  --btn-primary: linear-gradient(180deg, #5b8cff 0%, #3b6bff 100%);
+  --btn-glow: 0 6px 16px rgb(59 107 255 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.25);
+  --title-grad: linear-gradient(90deg, #3b6bff 0%, #2f56d9 35%, #0f172a 75%);
   --bar-glass: rgb(255 255 255 / 0.78);
   --bg-dark-opacity: 0;
   --bg-light-opacity: 1;
@@ -74,10 +80,16 @@
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --panel: rgb(20 30 70 / 0.55);
-  --panel-border: rgb(120 150 255 / 0.12);
-  --panel-border-hover: rgb(120 150 255 / 0.3);
-  --panel-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 10px 30px rgb(0 0 0 / 0.25);
+  --panel: linear-gradient(160deg, rgb(32 44 92 / 0.62) 0%, rgb(14 21 50 / 0.72) 55%, rgb(12 18 44 / 0.78) 100%);
+  --panel-border: rgb(140 165 255 / 0.11);
+  --panel-border-hover: rgb(140 165 255 / 0.28);
+  --panel-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 18px 40px rgb(0 0 0 / 0.35);
+  --chip: rgb(20 30 66 / 0.7);
+  --icon-bg: rgb(140 165 255 / 0.08);
+  --row-active: linear-gradient(90deg, rgb(79 125 255 / 0.2), rgb(79 125 255 / 0.04));
+  --btn-primary: linear-gradient(180deg, #6b95ff 0%, #3b6bff 100%);
+  --btn-glow: 0 6px 22px rgb(59 107 255 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.25);
+  --title-grad: linear-gradient(90deg, #8fb0ff 0%, #5b8cff 35%, #ffffff 75%);
   --panel-shadow-hover: inset 0 1px 0 rgb(255 255 255 / 0.09), 0 0 0 1px rgb(91 140 255 / 0.18), 0 0 24px rgb(59 107 255 / 0.18), 0 14px 34px rgb(0 0 0 / 0.35);
   --pill: linear-gradient(180deg, #5b8cff, #3b6bff);
   --pill-glow: rgb(59 107 255 / 0.5);
@@ -89,7 +101,7 @@
   --color-navy-800: #c9d2ee;
   --color-navy-700: #aab5dc;
   --color-heading: #ffffff;
-  --color-surface: #0d1534;
+  --color-surface: #0f1838;
   --color-paper: rgb(120 150 255 / 0.05);
   --color-muted: rgb(120 150 255 / 0.09);
   --color-line: rgb(120 150 255 / 0.12);
@@ -160,7 +172,7 @@ html.theme-anim ::after {
     background: #f7f9fc;
   }
   [data-theme='dark'] body {
-    background: #05070f;
+    background: #060a1c;
   }
   body::before,
   body::after {
@@ -173,9 +185,16 @@ html.theme-anim ::after {
   }
   body::before {
     opacity: var(--bg-dark-opacity);
+    /* Шөнийн тэнгэр: баруун дээд, зүүн доод хөх туяа + сул одод */
     background:
-      radial-gradient(1100px 700px at 100% -10%, rgb(59 107 255 / 0.28), rgb(59 107 255 / 0.06) 45%, transparent 70%),
-      linear-gradient(160deg, #05070f 0%, #070b1d 45%, #0a1230 100%);
+      radial-gradient(1.2px 1.2px at 12% 18%, rgb(255 255 255 / 0.5), transparent 60%),
+      radial-gradient(1px 1px at 38% 72%, rgb(255 255 255 / 0.35), transparent 60%),
+      radial-gradient(1.3px 1.3px at 67% 26%, rgb(255 255 255 / 0.45), transparent 60%),
+      radial-gradient(1px 1px at 84% 64%, rgb(255 255 255 / 0.3), transparent 60%),
+      radial-gradient(1px 1px at 52% 9%, rgb(255 255 255 / 0.35), transparent 60%),
+      radial-gradient(1100px 720px at 100% -10%, rgb(59 107 255 / 0.32), rgb(59 107 255 / 0.07) 45%, transparent 70%),
+      radial-gradient(900px 600px at -10% 110%, rgb(96 76 220 / 0.22), transparent 65%),
+      linear-gradient(165deg, #070b1f 0%, #0a1130 50%, #0d1840 100%);
   }
   body::after {
     opacity: var(--bg-light-opacity);
@@ -203,8 +222,35 @@ html.theme-anim ::after {
   background: var(--panel);
   border: 1px solid var(--panel-border);
   box-shadow: var(--panel-shadow);
-  border-radius: 1.125rem;
+  border-radius: 1.5rem;
+  backdrop-filter: blur(20px);
+}
+
+/* Хажуугийн цэс, дээд мөрийн дугуй элементүүд */
+@utility sb-icon {
+  background: var(--icon-bg);
+}
+@utility sb-icon-active {
+  background: var(--btn-primary);
+  box-shadow: var(--btn-glow);
+}
+@utility sb-row-active {
+  background: var(--row-active);
+}
+@utility top-chip {
+  background: var(--chip);
+  border: 1px solid var(--panel-border);
   backdrop-filter: blur(18px);
+}
+@utility btn-primary {
+  background: var(--btn-primary);
+  box-shadow: var(--btn-glow);
+}
+@utility title-gradient {
+  background: var(--title-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 @utility hover-lift {
