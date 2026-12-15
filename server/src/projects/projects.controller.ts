@@ -198,9 +198,15 @@ export class ProjectsController {
     await asUser(this.db, user, async (q) => {
       const a = await projectAccess(q, user, id)
       if (!a.isLeader) throw forbidden('Зөвхөн ахлагч төслийг устгана.')
-      if (!['draft', 'rejected', 'revision_requested'].includes(a.project.status)) throw badRequest('Хянагдаж буй эсвэл батлагдсан хүсэлтийг устгахгүй.')
-      // Оюутны өөрийн сэдэв сэдвийн санд нь үлдэнэ (засах, дахин хүсэлт гаргах, устгах боломжтой)
+      // Хянагдаж буй (submitted) хүсэлтийг шийдвэр гарахаас өмнө цуцалж болно; батлагдсаныг үгүй
+      if (a.project.status === 'approved') throw badRequest('Батлагдсан төслийг цуцлахгүй.')
+      const { rows } = await q.query<{ topic_id: number; own: boolean }>(
+        `select p.topic_id, (t.proposed_by = $2 and t.status = 'proposed') as own from projects p join topics t on t.id = p.topic_id where p.id = $1`,
+        [id, user.id],
+      )
       await q.query(`delete from projects where id = $1`, [id])
+      // Оюутан өөрийн санал болгосон сэдвээ цуцлахад сэдэв нь хамт устгагдана
+      if (rows[0]?.own) await q.query(`delete from topics where id = $1 and not exists (select 1 from projects where topic_id = $1)`, [rows[0].topic_id])
     })
   }
 

@@ -232,6 +232,15 @@ describe('Сонголт ба оюутны сэдэв (logic.docx 4.6, 4.8): х�
     expect((await as('s4').get('/api/projects/mine')).body.project.id).toBe(pTeam)
   })
 
+  test('оюутан өөрийн санал болгосон сэдвээ шийдвэр гарахаас өмнө цуцална: төсөл, сэдэв хамт устна', async () => {
+    const r = await as('s2').post('/api/projects', { topic: { thesis_type: 'research', title: 'Цуцлах оюутны сэдэв' } })
+    expect(r.body.project.status).toBe('submitted')
+    expect((await as('s3').del(`/api/projects/${r.body.project.id}`)).status).toBe(403)
+    expect((await as('s2').del(`/api/projects/${r.body.project.id}`)).status).toBe(204)
+    expect((await as('s2').get('/api/projects/mine')).body.project).toBeNull()
+    expect((await as('sec').get(`/api/topics/${r.body.project.topic_id}`)).status).toBe(404)
+  })
+
   test('оюутан өөрийн сэдвээ санал болгоно: бусад оюутанд харагдахгүй, өөрт нь «миний»', async () => {
     const r = await as('s2').post('/api/projects', { topic: { thesis_type: 'research', title: 'Оюутны өөрийн сэдэв судалгаа' } })
     expect(r.status).toBe(201)

@@ -12,7 +12,7 @@ import { useAsync } from '@/lib/useAsync'
 import { formatDateTime, shortName } from '@/lib/utils'
 import { useUser } from './auth'
 import { cleanCodes, PartnerCodes, TopicFields, topicInput, type TopicInput } from './TopicForm'
-import { Avatar, Badge, Button, ConfirmDialog, Dialog, ErrorState, InfoRow, LoadingState, Notice, Textarea } from './ui'
+import { Avatar, Badge, Button, ConfirmDialog, Dialog, ErrorState, Field, InfoRow, LoadingState, Notice, Select, Textarea } from './ui'
 
 type Detail = { topic: Topic; comments?: TopicComment[] }
 type Mode = 'view' | 'edit' | 'choose' | 'delete'
@@ -36,11 +36,13 @@ export function TopicDialog({
   const [mode, setMode] = useState<Mode>('view')
   const [form, setForm] = useState<TopicInput | null>(null)
   const [codes, setCodes] = useState<string[]>([])
+  const [size, setSize] = useState(1) // гүйцэтгэх хүний тоо: 1 бол багийн хэсэг гарахгүй
   const [comment, setComment] = useState('')
 
   const close = () => {
     setMode('view')
     setCodes([])
+    setSize(1)
     setComment('')
     onClose()
   }
@@ -84,7 +86,7 @@ export function TopicDialog({
   }
   async function choose() {
     if (!t) return
-    const r = await run('choose', () => post<ProjectDetail>('/projects', { topic_id: t.id, member_codes: cleanCodes(codes) }), 'Хүсэлт тэнхимд илгээгдлээ.')
+    const r = await run('choose', () => post<ProjectDetail>('/projects', { topic_id: t.id, member_codes: cleanCodes(codes.slice(0, size - 1)) }), 'Хүсэлт тэнхимд илгээгдлээ.')
     if (r) {
       close()
       onChosen()
@@ -159,7 +161,7 @@ export function TopicDialog({
                   Нийтлэх
                 </Button>
               )}
-              {canChoose && mode === 'view' && <Button onClick={() => setMode('choose')}>Сонгох</Button>}
+              {canChoose && mode === 'view' && <Button onClick={() => { setSize(t.min_members); setMode('choose') }}>Сонгох</Button>}
               {mode === 'choose' && <Button loading={busy === 'choose'} onClick={choose}>Хүсэлт илгээх</Button>}
             </>
           )
@@ -178,10 +180,21 @@ export function TopicDialog({
             {mode === 'choose' && (
               <div className="space-y-3 rounded-lg border border-brand-100 bg-brand-50/50 p-4">
                 <p className="text-sm text-slate-700">
-                  Хүсэлт шууд тэнхимд очно, та ахлагч болно. Нэг сэдэвт <b>түрүүлж илгээсэн</b> хүсэлт авна.
+                  Хүсэлт шууд тэнхимд очно. Нэг сэдэвт <b>түрүүлж илгээсэн</b> хүсэлт авна.
                   {t.min_members > 1 && ` Энэ төрөлд хамгийн багадаа ${t.min_members} гишүүн шаардлагатай.`}
                 </p>
-                <PartnerCodes codes={codes} setCodes={setCodes} max={Math.min(2, t.max_members - 1)} error={fields.member_codes} />
+                {t.max_members > 1 && (
+                  <Field label="Хэдэн хүн гүйцэтгэх вэ?">
+                    {(fid) => (
+                      <Select id={fid} value={size} onChange={(e) => setSize(Number(e.target.value))}>
+                        {Array.from({ length: Math.min(3, t.max_members) - t.min_members + 1 }, (_, i) => t.min_members + i).map((n) => (
+                          <option key={n} value={n}>{n === 1 ? 'Ганцаараа' : `${n} хүн (баг)`}</option>
+                        ))}
+                      </Select>
+                    )}
+                  </Field>
+                )}
+                {size > 1 && <PartnerCodes codes={codes} setCodes={setCodes} max={size - 1} error={fields.member_codes} />}
               </div>
             )}
             {!!t.similar?.length && (

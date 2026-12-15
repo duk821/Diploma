@@ -51,7 +51,7 @@ export function TopicFields({ form, setForm, fields, topicId }: { form: TopicInp
 export function PartnerCodes({ codes, setCodes, max, error }: { codes: string[]; setCodes: (c: string[]) => void; max: number; error?: string }) {
   if (max <= 0) return null
   return (
-    <Field label={`Хамтрагчийн оюутны код (хамгийн ихдээ ${max})`} error={error} hint="Ганцаараа бол хоосон үлдээнэ.">
+    <Field label={max === 1 ? 'Хамтрагчийн оюутны код' : `Хамтрагчдын оюутны код (${max})`} error={error}>
       {(id) => (
         <div className="grid gap-2 sm:grid-cols-2">
           {Array.from({ length: max }, (_, i) => (

@@ -13,7 +13,7 @@ import { useUser } from './auth'
 import { AiReport } from './AiReport'
 import { DefenseCards } from './DefenseCards'
 import { TopicFields, topicInput, type TopicInput } from './TopicForm'
-import { Badge, Button, Card, CardBody, CardHeader, ConfirmDialog, Dialog, EmptyState, Field, InfoRow, Input, Notice, Select, Table, Td, Textarea, Th } from './ui'
+import { Badge, Button, Card, CardBody, CardHeader, ConfirmDialog, Dialog, EmptyState, Field, InfoRow, Input, Notice, ProgressBar, Select, Table, Td, Textarea, Th } from './ui'
 
 const EDITABLE = ['draft', 'revision_requested', 'rejected']
 type WithWarning = ProjectDetail & { warning?: string | null }
@@ -26,6 +26,7 @@ export function ProjectView({ detail, onChange, onDeleted }: { detail: ProjectDe
   const { project: p, access } = detail
   const status = PROJECT_STATUS[p.status]
   const manager = user.role === 'head' || user.role === 'secretary'
+  const student = user.role === 'student'
   const [warning, setWarning] = useState<string | null>(null)
   // Сервер ачааллын анхааруулга буцаавал хадгалж харуулна (хориглохгүй).
   const changed = (d: WithWarning) => {
@@ -59,27 +60,14 @@ export function ProjectView({ detail, onChange, onDeleted }: { detail: ProjectDe
 
       <TeamCard detail={detail} onChange={onChange} onDeleted={onDeleted} />
       {manager && p.status === 'submitted' && <DecisionCard detail={detail} onChange={changed} />}
-      {detail.decisions.length > 0 && (
-        <Card>
-          <CardHeader title="Шийдвэрийн түүх" />
-          <CardBody>
-            <ul className="space-y-3">
-              {detail.decisions.map((d, i) => (
-                <li key={i} className="text-sm">
-                  <span className="font-medium">{DECISION_LABEL[d.decision]}</span> · {d.decided_by_name} · <span className="text-slate-500">{formatDateTime(d.created_at)}</span>
-                  {d.comment && <p className="mt-1 whitespace-pre-line text-slate-600">{d.comment}</p>}
-                </li>
-              ))}
-            </ul>
-          </CardBody>
-        </Card>
-      )}
+      {!student && <DecisionsCard detail={detail} />}
 
       {p.status === 'approved' && (
         <>
-          <ScoresCard detail={detail} />
-          <DefenseCards projectId={p.id} isMember={access.is_member} isAdvisor={access.is_advisor} />
-          <EvaluationsCard projectId={p.id} />
+          <ScoresCard detail={detail} compact={student} />
+          {/* Оюутанд: үнэлгээ, зөвлөмж, батлалт «Үнэлгээ, зөвлөмж» цэсэнд; материал «Үзлэг, даалгавар»-т */}
+          {!student && <DefenseCards projectId={p.id} isMember={access.is_member} isAdvisor={access.is_advisor} />}
+          {!student && <EvaluationsCard projectId={p.id} />}
           <ReviewCard detail={detail} onChange={onChange} canAssign={access.is_staff} />
           {detail.schedule.length > 0 && (
             <Card>
@@ -96,8 +84,8 @@ export function ProjectView({ detail, onChange, onDeleted }: { detail: ProjectDe
               </CardBody>
             </Card>
           )}
-          <SubmissionsCard projectId={p.id} canUpload={access.is_member} />
-          {user.role !== 'student' && <ProtocolCard projectId={p.id} />}
+          {!student && <SubmissionsCard projectId={p.id} canUpload={access.is_member} />}
+          {!student && <ProtocolCard projectId={p.id} />}
         </>
       )}
     </div>
@@ -115,6 +103,8 @@ function TeamCard({ detail, onChange, onDeleted }: { detail: ProjectDetail; onCh
   const returned = p.status === 'revision_requested' || p.status === 'rejected'
   const editable = EDITABLE.includes(p.status)
   const canManage = access.is_leader && editable
+  const canCancel = access.is_leader && p.status !== 'approved'
+  const team = p.members.length > 1 || (canManage && p.max_members > 1)
   const tooFew = p.members.length < p.min_members
 
   async function add(e: React.FormEvent) {
@@ -158,20 +148,20 @@ function TeamCard({ detail, onChange, onDeleted }: { detail: ProjectDetail; onCh
   return (
     <Card>
       <CardHeader
-        title="Баг"
-        description={`${p.members.length} / ${p.max_members} гишүүн`}
+        title={team ? 'Баг' : 'Гүйцэтгэгч'}
+        description={team ? `${p.members.length} / ${p.max_members} гишүүн` : undefined}
         actions={
-          canManage && (
+          canCancel && (
             <>
               <Button variant="danger" size="sm" icon={<Trash2 className="size-4" />} onClick={() => setConfirm('delete')}>
-                Устгах
+                {p.status === 'submitted' ? 'Хүсэлт цуцлах' : 'Устгах'}
               </Button>
-              {ownTopic && returned && (
+              {canManage && ownTopic && returned && (
                 <Button variant="secondary" size="sm" icon={<Pencil className="size-4" />} loading={busy === 'topic'} onClick={openTopicEdit}>
                   Сэдэв засах
                 </Button>
               )}
-              {returned && (
+              {canManage && returned && (
                 <Button size="sm" icon={<Send className="size-4" />} disabled={tooFew} onClick={() => setConfirm('submit')}>
                   Дахин илгээх
                 </Button>
@@ -226,9 +216,9 @@ function TeamCard({ detail, onChange, onDeleted }: { detail: ProjectDetail; onCh
       />
       <ConfirmDialog
         open={confirm === 'delete'}
-        title="Төслийг устгах уу?"
-        description={`Баг, бүх гишүүнчлэл${ownTopic ? ', таны санал болгосон сэдэв' : ''} устгагдана. Дараа нь өөр сэдэв сонгож болно.`}
-        confirmLabel="Устгах"
+        title={p.status === 'submitted' ? 'Хүсэлтийг цуцлах уу?' : 'Төслийг устгах уу?'}
+        description={`Хүсэлт${team ? ', баг' : ''}${ownTopic ? ', таны санал болгосон сэдэв' : ''} устгагдана. Дараа нь өөр сэдэв сонгож эсвэл шинээр санал болгож болно.`}
+        confirmLabel={p.status === 'submitted' ? 'Цуцлах' : 'Устгах'}
         confirmVariant="danger"
         loading={busy === 'delete'}
         onConfirm={remove_project}
@@ -343,8 +333,47 @@ function AdvisorButton({ detail, onChange }: { detail: ProjectDetail; onChange: 
   )
 }
 
-function ScoresCard({ detail }: { detail: ProjectDetail }) {
+/** Тэнхимийн шийдвэр, батлалтын түүх (багш нарт төслийн хуудсанд, оюутанд «Үнэлгээ, зөвлөмж» цэсэнд). */
+export function DecisionsCard({ detail }: { detail: ProjectDetail }) {
+  if (!detail.decisions.length) return null
+  return (
+    <Card>
+      <CardHeader title="Шийдвэр, батлалт" />
+      <CardBody>
+        <ul className="space-y-3">
+          {detail.decisions.map((d, i) => (
+            <li key={i} className="text-sm">
+              <span className="font-medium">{DECISION_LABEL[d.decision]}</span> · {d.decided_by_name} · <span className="text-slate-500">{formatDateTime(d.created_at)}</span>
+              {d.comment && <p className="mt-1 whitespace-pre-line text-slate-600">{d.comment}</p>}
+            </li>
+          ))}
+        </ul>
+      </CardBody>
+    </Card>
+  )
+}
+
+function ScoresCard({ detail, compact }: { detail: ProjectDetail; compact?: boolean }) {
   const p = detail.project
+  // Оюутанд шүүмжийн хуудас шиг: үе шат бүрийн оноо, хувь, нийт дүн
+  if (compact) return (
+    <Card>
+      <CardHeader title="Оноо" description={p.missing_count ? `${p.missing_count} үе шатны оноо хараахан гараагүй` : 'Бүх үе шатны оноо гарсан'} />
+      <CardBody className="space-y-3">
+        {detail.milestone_scores.map((m) => (
+          <div key={m.milestone_id} className="flex items-center gap-4 text-sm">
+            <span className="w-48 shrink-0">{m.name}</span>
+            <ProgressBar className="h-2" value={Number(m.points ?? 0)} max={Number(m.max_score)} tone="green" />
+            <span className="w-24 shrink-0 text-right tabular"><b>{m.points == null ? '—' : formatScore(m.points)}</b> / {formatScore(m.max_score)}</span>
+          </div>
+        ))}
+        <div className="flex items-center justify-between border-t border-line pt-3">
+          <span className="font-semibold text-heading">Нийт</span>
+          <span className="font-display text-2xl font-semibold tabular">{formatScore(p.total_points)} <span className="text-base text-slate-500">/ {formatScore(p.max_points)}</span></span>
+        </div>
+      </CardBody>
+    </Card>
+  )
   return (
     <Card>
       <CardHeader title="Оноо" description={`Нийт ${formatScore(p.total_points)} / ${formatScore(p.max_points)}${p.missing_count ? ` · ${p.missing_count} үе шат дутуу` : ''}`} />
@@ -373,7 +402,7 @@ function ScoresCard({ detail }: { detail: ProjectDetail }) {
   )
 }
 
-function EvaluationsCard({ projectId }: { projectId: number }) {
+export function EvaluationsCard({ projectId }: { projectId: number }) {
   const user = useUser()
   const s = useAsync(() => get<{ evaluations: ProjectEvaluation[] }>(`/projects/${projectId}/evaluations`), [projectId])
   const { run, busy } = useAction()

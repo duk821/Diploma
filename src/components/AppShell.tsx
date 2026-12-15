@@ -22,6 +22,7 @@ import {
   NotebookPen,
   ScrollText,
   Moon,
+  MessageSquare,
   MessageSquareText,
   ShieldCheck,
   Settings2,
@@ -65,6 +66,7 @@ const I = {
   users: { href: '/users', label: 'Хэрэглэгчид', icon: Users },
   teachers: { href: '/teachers', label: 'Багш нар', icon: Contact },
   surveys: { href: '/surveys', label: 'Санал асуулга', icon: MessageSquareText },
+  feedback: { href: '/feedback', label: 'Үнэлгээ, зөвлөмж', icon: MessageSquare },
   oversight: { href: '/oversight', label: 'Нарийн бичгийн ажил', icon: ShieldCheck },
 } satisfies Record<string, NavItem>
 
@@ -96,7 +98,7 @@ export const NAV: Record<Role, NavGroup[]> = {
   ],
   student: [
     { items: [I.home] },
-    { title: FLOW, items: [I.registry, I.topics, I.myProject, I.evaluations, I.teachers, I.surveys] },
+    { title: FLOW, items: [I.registry, I.topics, I.myProject, I.evaluations, I.feedback, I.teachers, I.surveys] },
   ],
   reviewer: [{ items: [I.home] }, { title: FLOW, items: [I.evaluations, I.settings, I.teachers, I.surveys] }],
   admin: [{ items: [I.home] }, { title: GRADES, items: [I.users] }],
