@@ -394,8 +394,9 @@ function RubricTab() {
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2">
-            <StrengthCard title="Сайн байгаа (дээд 5)" items={items.slice(0, 5)} />
-            <StrengthCard title="Сул байгаа (доод 5)" items={items.slice(-5).reverse()} />
+            {/* Шалгуур цөөн үед нэг шалгуур хоёр картад давхцахгүй: дээд хагас ба доод хагас */}
+            <StrengthCard title="Сайн байгаа (дээд 5)" items={items.slice(0, Math.min(5, Math.ceil(items.length / 2)))} />
+            <StrengthCard title="Сул байгаа (доод 5)" items={items.slice(Math.min(5, Math.ceil(items.length / 2))).slice(-5).reverse()} />
           </div>
           <Card className="overflow-hidden">
             <CardHeader title="Шалгуур бүрээр" description="Өндрөөс нам руу эрэмбэлсэн" />

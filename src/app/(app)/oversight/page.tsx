@@ -24,7 +24,7 @@ interface Oversight {
 const TABLE: Record<string, string> = {
   milestones: 'Үзлэгийн тохиргоо', committee_members: 'Комисс', schedule_slots: 'Хуваарь', final_reports: 'Эцсийн тайлан',
   reviews: 'Шүүмж', projects: 'Төсөл', evaluations: 'Үнэлгээ', evaluation_scores: 'Үнэлгээний оноо', users: 'Хэрэглэгч',
-  registrations: 'Бүртгэл', grade_adjustments: 'Дүнгийн тохируулга', project_defense: 'Хамгаалалт', project_plans: 'Төлөвлөгөө',
+  registrations: 'Бүртгэл', grade_adjustments: 'Дүнгийн тохируулга', project_defense: 'Хамгаалалт', project_plans: 'Төлөвлөгөө', posts: 'Сувгийн мэдээлэл', topics: 'Сэдэв',
 }
 const ACTION: Record<string, string> = { INSERT: 'нэмсэн', UPDATE: 'зассан', DELETE: 'устгасан' }
 const GRADE = { open: 'Тулгаагүй', checked: 'Тулгасан — таны батлалт хүлээж байна', approved: 'Батлагдсан' }
