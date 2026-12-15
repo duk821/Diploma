@@ -1180,6 +1180,15 @@ describe('Эцсийн тайлан (нарийн бичиг): тэнхимий�
     await expect(c.db.tx({ userId: c.ids.head, role: 'head' }, (q) => q.query(`insert into final_reports (academic_year_id) select id from academic_years where is_active`))).rejects.toThrow(/нарийн бичиг/)
   })
 
+  test('рубрикийн шинжилгээ: илгээсэн үнэлгээний оноо шалгуур бүрээр хувиар', async () => {
+    const r = await as('head').get('/api/reports/rubric?scope=3y')
+    expect(r.status, JSON.stringify(r.body)).toBe(200)
+    const ev = r.body.rows.filter((x: { source: string }) => x.source === 'evaluation')
+    expect(ev.length).toBeGreaterThan(0)
+    for (const x of ev) expect(x.avg_pct).toBeGreaterThanOrEqual(0), expect(x.avg_pct).toBeLessThanOrEqual(100)
+    expect((await as('t1').get('/api/reports/rubric')).status).toBe(403)
+  })
+
   test('хадгалах: шалгалт; нарийн бичиг «тайлан бэлтгэсэн»; цагийн тооцоо хувиар', async () => {
     expect((await as('sec').put(url, { report_date: '2026-01-15', decree_date: null, topic_discussion_date: null, talk_minutes: 500 })).status).toBe(400)
     await c.db.tx(ANONYMOUS, (q) => q.query(`update academic_years set workload_rates = '{"topic_discussion":0.9,"inspection":0.8,"pre_defense":1.2,"final_committee":1.5,"review":0.2,"chair":1,"secretary":2,"advisor":1}', secretary_id = $1 where is_active`, [c.ids.sec]))

@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, FileSpreadsheet, FileText, Plus, RotateCcw, Save } from 'lucide-react'
 import { RoleGate, useUser } from '@/components/auth'
-import { Badge, Button, buttonClass, Card, CardBody, CardHeader, EmptyState, ErrorState, Field, Input, LoadingState, PageHeader, Select, Table, Tabs, Td, Th } from '@/components/ui'
+import { Badge, Button, buttonClass, Card, CardBody, CardHeader, EmptyState, ErrorState, Field, Input, LoadingState, PageHeader, ProgressBar, Select, Table, Tabs, Td, Th } from '@/components/ui'
 import { get, put } from '@/lib/api'
 import type { User } from '@/lib/types'
 import { useAction } from '@/lib/useAction'
@@ -39,7 +39,7 @@ interface Report {
   workload: WorkloadRow[]
   warnings: string[]
 }
-type Tab = 'report' | 'workload' | 'grades'
+type Tab = 'report' | 'workload' | 'grades' | 'rubric'
 
 // Тэнхимийн загварын баганууд (Diploma_Цагийн-тооцоо.xlsx)
 const WL: [WorkloadKey, string][] = [
@@ -66,7 +66,7 @@ function Report() {
   // ?tab=workload гэх мэт холбоосоор шууд нээнэ
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get('tab')
-    if (t === 'workload' || t === 'grades') setTab(t)
+    if (t === 'workload' || t === 'grades' || t === 'rubric') setTab(t)
   }, [])
   if (s.loading && !s.data) return <LoadingState />
   if (s.error || !s.data) return <ErrorState error={s.error} onRetry={s.reload} />
@@ -75,13 +75,14 @@ function Report() {
     report: { href: '/api/final-report/report.docx', label: 'Тайлан (.docx)', icon: <FileText className="size-4" aria-hidden />, tone: 'secondary' as const },
     workload: { href: '/api/final-report/workload.xlsx', label: 'Цагийн тооцоо (.xlsx)', icon: <FileSpreadsheet className="size-4" aria-hidden />, tone: 'success' as const },
     grades: { href: '/api/final-report/grades.xlsx', label: 'Дүнгийн тайлан (.xlsx)', icon: <FileSpreadsheet className="size-4" aria-hidden />, tone: 'success' as const },
+    rubric: null,
   }[tab]
   return (
     <>
       <PageHeader
         title="Тайлан"
         description={`${d.year.name} · ${d.year.semester === 1 ? 'I' : 'II'} улирал${canWrite ? '' : ' · нарийн бичиг бэлтгэнэ'}`}
-        actions={<a href={download.href} className={buttonClass(download.tone)}>{download.icon}{download.label}</a>}
+        actions={download && <a href={download.href} className={buttonClass(download.tone)}>{download.icon}{download.label}</a>}
       />
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <Tabs<Tab>
@@ -92,6 +93,7 @@ function Report() {
             { value: 'report', label: 'Хамгаалалтын тайлан' },
             { value: 'workload', label: 'Цагийн тооцоо', count: d.workload.length },
             { value: 'grades', label: 'Дүн', count: d.grades.length },
+            { value: 'rubric', label: 'Рубрикийн шинжилгээ' },
           ]}
         />
         <Warnings items={d.warnings} />
@@ -99,6 +101,7 @@ function Report() {
       {tab === 'report' && <ReportTab d={d} canWrite={canWrite} onSaved={s.setData} />}
       {tab === 'workload' && <WorkloadTab key={JSON.stringify(d.workload.map((w) => [w.user_id, w.edited, w.cells]))} d={d} canWrite={canWrite} onSaved={s.setData} />}
       {tab === 'grades' && <GradesTab d={d} />}
+      {tab === 'rubric' && <RubricTab />}
     </>
   )
 }
@@ -353,5 +356,83 @@ function GradesTab({ d }: { d: Report }) {
         )}
       </Card>
     </div>
+  )
+}
+
+// ---------------------------------------------------------------- Рубрикийн шинжилгээ
+type Scope = 'semester' | 'year' | '3y'
+interface RubricRow { source: 'evaluation' | 'review'; stage: string; criterion: string; year: string; semester: number; avg_pct: number; n: number }
+const pctTone = (v: number) => (v >= 80 ? 'text-emerald-700' : v < 60 ? 'text-red-700' : 'text-navy-900')
+
+/** Шалгуур бүрээр (UX/UI, системийн шинжилгээ, тийм/үгүй шаардлага…) оюутнуудын авсан онооны дундаж хувь — сайн/сул тал. */
+function RubricTab() {
+  const [scope, setScope] = useState<Scope>('semester')
+  const s = useAsync(() => get<{ rows: RubricRow[] }>(`/reports/rubric?scope=${scope}`), [scope])
+  const { periods, items } = useMemo(() => {
+    const rows = s.data?.rows ?? []
+    const periods = [...new Set(rows.map((r) => `${r.year} · ${r.semester === 1 ? 'I' : 'II'}`))].sort()
+    const map = new Map<string, { stage: string; criterion: string; by: Record<string, number>; sum: number; n: number }>()
+    for (const r of rows) {
+      const key = `${r.stage}|${r.criterion}`
+      const it = map.get(key) ?? { stage: r.stage, criterion: r.criterion, by: {}, sum: 0, n: 0 }
+      it.by[`${r.year} · ${r.semester === 1 ? 'I' : 'II'}`] = r.avg_pct
+      it.sum += r.avg_pct * r.n
+      it.n += r.n
+      map.set(key, it)
+    }
+    const items = [...map.values()].map((x) => ({ ...x, avg: Math.round((x.sum / x.n) * 10) / 10 })).sort((a, b) => b.avg - a.avg)
+    return { periods, items }
+  }, [s.data])
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Tabs<Scope> label="Хугацаа" value={scope} onChange={setScope} items={[{ value: 'semester', label: 'Улирал' }, { value: 'year', label: 'Хичээлийн жил' }, { value: '3y', label: '3 жил' }]} />
+        <p className="text-sm text-slate-500">Онооны дундаж хувь = авсан оноо / шалгуурын дээд оноо. Тийм/үгүй шалгуурт «тийм» гэсэн хувь.</p>
+      </div>
+      {s.loading && !s.data ? <LoadingState /> : s.error ? <ErrorState error={s.error} onRetry={s.reload} /> : !items.length ? (
+        <EmptyState title="Үнэлгээний оноо алга" description="Илгээсэн үнэлгээ, шүүмж гарсны дараа энд шалгуур бүрээр нэгтгэгдэнэ." />
+      ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <StrengthCard title="Сайн байгаа (дээд 5)" items={items.slice(0, 5)} />
+            <StrengthCard title="Сул байгаа (доод 5)" items={items.slice(-5).reverse()} />
+          </div>
+          <Card className="overflow-hidden">
+            <CardHeader title="Шалгуур бүрээр" description="Өндрөөс нам руу эрэмбэлсэн" />
+            <Table>
+              <thead><tr><Th>Үе шат</Th><Th>Шалгуур</Th>{periods.length > 1 && periods.map((p) => <Th key={p} className="text-right">{p}</Th>)}<Th className="text-right">Дундаж</Th><Th className="w-40" /><Th className="text-right">Тоо</Th></tr></thead>
+              <tbody>
+                {items.map((it) => (
+                  <tr key={`${it.stage}|${it.criterion}`}>
+                    <Td className="text-sm text-slate-500">{it.stage}</Td>
+                    <Td className="font-medium">{it.criterion}</Td>
+                    {periods.length > 1 && periods.map((p) => <Td key={p} className={cn('text-right tabular', it.by[p] != null && pctTone(it.by[p]))}>{it.by[p] != null ? `${it.by[p]}%` : '—'}</Td>)}
+                    <Td className={cn('text-right font-semibold tabular', pctTone(it.avg))}>{it.avg}%</Td>
+                    <Td><ProgressBar value={it.avg} max={100} tone={it.avg >= 80 ? 'green' : it.avg < 60 ? 'red' : 'navy'} /></Td>
+                    <Td className="text-right tabular text-slate-500">{it.n}</Td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          </Card>
+        </>
+      )}
+    </div>
+  )
+}
+
+function StrengthCard({ title, items }: { title: string; items: { stage: string; criterion: string; avg: number }[] }) {
+  return (
+    <Card>
+      <CardHeader title={title} />
+      <CardBody className="space-y-2">
+        {items.map((it) => (
+          <div key={`${it.stage}|${it.criterion}`} className="flex items-center justify-between gap-3 text-sm">
+            <span className="min-w-0 truncate" title={`${it.stage} · ${it.criterion}`}>{it.criterion}</span>
+            <span className={cn('font-semibold tabular', pctTone(it.avg))}>{it.avg}%</span>
+          </div>
+        ))}
+      </CardBody>
+    </Card>
   )
 }

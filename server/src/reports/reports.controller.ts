@@ -6,8 +6,37 @@ import type { Database } from '../db/database.js'
 import { activeYearId } from '../common/access.js'
 import { toCsv } from '../common/csv.js'
 import { asUser, CurrentUser, Roles, type AuthUser } from '../auth/auth.guard.js'
+import { criteriaFor } from '../reviews/review-sheet.js'
 
 const query = z.object({ year_id: z.coerce.number().int().positive().optional() })
+const scopeQuery = z.object({ scope: z.enum(['semester', 'year', '3y']).default('semester') })
+
+export interface RubricRow {
+  source: 'evaluation' | 'review'
+  stage: string
+  criterion: string
+  year: string
+  semester: number
+  avg_pct: number
+  n: number
+}
+
+/** Шүүмжийн шалгуурын хувиудыг (reviews.criteria) шалгуурын нэрээр нэгтгэнэ. */
+export function aggregateReviews(rows: { thesis_type: string; criteria: (number | null)[]; year: string; semester: number }[]): RubricRow[] {
+  const acc = new Map<string, RubricRow & { sum: number }>()
+  for (const r of rows) {
+    const names = criteriaFor(r.thesis_type)
+    r.criteria.forEach((v, i) => {
+      if (v == null || !names[i]) return
+      const key = `${names[i]}|${r.year}|${r.semester}`
+      const a = acc.get(key) ?? { source: 'review', stage: 'Шүүмж', criterion: names[i], year: r.year, semester: r.semester, avg_pct: 0, n: 0, sum: 0 }
+      a.sum += Number(v)
+      a.n += 1
+      acc.set(key, a)
+    })
+  }
+  return [...acc.values()].map(({ sum, ...a }) => ({ ...a, avg_pct: Math.round((sum / a.n) * 10) / 10 }))
+}
 
 interface Row {
   project_id: number
@@ -40,6 +69,84 @@ export class ReportsController {
     const header = ['Сэдэв', 'Төрөл', 'Оюутан', 'Удирдагч', ...milestones.map((m) => `${m.name} (${m.max_score})`), 'Нийт', 'Дутуу']
     const lines = rows.map((r) => [r.title, r.thesis_type_name, r.members, r.advisor_name, ...r.scores.map((s) => s.points), r.total_points, r.missing_count])
     return toCsv([header, ...lines])
+  }
+
+  /**
+   * Рубрикийн шинжилгээ: шалгуур бүрээр оюутнуудын авсан онооны дундаж хувь (UX/UI, системийн шинжилгээ, тийм/үгүй шаардлага…).
+   * scope: semester = идэвхтэй улирал, year = тухайн хичээлийн жилийн 2 улирал, 3y = сүүлийн 3 хичээлийн жил.
+   */
+  @Get('rubric')
+  async rubric(@CurrentUser() user: AuthUser, @Query() raw: unknown) {
+    const { scope } = scopeQuery.parse(raw)
+    return asUser(this.db, user, async (q) => {
+      const active = await activeYearId(q)
+      const years = (
+        await q.query<{ id: number }>(
+          scope === 'semester'
+            ? `select id from academic_years where id = $1`
+            : scope === 'year'
+              ? `select id from academic_years where name = (select name from academic_years where id = $1)`
+              : `select id from academic_years where name in (select distinct name from academic_years
+                   where name <= (select name from academic_years where id = $1) order by name desc limit 3)`,
+          [active],
+        )
+      ).rows.map((r) => Number(r.id))
+      const evals = await q.query<RubricRow>(
+        `select 'evaluation' as source, m.name as stage, c.name as criterion, y.name as year, y.semester,
+                round(avg(es.score / c.max_score * 100), 1)::float as avg_pct, count(*)::int as n
+           from evaluation_scores es
+           join evaluations e on e.id = es.evaluation_id and e.status = 'submitted'
+           join criteria c on c.id = es.criterion_id
+           join milestones m on m.id = c.milestone_id
+           join academic_years y on y.id = m.academic_year_id
+          where y.id = any($1::bigint[])
+          group by m.name, m.sort_order, c.name, y.name, y.semester
+          order by m.sort_order, c.name`,
+        [years],
+      )
+      const reviews = await q.query<{ thesis_type: string; criteria: (number | null)[]; year: string; semester: number }>(
+        `select t.thesis_type, r.criteria, y.name as year, y.semester
+           from reviews r join projects p on p.id = r.project_id join topics t on t.id = p.topic_id
+           join academic_years y on y.id = p.academic_year_id
+          where r.status = 'submitted' and y.id = any($1::bigint[])`,
+        [years],
+      )
+      return { scope, rows: [...evals.rows, ...aggregateReviews(reviews.rows)] }
+    })
+  }
+
+  /** Нарийн бичгийн ажлын хяналт (эрхлэгч): идэвхтэй улирлын хийгдэх ажлын явц + сүүлийн үйлдлүүд. */
+  @Get('secretary')
+  @Roles('head')
+  async secretary(@CurrentUser() user: AuthUser) {
+    return asUser(this.db, user, async (q) => {
+      const year = await activeYearId(q)
+      const y = (await q.query<{ secretary: string | null; secretary_id: number | null; grade_status: string; projects: number; reviews: number; reviews_done: number; report: boolean }>(
+        `select s.full_name as secretary, y.secretary_id, y.grade_status,
+                (select count(*)::int from projects p where p.academic_year_id = y.id and p.status = 'approved') as projects,
+                (select count(*)::int from reviews r join projects p on p.id = r.project_id where p.academic_year_id = y.id) as reviews,
+                (select count(*)::int from reviews r join projects p on p.id = r.project_id where p.academic_year_id = y.id and r.status = 'submitted') as reviews_done,
+                exists (select 1 from final_reports f where f.academic_year_id = y.id and f.prepared_by is not null) as report
+           from academic_years y left join users s on s.id = y.secretary_id where y.id = $1`,
+        [year],
+      )).rows[0]
+      const milestones = await q.query(
+        `select m.id, m.name, m.due_date, m.room, m.is_open,
+                (select count(*)::int from committee_members c where c.milestone_id = m.id) as committee,
+                (select count(*)::int from schedule_slots s where s.milestone_id = m.id) as scheduled,
+                (select count(*)::int from criteria c where c.milestone_id = m.id) as criteria
+           from milestones m where m.academic_year_id = $1 order by m.sort_order`,
+        [year],
+      )
+      const activity = await q.query(
+        `select a.id, u.full_name as actor, a.table_name, a.action, a.created_at
+           from audit_log a join users u on u.id = a.actor_id
+          where u.role = 'secretary' or u.id = $1
+          order by a.created_at desc limit 40`,
+        [y.secretary_id ?? 0],
+      )
+      return { ...y, milestones: milestones.rows, activity: activity.rows }
+    })
   }
 
   private async load(user: AuthUser, raw: unknown): Promise<Row[]> {

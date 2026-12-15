@@ -20,6 +20,8 @@ import {
   NotebookPen,
   ScrollText,
   Moon,
+  MessageSquareText,
+  ShieldCheck,
   Settings2,
   Sun,
   UserCheck,
@@ -60,6 +62,8 @@ const I = {
   settings: { href: '/settings', label: 'Үзлэгийн тохиргоо', icon: Settings2 },
   users: { href: '/users', label: 'Хэрэглэгчид', icon: Users },
   teachers: { href: '/teachers', label: 'Багш нар', icon: Contact },
+  surveys: { href: '/surveys', label: 'Санал асуулга', icon: MessageSquareText },
+  oversight: { href: '/oversight', label: 'Нарийн бичгийн ажил', icon: ShieldCheck },
 } satisfies Record<string, NavItem>
 
 const FLOW = 'Урсгал'
@@ -71,20 +75,28 @@ const MANAGER: NavGroup[] = [
   { title: FLOW, items: [I.registry, I.topics, I.projects, I.evaluations, I.reviews, I.notebook, I.protocol, I.finalReport] },
   { title: GRADES, items: [I.committee, I.settings, I.users, I.teachers] },
 ]
+// Эрхлэгч: бүртгэл, тэмдэглэл, протокол, комисс, хэрэглэгч нь нарийн бичгийн ажил — цэснээс хасаж, «Хяналт»-аар хянана.
+// Хуудсууд URL-аар нээгдэх эрх хэвээр (API-ийн эрх өөрчлөгдөөгүй).
+const HEAD: NavGroup[] = [
+  { items: [I.home, I.tasks] },
+  { title: FLOW, items: [I.topics, I.projects, I.evaluations, I.reviews, I.finalReport] },
+  { title: 'Хяналт', items: [I.surveys, I.oversight] },
+  { title: GRADES, items: [I.settings, I.teachers] },
+]
 
 export const NAV: Record<Role, NavGroup[]> = {
-  head: MANAGER,
-  secretary: MANAGER,
+  head: HEAD,
+  secretary: [...MANAGER.slice(0, 2), { title: GRADES, items: [...MANAGER[2].items, I.surveys] }],
   advisor: [
     { items: [I.home] },
-    { title: FLOW, items: [I.topics, I.projects, I.evaluations] },
+    { title: FLOW, items: [I.topics, I.projects, I.evaluations, I.surveys] },
     { title: GRADES, items: [I.settings, I.teachers] },
   ],
   student: [
     { items: [I.home] },
-    { title: FLOW, items: [I.registry, I.topics, I.myProject, I.evaluations, I.teachers] },
+    { title: FLOW, items: [I.registry, I.topics, I.myProject, I.evaluations, I.teachers, I.surveys] },
   ],
-  reviewer: [{ items: [I.home] }, { title: FLOW, items: [I.evaluations, I.settings, I.teachers] }],
+  reviewer: [{ items: [I.home] }, { title: FLOW, items: [I.evaluations, I.settings, I.teachers, I.surveys] }],
   admin: [{ items: [I.home] }, { title: GRADES, items: [I.users] }],
   external: [], // нэвтрэхгүй
   // Тэнхимийн зохицуулагч: зөвхөн жинхэнэ хамгаалалтын протокол хөтөлнө
