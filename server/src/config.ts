@@ -25,6 +25,8 @@ export interface Config {
   signupDomain: string
   resendApiKey: string | null
   emailFrom: string | null
+  /** SMTP (Gmail/Outlook): user + pass байвал Resend-ээс түрүүлж хэрэглэнэ. */
+  smtp: { host: string; port: number; user: string; pass: string } | null
   /** POST /jobs/* -ийг scheduler (Vercel Cron, QStash) дуудахад шаардах нууц. Байхгүй бол endpoint хаалттай. */
   cronSecret: string | null
   skipEmailVerification: boolean
@@ -77,6 +79,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     signupDomain: (env.SIGNUP_EMAIL_DOMAIN ?? 'ufe.edu.mn').toLowerCase(),
     resendApiKey: env.RESEND_API_KEY || null,
     emailFrom: env.EMAIL_FROM || null,
+    smtp: env.SMTP_USER && env.SMTP_PASS
+      ? { host: env.SMTP_HOST || 'smtp.gmail.com', port: Number(env.SMTP_PORT || 465), user: env.SMTP_USER, pass: env.SMTP_PASS }
+      : null,
     cronSecret: env.CRON_SECRET || null,
     // shortcut: имэйл илгээх тохиргоо (Resend) бэлэн болтол түр; бэлэн болмогц .env-ээс устгана
     skipEmailVerification: env.SKIP_EMAIL_VERIFICATION === '1',
@@ -96,8 +101,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     const full: [string, unknown][] = [
       ['UPSTASH_REDIS_REST_URL', config.upstashUrl],
       ['UPSTASH_REDIS_REST_TOKEN', config.upstashToken],
-      ['RESEND_API_KEY', config.resendApiKey],
-      ['EMAIL_FROM', config.emailFrom],
+      ['SMTP_USER/SMTP_PASS эсвэл RESEND_API_KEY+EMAIL_FROM', config.smtp || (config.resendApiKey && config.emailFrom)],
       ['CRON_SECRET', config.cronSecret],
     ]
     // Демо горимд эдгээр нь заавал биш, гэхдээ дутууг логт сануулна

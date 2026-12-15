@@ -1,4 +1,5 @@
-// Имэйл илгээгч: production-д Resend HTTP API, локалд консол (холбоосыг хэвлэнэ), тестэд санах ой.
+// Имэйл илгээгч: production-д SMTP (Gmail/Outlook) эсвэл Resend HTTP API, локалд консол (холбоосыг хэвлэнэ), тестэд санах ой.
+import nodemailer from 'nodemailer'
 export interface Mail {
   to: string
   subject: string
@@ -18,6 +19,16 @@ export function createResendMailer(apiKey: string, from: string): Mailer {
         body: JSON.stringify({ from, to: [mail.to], subject: mail.subject, text: mail.text }),
       })
       if (!res.ok) throw new Error(`Resend: ${res.status} ${await res.text()}`)
+    },
+  }
+}
+
+/** Gmail (smtp.gmail.com, App password) эсвэл Outlook (smtp.office365.com) — домэйн шаардахгүй. 465 = SSL, бусад нь STARTTLS. */
+export function createSmtpMailer(host: string, port: number, user: string, pass: string, from: string): Mailer {
+  const transport = nodemailer.createTransport({ host, port, secure: port === 465, auth: { user, pass } })
+  return {
+    async send(mail) {
+      await transport.sendMail({ from, to: mail.to, subject: mail.subject, text: mail.text })
     },
   }
 }

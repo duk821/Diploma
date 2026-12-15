@@ -8,7 +8,7 @@ import { AuthGuard, Public } from './auth/auth.guard.js'
 import { AuthController } from './auth/auth.controller.js'
 import { createMemoryLimiter, createUpstashLimiter } from './auth/login-limiter.js'
 import { UsersController } from './users/users.controller.js'
-import { createConsoleMailer, createResendMailer } from './mail/mailer.js'
+import { createConsoleMailer, createResendMailer, createSmtpMailer } from './mail/mailer.js'
 import { YearsController } from './catalog/years.controller.js'
 import { TopicsController } from './catalog/topics.controller.js'
 import { ProjectsController } from './projects/projects.controller.js'
@@ -86,7 +86,10 @@ class HealthController {
     {
       provide: MAILER,
       inject: [CONFIG],
-      useFactory: (c: Config) => (c.resendApiKey && c.emailFrom ? createResendMailer(c.resendApiKey, c.emailFrom) : createConsoleMailer()),
+      useFactory: (c: Config) =>
+        c.smtp ? createSmtpMailer(c.smtp.host, c.smtp.port, c.smtp.user, c.smtp.pass, c.emailFrom ?? c.smtp.user)
+        : c.resendApiKey && c.emailFrom ? createResendMailer(c.resendApiKey, c.emailFrom)
+        : createConsoleMailer(),
     },
     {
       provide: AI_DEEP,

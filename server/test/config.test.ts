@@ -25,3 +25,17 @@ describe('DEMO_MODE (Vercel дээр шалгуулах орчин)', () => {
     expect(() => loadConfig({ ...prod, DEMO_MODE: '1', DATABASE_URL: '' })).toThrow('DATABASE_URL')
   })
 })
+
+describe('SMTP (Gmail/Outlook) имэйл', () => {
+  test('SMTP_USER + SMTP_PASS байвал идэвхжинэ; анхдагч Gmail 465', () => {
+    expect(loadConfig(base).smtp).toBeNull()
+    expect(loadConfig({ ...base, SMTP_USER: 'a@gmail.com', SMTP_PASS: 'p' }).smtp).toEqual({ host: 'smtp.gmail.com', port: 465, user: 'a@gmail.com', pass: 'p' })
+    expect(loadConfig({ ...base, SMTP_USER: 'a@ufe.edu.mn', SMTP_PASS: 'p', SMTP_HOST: 'smtp.office365.com', SMTP_PORT: '587' }).smtp?.port).toBe(587)
+  })
+  test('production: Resend-ийн оронд SMTP хангалттай', () => {
+    const prod = { ...base, NODE_ENV: 'production', DATABASE_URL: 'postgres://x', SUPABASE_URL: 'https://x', SUPABASE_SERVICE_ROLE_KEY: 'k', APP_URL: 'https://w',
+      UPSTASH_REDIS_REST_URL: 'https://u', UPSTASH_REDIS_REST_TOKEN: 't', CRON_SECRET: 'c' }
+    expect(() => loadConfig(prod)).toThrow(/SMTP_USER/)
+    expect(loadConfig({ ...prod, SMTP_USER: 'a@gmail.com', SMTP_PASS: 'p' }).smtp).not.toBeNull()
+  })
+})
