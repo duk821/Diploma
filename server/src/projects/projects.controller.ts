@@ -1,7 +1,7 @@
 // Төсөл = сэдвийн хүсэлт (logic.docx 4.6, 4.8, 5.2).
 // Оюутан нээлттэй сэдэв сонгох эсвэл өөрийн сэдвээ санал болгоход ≤2 хамтрагчийн кодтой шууд submitted үүснэ.
 // Нэг сэдэвт нэг идэвхтэй хүсэлт (projects_topic_active_uk): түрүүлсэн нь авна.
-// Шийдвэр: тэнхим (эрхлэгч, нарийн бичиг). Батлахад удирдагч оноогдоно (сонгоогүй бол сэдвийн багш).
+// Шийдвэр: тэнхим (эрхлэгч, нарийн бичиг). Батлахад ментор багш оноогдоно (сонгоогүй бол сэдвийн багш).
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Query } from '@nestjs/common'
 import { z } from 'zod'
 import { DATABASE } from '../di.js'
@@ -25,7 +25,10 @@ const createSchema = z
   })
   .refine((v) => !!v.topic_id !== !!v.topic, { path: ['topic_id'], error: 'Сэдвээ сонгох эсвэл өөрийн сэдвээ бичнэ үү.' })
   .refine((v) => new Set(v.member_codes).size === v.member_codes.length, { path: ['member_codes'], error: 'Хамтрагчийн код давхардсан байна.' })
-const advisorSchema = z.object({ advisor_id: z.coerce.number({ error: 'Удирдагчаа сонгоно уу.' }).int().positive() })
+const advisorSchema = z.object({ advisor_id: z.coerce.number({ error: 'Ментор багшаа сонгоно уу.' }).int().positive() })
+const repoSchema = z.object({
+  repo_url: z.string().trim().max(500).refine((v) => v === '' || /^https:\/\/\S+$/.test(v), { error: 'https:// -ээр эхэлсэн холбоос оруулна уу.' }),
+})
 const memberSchema = z.object({
   student_code: z.string({ error: 'Оюутны кодыг оруулна уу.' }).trim().toUpperCase().min(1, { error: 'Оюутны кодыг оруулна уу.' }),
 })
@@ -225,7 +228,7 @@ export class ProjectsController {
     return { ...(await this.detail(user, id)), warning }
   }
 
-  /** Удирдагч солих (тэнхим). Ачаалал хэтэрвэл хориглохгүй, анхааруулна (advisor_load_max). */
+  /** Ментор багш солих (тэнхим). Ачаалал хэтэрвэл хориглохгүй, анхааруулна (advisor_load_max). */
   @Patch(':id/advisor')
   @Roles(...MANAGERS)
   async setAdvisor(@CurrentUser() user: AuthUser, @Param('id') raw: string, @Body() body: unknown) {
@@ -233,11 +236,24 @@ export class ProjectsController {
     const { advisor_id } = advisorSchema.parse(body)
     const warning = await asUser(this.db, user, async (q) => {
       const a = await projectAccess(q, user, id)
-      if (a.project.status !== 'approved') throw badRequest('Зөвхөн батлагдсан төсөлд удирдагч ононо.')
+      if (a.project.status !== 'approved') throw badRequest('Зөвхөн батлагдсан төсөлд ментор багш ононо.')
       await q.query(`update projects set advisor_id = $1 where id = $2`, [advisor_id, id])
       return this.loadWarning(q, id)
     })
     return { ...(await this.detail(user, id)), warning }
+  }
+
+  /** Repository холбоос (GitHub, Hugging Face Spaces г.м): гишүүн, ментор багш, тэнхим тавина; хоосон бол арилгана. */
+  @Patch(':id/repo')
+  async setRepo(@CurrentUser() user: AuthUser, @Param('id') raw: string, @Body() body: unknown) {
+    const id = parseId(raw)
+    const { repo_url } = repoSchema.parse(body)
+    await asUser(this.db, user, async (q) => {
+      const a = await projectAccess(q, user, id)
+      if (!(a.isMember || a.isAdvisor || a.isStaff)) throw forbidden('Зөвхөн төслийн гишүүн, ментор багш холбоос тавина.')
+      await q.query(`update projects set repo_url = $1 where id = $2`, [repo_url || null, id])
+    })
+    return this.detail(user, id)
   }
 
   private async loadWarning(q: Queryable, id: number): Promise<string | null> {

@@ -1,5 +1,5 @@
 // P8 (logic.docx 4.8–4.10): үзлэгийн timeline ба самбар, илгээлтийн сэтгэгдэл, гадны гишүүний оноо,
-// урьдчилсан хамгаалалтын шийдвэр, хавтас/Turnitin, удирдагчийн тодорхойлолт, ажлын төлөвлөгөө, бэлэн байдал.
+// урьдчилсан хамгаалалтын шийдвэр, хавтас/Turnitin, ментор багшийн тодорхойлолт, ажлын төлөвлөгөө, бэлэн байдал.
 // Хойшилсон төсөл, өрөөний давхцал, дүнгийн түгжээг DB trigger хамгаална.
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common'
 import { z } from 'zod'
@@ -14,7 +14,7 @@ import { MANAGERS } from '../catalog/topics.controller.js'
 
 // Үзлэгийг хуанлийн өдрөөр (УБ цагаар, R1) хоцорсон эсэхийг тооцно
 const LATE = `((s.created_at at time zone 'Asia/Ulaanbaatar')::date > m.due_date)`
-/** Самбарт харагдах төсөл: эрхлэгч/НБ бүгд, бусад нь удирдагч эсвэл тухайн үзлэгийн комисс. */
+/** Самбарт харагдах төсөл: эрхлэгч/НБ бүгд, бусад нь ментор багш эсвэл тухайн үзлэгийн комисс. */
 const VISIBLE = `($role in ('head', 'secretary') or p.advisor_id = $uid
   or exists (select 1 from committee_members c where c.milestone_id = m.id and c.user_id = $uid))`
 const CAN_EVAL = `($role = 'head' or p.advisor_id = $uid
@@ -271,7 +271,7 @@ export class DefenseController {
     const id = parseId(raw)
     const { reference } = referenceSchema.parse(body)
     return this.upsert(user, id, `reference = $2, reference_at = now()`, [reference], (a) => {
-      if (!a.isAdvisor) throw forbidden('Тодорхойлолтыг зөвхөн төслийн удирдагч бичнэ.')
+      if (!a.isAdvisor) throw forbidden('Тодорхойлолтыг зөвхөн төслийн ментор багш бичнэ.')
     })
   }
 
@@ -284,7 +284,7 @@ export class DefenseController {
       if (!a.isMember) throw forbidden('Ажлын төлөвлөгөөг төслийн гишүүн бөглөнө.')
       const cur = await q.query<{ status: string }>(`select status from project_plans where project_id = $1`, [id])
       const st = cur.rows[0]?.status ?? 'draft'
-      if (st === 'submitted' || st === 'approved') throw forbidden(st === 'approved' ? 'Төлөвлөгөө батлагдсан.' : 'Удирдагч хянаж байна; буцаасны дараа засна.')
+      if (st === 'submitted' || st === 'approved') throw forbidden(st === 'approved' ? 'Төлөвлөгөө батлагдсан.' : 'Ментор багш хянаж байна; буцаасны дараа засна.')
       if (v.submit && v.content.trim().length < 20) throw badRequest('Төлөвлөгөө хамгийн багадаа 20 тэмдэгт.', { content: 'Хамгийн багадаа 20 тэмдэгт.' })
       await q.query(
         `insert into project_plans (project_id, content, status) values ($1, $2, $3)
@@ -303,7 +303,7 @@ export class DefenseController {
     const v = planDecisionSchema.parse(body)
     return asUser(this.db, user, async (q) => {
       const a = await this.approved(q, user, id)
-      if (!a.isAdvisor) throw forbidden('Төлөвлөгөөг төслийн удирдагч батална.')
+      if (!a.isAdvisor) throw forbidden('Төлөвлөгөөг төслийн ментор багш батална.')
       const { rows } = await q.query(
         `update project_plans set status = $2, comment = $3, decided_by = $4, decided_at = now() where project_id = $1 and status = 'submitted' returning 1`,
         [id, v.decision, v.comment || null, user.id],
@@ -410,7 +410,7 @@ export class DefenseController {
     // Хэрэглэгчийн шийдвэр (12-04): Turnitin босгогүй, зөвхөн бүртгэгдсэн байх
     const items = [
       { key: 'pre_defense', label: 'Урьдчилсан хамгаалалтад тэнцсэн', ok: preOk },
-      { key: 'reference', label: 'Удирдагчийн тодорхойлолт', ok: Boolean(def?.reference_at) },
+      { key: 'reference', label: 'Ментор багшийн тодорхойлолт', ok: Boolean(def?.reference_at) },
       { key: 'hardcopy', label: 'Хавтас хүлээн авсан, Turnitin % бүртгэсэн', ok: Boolean(def?.hardcopy_at) && def?.plagiarism_pct != null },
       { key: 'review', label: 'Шүүмж илгээгдсэн', ok: review.rows.length > 0 },
     ]

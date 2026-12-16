@@ -139,7 +139,7 @@ function BoardPanel({ milestoneId, secretary, onChange }: { milestoneId: number;
         </div>
       </div>
       {list.length === 0 ? (
-        <EmptyState title="Төсөл алга" description={rows.length ? 'Хайлтаа өөрчилнө үү.' : 'Та энэ үзлэгт удирдагч эсвэл комиссын гишүүнээр ороогүй байна.'} />
+        <EmptyState title="Төсөл алга" description={rows.length ? 'Хайлтаа өөрчилнө үү.' : 'Та энэ үзлэгт ментор багш эсвэл комиссын гишүүнээр ороогүй байна.'} />
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] border-collapse text-left text-sm [&_tbody_tr:hover]:bg-muted [&_tbody_tr:nth-child(odd)]:bg-paper">

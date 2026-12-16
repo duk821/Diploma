@@ -72,7 +72,7 @@ function Assign() {
     <Card className="mb-6">
       <CardHeader
         title="Шүүмжлэгч хуваарилах"
-        description="Санал: сэдэв ба судалгааны чиглэлийн нийцэл, одоогийн ачаалал. Удирдагч, гишүүнийг санал болгохгүй."
+        description="Санал: сэдэв ба судалгааны чиглэлийн нийцэл, одоогийн ачаалал. Ментор багш, гишүүнийг санал болгохгүй."
         actions={
           <>
             <Field label="Хугацаа" className="flex items-center gap-2 space-y-0">
@@ -96,7 +96,7 @@ function Assign() {
               if (p.current && !options.some((o) => o.user_id === p.current!.reviewer_id)) options.unshift({ user_id: p.current.reviewer_id, full_name: p.current.full_name, role: '', organization: null, match: 0, load: 0 })
               return (
                 <tr key={p.project_id}>
-                  <Td><p className="font-medium text-navy-900">{p.title}</p>{p.advisor_name && <p className="text-xs text-slate-500">Удирдагч: {p.advisor_name}</p>}</Td>
+                  <Td><p className="font-medium text-navy-900">{p.title}</p>{p.advisor_name && <p className="text-xs text-slate-500">Ментор багш: {p.advisor_name}</p>}</Td>
                   <Td className="text-sm">
                     {p.current ? (
                       <>

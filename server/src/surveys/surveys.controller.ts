@@ -22,7 +22,7 @@ const createSchema = z.object({
 const openSchema = z.object({ is_open: z.boolean() })
 const answerSchema = z.object({ answers: z.array(z.union([z.number(), z.string().max(2000)])).max(30) })
 
-/** Хэрэглэгч энэ асуулгын оролцогч мөн эсэх: оюутан — тухайн улиралд төсөлтэй (төгсөгч), багш — удирдагч/шүүмжлэгч/нарийн бичиг. */
+/** Хэрэглэгч энэ асуулгын оролцогч мөн эсэх: оюутан — тухайн улиралд төсөлтэй (төгсөгч), багш — ментор багш/шүүмжлэгч/нарийн бичиг. */
 const ELIGIBLE = `(s.audience = 'student' and u.role = 'student' and exists (select 1 from project_members pm where pm.student_id = u.id and pm.academic_year_id = s.academic_year_id))
   or (s.audience = 'teacher' and u.role::text = any($T::text[]))`
 

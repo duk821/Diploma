@@ -35,7 +35,7 @@ export function ProjectView({ detail, onChange, onDeleted }: { detail: ProjectDe
   }
   return (
     <div className="space-y-6">
-      {warning && <Notice tone="amber" title="Удирдагчийн ачаалал">{warning}</Notice>}
+      {warning && <Notice tone="amber" title="Ментор багшийн ачаалал">{warning}</Notice>}
       <Card>
         <CardHeader
           title={p.title}
@@ -51,9 +51,15 @@ export function ProjectView({ detail, onChange, onDeleted }: { detail: ProjectDe
           <dl className="divide-y divide-slate-100">
             <InfoRow label="Төрөл">{p.thesis_type_name} ({p.min_members}–{p.max_members} гишүүн)</InfoRow>
             <InfoRow label="Сэдэв санал болгосон">{p.proposed_by_name}{p.proposed_by_role === 'student' && ' (оюутны сэдэв)'}</InfoRow>
-            <InfoRow label="Удирдагч">{p.advisor_name ?? 'Тэнхим батлахад томилогдоно'}</InfoRow>
+            <InfoRow label="Ментор багш">{p.advisor_name ?? 'Тэнхим батлахад томилогдоно'}</InfoRow>
             {p.submitted_at && <InfoRow label="Илгээсэн">{formatDateTime(p.submitted_at)}</InfoRow>}
             {p.decision_comment && <InfoRow label="Тэнхимийн тайлбар">{p.decision_comment}</InfoRow>}
+            <InfoRow label="Repository">
+              <span className="flex flex-wrap items-center gap-2">
+                {p.repo_url ? <a href={p.repo_url} target="_blank" rel="noreferrer" className="break-all text-brand-700 hover:underline">{p.repo_url}</a> : <span className="text-slate-500">Холбоос оруулаагүй (GitHub, Hugging Face Spaces г.м)</span>}
+                {(access.is_member || access.is_advisor || access.is_staff) && <RepoButton detail={detail} onChange={onChange} />}
+              </span>
+            </InfoRow>
           </dl>
         </CardBody>
       </Card>
@@ -237,7 +243,7 @@ function TeamCard({ detail, onChange, onDeleted }: { detail: ProjectDetail; onCh
   )
 }
 
-/** Тэнхимийн багш нар (удирдагч сонгоход). /users нь эрхлэгч, нарийн бичигт нээлттэй. */
+/** Тэнхимийн багш нар (ментор багш сонгоход). /users нь эрхлэгч, нарийн бичигт нээлттэй. */
 function useTeachers() {
   return useAsync(() => get<{ users: User[] }>('/users?active=true').then((r) => r.users.filter((u) => TEACHER_ROLES.includes(u.role))))
 }
@@ -262,7 +268,7 @@ function DecisionCard({ detail, onChange }: { detail: ProjectDetail; onChange: (
     <Card>
       <CardHeader
         title="Тэнхимийн шийдвэр"
-        description={ownTopic ? 'Оюутны санал болгосон сэдэв: батлахад удирдагч заавал сонгоно.' : 'Удирдагч сонгоогүй бол сэдвийг санал болгосон багш удирдагч болно.'}
+        description={ownTopic ? 'Оюутны санал болгосон сэдэв: батлахад ментор багш заавал сонгоно.' : 'Ментор багш сонгоогүй бол сэдвийг санал болгосон багш ментор багш болно.'}
         actions={
           <>
             <Button variant="danger" size="sm" icon={<XCircle className="size-4" />} onClick={() => setOpen('rejected')}>Татгалзах</Button>
@@ -279,7 +285,7 @@ function DecisionCard({ detail, onChange }: { detail: ProjectDetail; onChange: (
       >
         <div className="space-y-4">
           {open === 'approved' && (
-            <Field label="Удирдагч" required={ownTopic} error={fields.advisor_id} hint={ownTopic ? undefined : `Хоосон бол ${p.proposed_by_name}.`}>
+            <Field label="Ментор багш" required={ownTopic} error={fields.advisor_id} hint={ownTopic ? undefined : `Хоосон бол ${p.proposed_by_name}.`}>
               {(fid) => (
                 <Select id={fid} value={advisor} onChange={(e) => setAdvisor(e.target.value)}>
                   <option value="">{ownTopic ? 'Сонгох…' : 'Сэдвийн багш'}</option>
@@ -297,15 +303,14 @@ function DecisionCard({ detail, onChange }: { detail: ProjectDetail; onChange: (
   )
 }
 
-/** Батлагдсан төслийн удирдагч солих (тэнхим). */
-function AdvisorButton({ detail, onChange }: { detail: ProjectDetail; onChange: (d: WithWarning) => void }) {
+/** Батлагдсан төслийн ментор багш солих (тэнхим). */
+function RepoButton({ detail, onChange }: { detail: ProjectDetail; onChange: (d: ProjectDetail) => void }) {
   const p = detail.project
   const [open, setOpen] = useState(false)
-  const [advisor, setAdvisor] = useState(String(p.advisor_id ?? ''))
-  const teachers = useTeachers()
+  const [url, setUrl] = useState(p.repo_url ?? '')
   const { run, busy, fields } = useAction()
   async function save() {
-    const r = await run('advisor', () => patch<WithWarning>(`/projects/${p.id}/advisor`, { advisor_id: Number(advisor) }), 'Удирдагч солигдлоо.')
+    const r = await run('repo', () => patch<ProjectDetail>(`/projects/${p.id}/repo`, { repo_url: url.trim() }), 'Холбоос хадгалагдлаа.')
     if (r) {
       setOpen(false)
       onChange(r)
@@ -313,14 +318,39 @@ function AdvisorButton({ detail, onChange }: { detail: ProjectDetail; onChange: 
   }
   return (
     <>
-      <Button variant="secondary" size="sm" icon={<UserRoundCog className="size-4" />} onClick={() => setOpen(true)}>Удирдагч солих</Button>
+      <Button variant="secondary" size="sm" icon={<Pencil className="size-4" />} onClick={() => setOpen(true)}>{p.repo_url ? 'Засах' : 'Холбоос оруулах'}</Button>
+      <Dialog open={open} onClose={() => setOpen(false)} title="Repository холбоос" footer={<Button loading={busy === 'repo'} onClick={save}>Хадгалах</Button>}>
+        <Field label="Холбоос" hint="Бүтэн диплом, код, demo (жишээ: https://github.com/…, https://huggingface.co/spaces/…). Хоосон орхивол арилгана." error={fields.repo_url}>
+          {(fid) => <Input id={fid} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" />}
+        </Field>
+      </Dialog>
+    </>
+  )
+}
+
+function AdvisorButton({ detail, onChange }: { detail: ProjectDetail; onChange: (d: WithWarning) => void }) {
+  const p = detail.project
+  const [open, setOpen] = useState(false)
+  const [advisor, setAdvisor] = useState(String(p.advisor_id ?? ''))
+  const teachers = useTeachers()
+  const { run, busy, fields } = useAction()
+  async function save() {
+    const r = await run('advisor', () => patch<WithWarning>(`/projects/${p.id}/advisor`, { advisor_id: Number(advisor) }), 'Ментор багш солигдлоо.')
+    if (r) {
+      setOpen(false)
+      onChange(r)
+    }
+  }
+  return (
+    <>
+      <Button variant="secondary" size="sm" icon={<UserRoundCog className="size-4" />} onClick={() => setOpen(true)}>Ментор багш солих</Button>
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
-        title="Удирдагч солих"
+        title="Ментор багш солих"
         footer={<Button loading={busy === 'advisor'} disabled={!advisor || advisor === String(p.advisor_id)} onClick={save}>Хадгалах</Button>}
       >
-        <Field label="Удирдагч" required error={fields.advisor_id}>
+        <Field label="Ментор багш" required error={fields.advisor_id}>
           {(fid) => (
             <Select id={fid} value={advisor} onChange={(e) => setAdvisor(e.target.value)}>
               <option value="">Сонгох…</option>
@@ -476,7 +506,7 @@ function ReviewCard({ detail, onChange, canAssign }: { detail: ProjectDetail; on
           </p>
         )}
       </CardBody>
-      <Dialog open={open} onClose={() => setOpen(false)} title="Шүүмжлэгч оноох" description="Удирдагч өөрийн оюутны шүүмжлэгч байж болохгүй." footer={<Button loading={busy === 'assign'} disabled={!reviewerId} onClick={assign}>Хадгалах</Button>}>
+      <Dialog open={open} onClose={() => setOpen(false)} title="Шүүмжлэгч оноох" description="Ментор багш өөрийн оюутны шүүмжлэгч байж болохгүй." footer={<Button loading={busy === 'assign'} disabled={!reviewerId} onClick={assign}>Хадгалах</Button>}>
         <div className="space-y-4">
           <Field label="Шүүмжлэгч" required>
             {(id) => (
@@ -622,7 +652,7 @@ function ProtocolCard({ projectId }: { projectId: number }) {
 }
 
 
-/** Илгээлт бүрийн сэтгэгдэл: гишүүд, удирдагч, комисс, тэнхим. */
+/** Илгээлт бүрийн сэтгэгдэл: гишүүд, ментор багш, комисс, тэнхим. */
 function SubmissionComments({ submissionId }: { submissionId: number }) {
   const url = `/submissions/${submissionId}/comments`
   const c = useAsync(() => get<{ comments: SubmissionComment[] }>(url), [url])

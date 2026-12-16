@@ -41,7 +41,8 @@ afterAll(async () => {
 })
 
 describe('W8 оюутны өөрийн бүртгэл (@ufe.edu.mn + имэйл баталгаажуулалт)', () => {
-  const body = { email: 'Bat@UFE.edu.mn', full_name: 'Б. Бат', student_code: 'b22fa0100', password: 'Signup-Pass-1' }
+  // Оюутны код имэйлээс: B22FA0100@UFE.edu.mn → B22FA0100
+  const body = { email: 'B22FA0100@UFE.edu.mn', full_name: 'Б. Бат', password: 'Signup-Pass-1' }
 
   test('өөр домэйн → 400', async () => {
     const res = await c.http().post('/api/auth/signup').send({ ...body, email: 'bat@gmail.com' })
@@ -49,11 +50,17 @@ describe('W8 оюутны өөрийн бүртгэл (@ufe.edu.mn + имэйл 
     expect(res.body.error.fields.email).toBe('Зөвхөн @ufe.edu.mn хаягаар бүртгүүлнэ.')
   })
 
+  test('@-ийн өмнөх хэсэг оюутны код биш бол → 400 (код имэйлээс гарна)', async () => {
+    const res = await c.http().post('/api/auth/signup').send({ ...body, email: 'bat@ufe.edu.mn' })
+    expect(res.status).toBe(400)
+    expect(res.body.error.fields.email).toBe('Оюутны кодтой сургуулийн имэйлээ оруулна уу (жишээ: b21fa0001@ufe.edu.mn).')
+  })
+
   test('бүртгүүлэхэд имэйл илгээгдэж, баталгаажуулахаас өмнө нэвтрэхгүй, дараа нь нэвтэрнэ; токен нэг удаа', async () => {
     const res = await c.http().post('/api/auth/signup').send(body)
     expect(res.status).toBe(201)
     const mail = c.mailer.sent.at(-1)!
-    expect(mail.to).toBe('bat@ufe.edu.mn')
+    expect(mail.to).toBe('b22fa0100@ufe.edu.mn')
     const token = /token=([\w-]+)/.exec(mail.text)![1]
     const early = await c.http().post('/api/auth/login').send({ email: body.email, password: body.password })
     expect(early.status).toBe(403)
@@ -69,9 +76,9 @@ describe('W8 оюутны өөрийн бүртгэл (@ufe.edu.mn + имэйл 
   test('SKIP_EMAIL_VERIFICATION үед бүртгүүлэнгүүт шууд нэвтэрнэ (cookie + user)', async () => {
     config.skipEmailVerification = true
     try {
-      const res = await c.http().post('/api/auth/signup').send({ ...body, email: 'Dorj@ufe.edu.mn', student_code: 'b22fa0101' })
+      const res = await c.http().post('/api/auth/signup').send({ ...body, email: 'b22fa0101@ufe.edu.mn', student_code: 'IGNORED' })
       expect(res.status).toBe(201)
-      expect(res.body.user).toMatchObject({ email: 'dorj@ufe.edu.mn', role: 'student' })
+      expect(res.body.user).toMatchObject({ email: 'b22fa0101@ufe.edu.mn', role: 'student', student_code: 'B22FA0101' })
       expect(res.body.user.password_hash).toBeUndefined()
       expect(String(res.headers['set-cookie'])).toContain(config.cookieName)
     } finally {
@@ -124,6 +131,14 @@ describe('W5 тохиргоо: хичээлийн жил, milestone, шалгу�
     }
     const all = await as('s1').get('/api/milestones')
     expect(all.body.structure_ok).toBe(true)
+    // Үзлэгийн тоо 2–4: IV үзлэг нэмж/хасна; хамгаалалтыг устгахгүй; 2-оос цөөрүүлэхгүй
+    const i4 = await as('sec').post('/api/milestones', { code: 'insp4', name: 'IV үзлэг', max_score: 5 })
+    expect(i4.body.milestone.sort_order).toBe(4)
+    expect((await as('sec').del(`/api/milestones/${ms.pre_defense}`)).status).toBe(400)
+    expect((await as('sec').del(`/api/milestones/${i4.body.milestone.id}`)).status).toBe(204)
+    expect((await as('sec').del(`/api/milestones/${ms.insp3}`)).status).toBe(204)
+    expect((await as('sec').del(`/api/milestones/${ms.insp2}`)).status).toBe(400)
+    ms.insp3 = (await as('sec').post('/api/milestones', { code: 'insp3', name: 'III үзлэг', max_score: 10 })).body.milestone.id
     for (let i = 1; i <= 2; i++) {
       const r = await as('sec').post(`/api/milestones/${ms.insp1}/criteria`, { thesis_type: 'research', name: `Шалгуур ${i}`, max_score: 10, sort_order: i })
       expect(r.status).toBe(201)
@@ -261,13 +276,13 @@ describe('Сонголт ба оюутны сэдэв (logic.docx 4.6, 4.8): х�
   })
 })
 
-describe('Тэнхимийн шийдвэр (logic.docx 4.8, 5.2): эрхлэгч ба нарийн бичиг; удирдагч оноох', () => {
+describe('Тэнхимийн шийдвэр (logic.docx 4.8, 5.2): эрхлэгч ба нарийн бичиг; ментор багш оноох', () => {
   test('багш шийдвэр гаргахгүй; тайлбаргүй татгалзахгүй', async () => {
     expect((await as('t1').post(`/api/projects/${pS1}/decision`, { decision: 'approved' })).status).toBe(403)
     expect((await as('head').post(`/api/projects/${pS1}/decision`, { decision: 'rejected' })).status).toBe(400)
   })
 
-  test('нарийн бичиг батлахад сэдвийн багш удирдагч болж, сэдэв taken', async () => {
+  test('нарийн бичиг батлахад сэдвийн багш ментор багш болж, сэдэв taken', async () => {
     const res = await as('sec').post(`/api/projects/${pS1}/decision`, { decision: 'approved' })
     expect(res.status).toBe(200)
     expect(res.body.project.status).toBe('approved')
@@ -277,10 +292,10 @@ describe('Тэнхимийн шийдвэр (logic.docx 4.8, 5.2): эрхлэг�
     expect((await as('t1').patch(`/api/topics/${topicResearch}`, { objective: 'x' })).status).toBe(400)
   })
 
-  test('оюутны сэдвийг удирдагчгүй батлахгүй; засвар хүсэхэд оюутан засаад дахин илгээнэ', async () => {
+  test('оюутны сэдвийг ментор багшгүй батлахгүй; засвар хүсэхэд оюутан засаад дахин илгээнэ', async () => {
     const no = await as('head').post(`/api/projects/${pS2}/decision`, { decision: 'approved' })
     expect(no.status).toBe(400)
-    expect(no.body.error.message).toMatch(/удирдагч оноох/)
+    expect(no.body.error.message).toMatch(/ментор багш оноох/)
     expect((await as('head').post(`/api/projects/${pS2}/decision`, { decision: 'revision_requested', comment: 'Зорилгоо тодруул' })).status).toBe(200)
     const topicId = (await as('s2').get(`/api/projects/${pS2}`)).body.project.topic_id
     expect((await as('s2').patch(`/api/topics/${topicId}`, { objective: 'Шинэчилсэн зорилго' })).status).toBe(200)
@@ -290,7 +305,7 @@ describe('Тэнхимийн шийдвэр (logic.docx 4.8, 5.2): эрхлэг�
     expect((await as('s2').patch(`/api/topics/${topicId}`, { objective: 'y' })).status).toBe(400)
   })
 
-  test('удирдагч солих: тэнхим; ачаалал хэтэрвэл анхааруулна (хориглохгүй)', async () => {
+  test('ментор багш солих: тэнхим; ачаалал хэтэрвэл анхааруулна (хориглохгүй)', async () => {
     const team = await as('head').post(`/api/projects/${pTeam}/decision`, { decision: 'approved' })
     expect(team.body.project.advisor_id).toBe(c.ids.t2)
     await c.db.exec('update academic_years set advisor_load_max = 1')
@@ -305,12 +320,12 @@ describe('Тэнхимийн шийдвэр (logic.docx 4.8, 5.2): эрхлэг�
   })
 })
 
-describe('W6 үнэлгээ: эрхлэгч + удирдагч + комисс', () => {
-  test('комисс, удирдагч биш багш үнэлэхгүй', async () => {
+describe('W6 үнэлгээ: эрхлэгч + ментор багш + комисс', () => {
+  test('комисс, ментор багш биш багш үнэлэхгүй', async () => {
     expect((await as('t3').get(`/api/projects/${pS1}/milestones/${ms.insp1}/evaluation`)).status).toBe(403)
   })
 
-  test('удирдагч: дутуу илгээхгүй → бүрэн илгээнэ → дахин засахгүй → нарийн бичиг нээнэ', async () => {
+  test('ментор багш: дутуу илгээхгүй → бүрэн илгээнэ → дахин засахгүй → нарийн бичиг нээнэ', async () => {
     const url = `/api/projects/${pS1}/milestones/${ms.insp1}/evaluation`
     const form = await as('t1').get(url)
     expect(form.status).toBe(200)
@@ -367,15 +382,15 @@ describe('W6 үнэлгээ: эрхлэгч + удирдагч + комисс', 
 
 describe('Шүүмж, протокол, хуваарь, тайлан', () => {
   let reviewId: number
-  test('удирдагчийг шүүмжлэгч болгохгүй; шүүмжлэгч оноож, тэр бичнэ', async () => {
+  test('ментор багшийг шүүмжлэгч болгохгүй; шүүмжлэгч оноож, тэр бичнэ', async () => {
     const self = await as('sec').put(`/api/projects/${pS1}/review`, { reviewer_id: c.ids.t1 })
     expect(self.status).toBe(400)
-    expect(self.body.error.message).toMatch(/Удирдагч/)
+    expect(self.body.error.message).toMatch(/Ментор багш/)
     const r = await as('head').put(`/api/projects/${pS1}/review`, { reviewer_id: c.ids.rev, due_date: '2026-01-02' })
     expect(r.status).toBe(200)
     reviewId = r.body.review.id
     expect((await as('s1').get(`/api/reviews/${reviewId}`)).status).toBe(403)
-    expect((await as('t1').get(`/api/reviews/${reviewId}`)).status).toBe(403) // удирдагч шүүмжийг харахгүй, зөвхөн оноогдсон шүүмжлэгч
+    expect((await as('t1').get(`/api/reviews/${reviewId}`)).status).toBe(403) // ментор багш шүүмжийг харахгүй, зөвхөн оноогдсон шүүмжлэгч
     expect((await as('rev').get(`/api/reviews/${reviewId}`)).status).toBe(200)
     expect((await as('t2').put(`/api/reviews/${reviewId}`, { conclusion: 'x' })).status).toBe(403)
     const bad = await as('rev').put(`/api/reviews/${reviewId}`, { analysis: 'Шинжилгээ', submit: true })
@@ -398,7 +413,7 @@ describe('Шүүмж, протокол, хуваарь, тайлан', () => {
     expect((await as('rev').get('/api/reviews/mine')).body.reviews).toHaveLength(1)
   })
 
-  test('протокол: удирдагч, комисс, нарийн бичиг бичихгүй (зөвхөн тэнхимийн зохицуулагч, жинхэнэ хамгаалалтад)', async () => {
+  test('протокол: ментор багш, комисс, нарийн бичиг бичихгүй (зөвхөн тэнхимийн зохицуулагч, жинхэнэ хамгаалалтад)', async () => {
     const url = `/api/projects/${pS1}/protocol-notes`
     for (const k of ['s1', 't1', 't2', 'sec', 'head']) expect((await as(k).post(url, { milestone_id: ms.insp1, note: 'x' })).status, k).toBe(403)
     expect((await as('s1').get(url)).status).toBe(403)
@@ -460,7 +475,7 @@ describe('Тэмдэглэлийн дэвтэр, буцаалт, тайлан, �
   type Ev = { role: string; status: string; user_id: number }
   type Pr = { project_id: number; complete: boolean; evaluators: Ev[]; slot: { room: string } | null }
 
-  test('#6 үнэлгээний явц: удирдагч → комисс → эрхлэгч; багш, оюутан 403', async () => {
+  test('#6 үнэлгээний явц: ментор багш → комисс → эрхлэгч; багш, оюутан 403', async () => {
     for (const k of ['t1', 's1']) expect((await as(k).get(`/api/milestones/${ms.insp1}/evaluation-status`)).status).toBe(403)
     const s = await as('sec').get(`/api/milestones/${ms.insp1}/evaluation-status`)
     expect(s.status).toBe(200)
@@ -529,7 +544,7 @@ describe('Тэмдэглэлийн дэвтэр, буцаалт, тайлан, �
     expect(proto.body.error.message).toMatch(/жинхэнэ хамгаалалт/)
     const rid = (await as('rev').get('/api/reviews/mine')).body.reviews[0].id
     expect((await as('t3').get(`/api/reviews/${rid}/review.docx`)).status).toBe(403)
-    expect((await as('t1').get(`/api/reviews/${rid}/review.docx`)).status).toBe(403) // удирдагч ч харахгүй
+    expect((await as('t1').get(`/api/reviews/${rid}/review.docx`)).status).toBe(403) // ментор багш ч харахгүй
     const rev = await as('s1').get(`/api/reviews/${rid}/review.docx`).buffer(true).parse(binary)
     expect(rev.status).toBe(200)
     const xml = await docXml(rev)
@@ -548,7 +563,7 @@ describe('Тэмдэглэлийн дэвтэр, буцаалт, тайлан, �
     expect(csv.text).toContain(',Илгээсэн,90')
   })
 
-  test('#8 шүүмжлэгчийн санал: удирдагч/гишүүнгүй, ачаалал тэнцүүлнэ; бөөнөөр оноох нэг транзакц', async () => {
+  test('#8 шүүмжлэгчийн санал: ментор багш/гишүүнгүй, ачаалал тэнцүүлнэ; бөөнөөр оноох нэг транзакц', async () => {
     expect((await as('t1').get('/api/reviews/suggestions')).status).toBe(403)
     const s = await as('sec').get('/api/reviews/suggestions')
     expect(s.status).toBe(200)
@@ -563,7 +578,7 @@ describe('Тэмдэглэлийн дэвтэр, буцаалт, тайлан, �
     const forbidden = who.map((r) => Number(r.id))
     expect(team.suggestions.length).toBeGreaterThan(0)
     expect(team.suggestions.some((x) => forbidden.includes(x.user_id))).toBe(false)
-    // Удирдагчийг оноох нь trigger-ээр унаж, бүх багц буцна
+    // Ментор багшийг оноох нь trigger-ээр унаж, бүх багц буцна
     const bad = await as('sec').post('/api/reviews/assign', { assignments: [{ project_id: pTeam, reviewer_id: team.suggestions[0].user_id }, { project_id: pS1, reviewer_id: c.ids.t1 }] })
     expect(bad.status).toBe(400)
     expect((await as('sec').get('/api/reviews/suggestions')).body.projects.find((p: Sug) => p.project_id === pTeam).current).toBeNull()
@@ -642,7 +657,7 @@ describe('P3 материал илгээх (Storage, signed URL)', () => {
     expect(c.storage.objects.has(r.body.storage_key)).toBe(false)
   })
 
-  test('жагсаалт, татах холбоос: удирдагч харна, хамааралгүй оюутан 403', async () => {
+  test('жагсаалт, татах холбоос: ментор багш харна, хамааралгүй оюутан 403', async () => {
     const list = await as('t1').get(`/api/projects/${pS1}/submissions`)
     expect(list.body.submissions).toHaveLength(2)
     const id = list.body.submissions[0].id
@@ -888,14 +903,62 @@ describe('P8 үзлэг, хамгаалалтын бэлтгэл (logic.docx 4.8
     expect(t.body.milestones.find((m: { code: string }) => m.code === 'insp1').my_total).toBeGreaterThanOrEqual(1)
   })
 
-  test('самбар: удирдагч өөрийн төслийг харна, хамааралгүй багшид хоосон, оюутан 403', async () => {
+  test('сэдвийн санал: багш бүр нэг санал, тайлбар заавал (зөвшөөрөхөөс бусад), дүн бүх багшид, оюутан 403', async () => {
+    const t = await as('t1').post('/api/topics', { thesis_type: 'research', title: 'Санал хураах туршилтын сэдэв' })
+    const url = `/api/topics/${t.body.topic.id}/vote`
+    expect((await as('s1').put(url, { vote: 'approve' })).status).toBe(403)
+    expect((await as('t2').put(url, { vote: 'reject' })).status).toBe(400)
+    await as('t1').put(url, { vote: 'approve' })
+    await as('t2').put(url, { vote: 'revise', comment: 'Зорилгоо тодруул' })
+    await as('t2').put(url, { vote: 'approve' }) // дахин өгвөл солигдоно
+    const r = await as('head').put(url, { vote: 'reject', comment: 'Давхардсан' })
+    expect(r.body.topic.votes).toMatchObject({ approve: 2, revise: 0, reject: 1 })
+    expect(r.body.topic.votes.voters).toHaveLength(3)
+  })
+
+  test('сэтгэгдэл: төсөлтэй оюутан бичнэ, тэнхим нийтэлсний дараа нийтэд харагдана, засвал дахин хянагдана', async () => {
+    const body = { body: 'Диплом бичих явцад их зүйл сурлаа', advice: 'Эртнээс эхлээрэй' }
+    expect((await as('t1').put('/api/testimonials/mine', body)).status).toBe(403)
+    expect((await as('s1').put('/api/testimonials/mine', { body: 'богино' })).status).toBe(400)
+    expect((await as('s1').put('/api/testimonials/mine', body)).body.testimonial.is_published).toBe(false)
+    expect((await c.http().get('/api/testimonials/public')).body.testimonials).toHaveLength(0)
+    expect((await as('t1').patch(`/api/testimonials/${c.ids.s1}`, { is_published: true })).status).toBe(403)
+    expect((await as('head').patch(`/api/testimonials/${c.ids.s1}`, { is_published: true })).status).toBe(200)
+    const pub = (await c.http().get('/api/testimonials/public')).body.testimonials
+    expect(pub[0]).toMatchObject({ body: body.body, advice: body.advice })
+    expect(pub[0].name).not.toContain(' ') // нэр товчилсон
+    await as('s1').put('/api/testimonials/mine', { ...body, body: 'Засварласан сэтгэгдэл энд' })
+    expect((await c.http().get('/api/testimonials/public')).body.testimonials).toHaveLength(0)
+  })
+
+  test('багш нарын үнэлгээний самбар: эрхлэгч/НБ; түвшин 1–5, үе шатаар', async () => {
+    expect((await as('t1').get('/api/reports/teachers')).status).toBe(403)
+    const r = await as('head').get('/api/reports/teachers')
+    expect(r.status).toBe(200)
+    const t1 = r.body.teachers.find((t: { user_id: number }) => t.user_id === c.ids.t1)
+    expect(t1.submitted).toBeGreaterThan(0)
+    expect(t1.level).toBeGreaterThanOrEqual(0)
+    expect(t1.level).toBeLessThanOrEqual(5)
+    expect(t1.stages[ms.insp1]).not.toBeNull()
+  })
+
+  test('repository холбоос: гишүүн тавина, https заавал, хамааралгүй багш 403, хоосноор арилна', async () => {
+    const url = `/api/projects/${pS1}/repo`
+    expect((await as('s1').patch(url, { repo_url: 'ftp://x' })).status).toBe(400)
+    expect((await as('t3').patch(url, { repo_url: 'https://github.com/x/y' })).status).toBe(403)
+    const r = await as('s1').patch(url, { repo_url: 'https://huggingface.co/spaces/x/y' })
+    expect(r.body.project.repo_url).toBe('https://huggingface.co/spaces/x/y')
+    expect((await as('t1').patch(url, { repo_url: '' })).body.project.repo_url).toBeNull()
+  })
+
+  test('самбар: ментор багш өөрийн төслийг харна, хамааралгүй багшид хоосон, оюутан 403', async () => {
     expect((await as('s1').get(`/api/milestones/${ms.insp1}/board`)).status).toBe(403)
     const b = await as('t1').get(`/api/milestones/${ms.insp1}/board`)
     expect(b.body.rows.find((r: { project_id: number }) => r.project_id === pS1)).toMatchObject({ as_advisor: true, can_evaluate: true })
     expect((await as('t3').get(`/api/milestones/${ms.insp1}/board`)).body.rows).toHaveLength(0)
   })
 
-  test('илгээлтийн сэтгэгдэл: гишүүн ба удирдагч; хамааралгүй 403', async () => {
+  test('илгээлтийн сэтгэгдэл: гишүүн ба ментор багш; хамааралгүй 403', async () => {
     const subs = (await as('s1').get(`/api/projects/${pS1}/submissions`)).body.submissions as { id: number }[]
     expect(subs.length).toBeGreaterThan(0)
     const url = `/api/submissions/${subs[0].id}/comments`
@@ -936,6 +999,22 @@ describe('P8 үзлэг, хамгаалалтын бэлтгэл (logic.docx 4.8
     // НБ-ийн нэгтгэлд (комиссын үнэлгээ) орсон
     const g = await as('sec').get(`/api/projects/${pS1}/milestones/${ms.final_defense}/external`)
     expect(g.body.members.find((m: { user_id: number }) => m.user_id === ext.user_id).evaluation.status).toBe('submitted')
+    // Жигнэсэн дундаж: 2 дотоод багш (100%, 0%) ба 1 гадны (100%) → (50% + 100%) / 2 = 75% (энгийн дундаж 66.7% биш)
+    const fd = async () => (await c.db.tx(ANONYMOUS, (q) => q.query<{ points: string; max_score: string }>(`select points, max_score from v_milestone_scores where project_id = $1 and code = 'final_defense'`, [pS1]))).rows[0]
+    await c.db.tx(ANONYMOUS, async (q) => {
+      await q.query(`insert into committee_members (milestone_id, user_id) values ($1, $2)`, [ms.final_defense, c.ids.t3])
+      for (const [who, pct] of [[c.ids.t2, 1], [c.ids.t3, 0]] as const) {
+        const e = await q.query<{ id: number }>(`insert into evaluations (project_id, milestone_id, evaluator_id) values ($1, $2, $3) returning id`, [pS1, ms.final_defense, who])
+        for (const x of p.criteria) await q.query(`insert into evaluation_scores (evaluation_id, criterion_id, score) values ($1, $2, $3)`, [e.rows[0].id, x.id, x.max_score * pct])
+        await q.query(`update evaluations set status = 'submitted' where id = $1`, [e.rows[0].id])
+      }
+    })
+    const w = await fd()
+    expect(Number(w.points)).toBeCloseTo(Number(w.max_score) * 0.75, 1)
+    await c.db.tx(ANONYMOUS, async (q) => {
+      await q.query(`delete from evaluations where project_id = $1 and milestone_id = $2 and evaluator_id in ($3, $4)`, [pS1, ms.final_defense, c.ids.t2, c.ids.t3])
+      await q.query(`delete from committee_members where milestone_id = $1 and user_id = $2`, [ms.final_defense, c.ids.t3])
+    })
     // Үнэлгээтэй гишүүнийг хасахгүй; холбоос хаагдвал 410
     expect((await as('sec').del(`${base}/${ext.user_id}`)).status).toBe(409)
     expect((await as('sec').patch(`${base}/${ext.user_id}`, { is_active: false })).status).toBe(200)
@@ -1014,7 +1093,7 @@ describe('P8 үзлэг, хамгаалалтын бэлтгэл (logic.docx 4.8
     }
   })
 
-  test('хавтас, Turnitin (НБ), тодорхойлолт (удирдагч) → бэлэн байдал', async () => {
+  test('хавтас, Turnitin (НБ), тодорхойлолт (ментор багш) → бэлэн байдал', async () => {
     expect((await as('t1').post(`/api/projects/${pS1}/hardcopy`, { received: true })).status).toBe(403)
     await as('sec').post(`/api/projects/${pS1}/hardcopy`, { received: true })
     expect((await as('sec').post(`/api/projects/${pS1}/plagiarism`, { pct: 120 })).status).toBe(400)
@@ -1026,7 +1105,7 @@ describe('P8 үзлэг, хамгаалалтын бэлтгэл (logic.docx 4.8
     expect(d.body.defense.plagiarism_pct).toBe(12.5)
   })
 
-  test('ажлын төлөвлөгөө: гишүүн илгээнэ → удирдагч буцаана (тайлбартай) → дахин илгээнэ → батална', async () => {
+  test('ажлын төлөвлөгөө: гишүүн илгээнэ → ментор багш буцаана (тайлбартай) → дахин илгээнэ → батална', async () => {
     const url = `/api/projects/${pS1}/plan`
     expect((await as('t1').put(url, { content: 'x' })).status).toBe(403)
     expect((await as('s1').put(url, { content: 'Богино', submit: true })).status).toBe(400)
@@ -1207,7 +1286,7 @@ describe('Эцсийн тайлан (нарийн бичиг): тэнхимий�
     expect(s.body.prepared_by.full_name).toBe('Тест sec')
     expect(s.body.schedule[0]).toEqual({ label: 'Сэдвийн хэлэлцүүлэг', date: '2025-10-14' })
     expect(s.body.schedule.map((x: { label: string }) => x.label)).not.toContain('Шүүмж')
-    expect(s.body.thesis_types).toEqual(['Судалгааны ажил', 'Бүтээгдэхүүн хөгжүүлэлт', 'Системийн шинжилгээ ба зохиомж', 'Инновацийн судалгаа'])
+    expect(s.body.thesis_types).toEqual(['Судалгааны ажил', 'Бүтээгдэхүүн хөгжүүлэлт', 'Системийн шинжилгээ ба зохиомж', 'Инновацийн судалгаа', 'Олон улсын сертификат'])
     const chair = s.body.workload.find((w: { name: string }) => w.name === 'Н.Саранчимэг')
     expect(chair.cells).toMatchObject({ chair: 1, final_defense: 1.5 })
     const sec = s.body.workload.find((w: { name: string }) => w.name === 'Т.sec')
@@ -1238,7 +1317,7 @@ describe('Эцсийн тайлан (нарийн бичиг): тэнхимий�
     await wb.xlsx.load(x.body)
     const ws = wb.worksheets[0]
     expect(ws.getCell('A3').value).toBe('МЭДЭЭЛЛИЙН СИСТЕМИЙН МЕНЕЖМЕНТИЙН ТЭНХИМ')
-    expect((ws.getRow(7).values as unknown[]).slice(1)).toEqual(['№', 'Багшийн нэр', 'Сэдвийн хэлэлцүүлэг', 'Үзлэг-1', 'Үзлэг-2', 'Үзлэг-3', 'Урьдчилсан хамгаалалт', 'Жинхэнэ хамгаалалт', 'Дипломын шүүмж', 'Комиссын дарга', 'Нарийн бичиг', 'Удирдагч', 'Нийт тооцох кредит'])
+    expect((ws.getRow(7).values as unknown[]).slice(1)).toEqual(['№', 'Багшийн нэр', 'Сэдвийн хэлэлцүүлэг', 'Үзлэг-1', 'Үзлэг-2', 'Үзлэг-3', 'Урьдчилсан хамгаалалт', 'Жинхэнэ хамгаалалт', 'Дипломын шүүмж', 'Комиссын дарга', 'Нарийн бичиг', 'Ментор багш', 'Нийт тооцох кредит'])
     expect(ws.getCell('B8').value).toBe('Н.Саранчимэг') // эрхлэгч эхэнд
     expect(ws.getCell('D8').value).toBe(0.8)
     expect((ws.getCell('M8').value as { formula: string }).formula).toBe('SUM(C8:L8)')
@@ -1372,12 +1451,12 @@ describe('P9 мэдэгдэл, сануулга, имэйл, хуанли, су�
     expect((await as('sec').post('/api/calendar/events', { ...ev, kind: 'department' })).status).toBe(201)
     const own = await as('t1').post('/api/calendar/events', { ...ev, kind: 'personal', title: 'Хувийн тэмдэглэл' })
     expect((await as('t2').post('/api/calendar/events', { ...ev, kind: 'meeting', project_id: pS1 })).status).toBe(403)
-    expect((await as('t1').post('/api/calendar/events', { ...ev, kind: 'meeting', title: 'Удирдагчийн уулзалт', project_id: pS1 })).status).toBe(201)
+    expect((await as('t1').post('/api/calendar/events', { ...ev, kind: 'meeting', title: 'Ментор багшийн уулзалт', project_id: pS1 })).status).toBe(201)
     const range = `?from=${day}&to=${day}`
     const titles = async (k: string) => (await as(k).get(`/api/calendar${range}`)).body.items.map((x: { title: string }) => x.title)
-    expect(await titles('s1')).toEqual(expect.arrayContaining(['Тэнхимийн хурал', 'Удирдагчийн уулзалт']))
+    expect(await titles('s1')).toEqual(expect.arrayContaining(['Тэнхимийн хурал', 'Ментор багшийн уулзалт']))
     expect(await titles('s1')).not.toContain('Хувийн тэмдэглэл')
-    expect(await titles('s2')).not.toContain('Удирдагчийн уулзалт')
+    expect(await titles('s2')).not.toContain('Ментор багшийн уулзалт')
     expect(await titles('t1')).toContain('Хувийн тэмдэглэл')
     expect((await as('t2').del(`/api/calendar/events/${own.body.id}`)).status).toBe(403)
     expect((await as('t1').del(`/api/calendar/events/${own.body.id}`)).status).toBe(204)

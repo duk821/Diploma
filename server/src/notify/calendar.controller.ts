@@ -1,5 +1,5 @@
 // Хуанли (4.3): тэнхимийн хугацаа (үзлэгийн эцсийн өдөр + тэнхимийн үйл явдал), хуваарьт ээлж, шүүмжийн хугацаа,
-// төслийн уулзалт, хувийн. Үйл явдлыг зөвхөн багш нэмнэ: тэнхимийнхийг эрхлэгч/нарийн бичиг, уулзалтыг удирдагч.
+// төслийн уулзалт, хувийн. Үйл явдлыг зөвхөн багш нэмнэ: тэнхимийнхийг эрхлэгч/нарийн бичиг, уулзалтыг ментор багш.
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, Query } from '@nestjs/common'
 import { z } from 'zod'
 import { DATABASE } from '../di.js'
@@ -59,7 +59,7 @@ export class CalendarController {
          values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`,
         [v.kind, v.title, v.description ?? '', v.starts_on, v.start_time ?? null, v.end_time ?? null, user.id, v.kind === 'meeting' ? v.project_id : null],
       )
-      if (v.kind === 'meeting') await notify(q, await memberIds(q, v.project_id!), { kind: 'schedule', title: `Удирдагчийн уулзалт: ${v.title}, ${v.starts_on}${v.start_time ? ` ${v.start_time}` : ''}`, link: '/' })
+      if (v.kind === 'meeting') await notify(q, await memberIds(q, v.project_id!), { kind: 'schedule', title: `Ментор багшийн уулзалт: ${v.title}, ${v.starts_on}${v.start_time ? ` ${v.start_time}` : ''}`, link: '/' })
       return { id: rows[0].id }
     })
   }
@@ -111,7 +111,7 @@ export class CalendarController {
   private async load(q: Queryable, user: AuthUser, from: string, to: string): Promise<{ items: CalendarItem[] }> {
     const staff = user.role !== 'student'
     const manager = MANAGER.has(user.role)
-    // Хэрэглэгчийн хамаарах төслүүд: гишүүн, удирдагч; эрхлэгч/нарийн бичиг бүгд.
+    // Хэрэглэгчийн хамаарах төслүүд: гишүүн, ментор багш; эрхлэгч/нарийн бичиг бүгд.
     const mine = `(select p.id from projects p where p.status = 'approved' and ($2 or p.advisor_id = $1
                     or exists (select 1 from project_members pm where pm.project_id = p.id and pm.student_id = $1)))`
     const ubDate = (c: string) => `to_char(${c} at time zone 'Asia/Ulaanbaatar', 'YYYY-MM-DD')`

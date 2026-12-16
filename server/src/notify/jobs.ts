@@ -59,7 +59,7 @@ export class JobsService {
           link: '/reviews',
         })
       }
-      // Удирдагчийн тодорхойлолт: жинхэнэ хамгаалалтаас 5 ба 3 хоногийн өмнө
+      // Ментор багшийн тодорхойлолт: жинхэнэ хамгаалалтаас 5 ба 3 хоногийн өмнө
       const refs = await q.query<{ pid: number; uid: number; title: string; n: number }>(
         `select p.id as pid, p.advisor_id as uid, t.title, (m.due_date - ${TODAY}) as n
            from milestones m
@@ -70,7 +70,7 @@ export class JobsService {
           where m.code = 'final_defense' and (m.due_date - ${TODAY}) in (5, 3) and d.reference_at is null`,
       )
       for (const r of refs.rows) {
-        await once(`ref:${r.pid}:${r.n}`, [r.uid], { kind: 'reminder', title: `Удирдагчийн тодорхойлолт ${r.n} хоногийн дотор: ${r.title}`, link: `/projects/${r.pid}` })
+        await once(`ref:${r.pid}:${r.n}`, [r.uid], { kind: 'reminder', title: `Ментор багшийн тодорхойлолт ${r.n} хоногийн дотор: ${r.title}`, link: `/projects/${r.pid}` })
       }
       return sent
     })

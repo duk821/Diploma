@@ -1,6 +1,6 @@
 // Үнэлгээний тэмдэглэлийн дэвтэр (#3, #6): үзлэг бүрийн төсөл × үнэлэгчийн төлөв, сануулга,
 // тэнхимийн Excel тайлан (#5), шүүмжийн .docx (#4). Протокол → defense/protocol.controller.ts (зөвхөн жинхэнэ хамгаалалт).
-// Үнэлэгч = тэнхимийн эрхлэгч(үүд) + төслийн удирдагч + тухайн үзлэгийн комисс (evaluations ELIGIBLE-тэй ижил).
+// Үнэлэгч = тэнхимийн эрхлэгч(үүд) + төслийн ментор багш + тухайн үзлэгийн комисс (evaluations ELIGIBLE-тэй ижил).
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Res, StreamableFile } from '@nestjs/common'
 import type { Response } from 'express'
 import ExcelJS from 'exceljs'
@@ -57,7 +57,7 @@ interface Milestone {
   year_name: string
 }
 
-const ROLE_LABEL: Record<EvaluatorRole, string> = { advisor: 'Удирдагч', committee: 'Комисс', head: 'Эрхлэгч' }
+const ROLE_LABEL: Record<EvaluatorRole, string> = { advisor: 'Ментор багш', committee: 'Комисс', head: 'Эрхлэгч' }
 
 @Controller()
 export class NotebookController {
@@ -115,7 +115,7 @@ export class NotebookController {
       const ws = wb.addWorksheet('Нэгтгэл')
       ws.addRow([`${s.milestone.year_name} · ${s.milestone.name} (${s.milestone.max_score} оноо)`]).font = { bold: true, size: 13 }
       ws.addRow([])
-      const header = ['№', 'Оюутны код', 'Оюутан', 'Сэдэв', 'Удирдагч', ...names, `Оноо /${s.milestone.max_score}`, 'Үнэлэгч', 'Төлөв']
+      const header = ['№', 'Оюутны код', 'Оюутан', 'Сэдэв', 'Ментор багш', ...names, `Оноо /${s.milestone.max_score}`, 'Үнэлэгч', 'Төлөв']
       ws.addRow(header).font = { bold: true }
       s.projects.forEach((p, i) => {
         const done = p.evaluators.filter((e) => e.status === 'submitted')
@@ -215,7 +215,7 @@ export async function loadStatus(q: Queryable, milestoneId: number) {
        select p.id, p.advisor_id from projects p where p.academic_year_id = $2 and p.status = 'approved'
      ),
      ev as (
-       -- нэг хүн олон үүрэгтэй бол удирдагч > комисс > эрхлэгч
+       -- нэг хүн олон үүрэгтэй бол ментор багш > комисс > эрхлэгч
        select distinct on (project_id, user_id) project_id, user_id, role, committee_role from (
          select pr.id as project_id, pr.advisor_id as user_id, 'advisor' as role, null::text as committee_role, 1 as rank from pr where pr.advisor_id is not null
          union all

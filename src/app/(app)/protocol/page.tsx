@@ -206,7 +206,7 @@ function Officer({ label, v }: { label: string; v: string | null }) {
   )
 }
 
-/** Хэлэгчийн сонголт: комисс, оюутан(ууд), удирдагч, хэлэгчгүй мөр, бусад (гараар). */
+/** Хэлэгчийн сонголт: комисс, оюутан(ууд), ментор багш, хэлэгчгүй мөр, бусад (гараар). */
 function speakerOptions(d: Protocol, p: Project) {
   const seen = new Set<string>()
   const opts: { value: string; label: string }[] = []
@@ -218,7 +218,7 @@ function speakerOptions(d: Protocol, p: Project) {
   }
   for (const c of d.committee) add(c.full_name, COMMITTEE_ROLE[c.role])
   for (const m of p.members) add(m.full_name, 'оюутан')
-  if (p.advisor_name) add(p.advisor_name, 'удирдагч')
+  if (p.advisor_name) add(p.advisor_name, 'ментор багш')
   return opts
 }
 

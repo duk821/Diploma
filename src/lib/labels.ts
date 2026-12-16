@@ -1,5 +1,5 @@
 import type { Tone } from '@/components/ui'
-import type { Decision, MilestoneCode, ProjectStatus, RecordStatus, Role, TopicStatus } from './types'
+import type { Decision, MilestoneCode, ProjectStatus, RecordStatus, Role, TopicStatus, TopicVote, TopicVotes } from './types'
 
 export const ROLE_LABEL: Record<Role, string> = {
   student: 'Оюутан',
@@ -43,6 +43,7 @@ export const MILESTONE_CODES: { code: MilestoneCode; label: string }[] = [
   { code: 'insp1', label: 'I үзлэг' },
   { code: 'insp2', label: 'II үзлэг' },
   { code: 'insp3', label: 'III үзлэг' },
+  { code: 'insp4', label: 'IV үзлэг' },
   { code: 'pre_defense', label: 'Урьдчилсан хамгаалалт' },
   { code: 'review', label: 'Шүүмж' },
   { code: 'final_defense', label: 'Жинхэнэ хамгаалалт' },
@@ -55,5 +56,18 @@ export const THESIS_TYPE_INFO: Record<string, string> = {
   development: 'Бодит хэрэглэгчид зориулсан программ хангамж (веб, мобайл, десктоп систем) зохион бүтээж, хөгжүүлж, туршиж ажиллагаатай бүтээгдэхүүн гаргана.',
   analysis_design: 'Байгууллагын одоо байгаа үйл ажиллагаа, системийг судалж, шаардлагыг тодорхойлон шинэ системийн шинжилгээ, архитектур, загварчлалыг (UML, ӨС, интерфейс) боловсруулна.',
   research: 'Тодорхой асуудал, онол, технологийг судалгааны арга зүйгээр (судалгааны асуулт, өгөгдөл цуглуулах, шинжилгээ, дүгнэлт) гүнзгий судалж шинжлэх ухааны үр дүн гаргана.',
+  certificate: 'Олон улсын хүлээн зөвшөөрөгдсөн мэргэжлийн сертификатын шалгалт өгч, бэлтгэл, мэдлэг ур чадвараа тайлагнана. Шалгалтыг тэнхимийн зөвшөөрсөн жагсаалтаас сонгоно.',
   innovation: 'Шинэ санаа, бизнес загвар, технологийн шийдлийг судалж, зах зээлийн хэрэгцээ, хэрэгжих боломжийг үнэлэн прототип ба хэрэгжүүлэх төлөвлөгөө боловсруулна.',
+}
+
+export const TOPIC_VOTE: Record<TopicVote, { label: string; tone: Tone }> = {
+  approve: { label: 'Зөвшөөрөх', tone: 'green' },
+  revise: { label: 'Сайжруулах', tone: 'amber' },
+  reject: { label: 'Татгалзах', tone: 'red' },
+}
+/** Зөвшөөрсөн саналын хувь энэ босгоос дээш бол сэдэв ялгарч харагдана. */
+export const VOTE_PASS_PCT = 70
+export const approvePct = (v?: TopicVotes) => {
+  const n = v ? v.approve + v.revise + v.reject : 0
+  return n ? Math.round((v!.approve / n) * 100) : null
 }

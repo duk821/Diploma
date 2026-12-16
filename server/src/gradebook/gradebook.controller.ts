@@ -368,7 +368,7 @@ export async function loadGradebook(q: Queryable, yearId: number): Promise<Grade
 }
 
 export function summaryTable(g: Gradebook): unknown[][] {
-  const header = ['Код', 'Оюутан', 'Сэдэв', 'Удирдагч', ...g.milestones.map((m) => `${m.name} (${m.max_score})`), 'Нийт', 'Δ', 'Эцсийн оноо', 'Үсэг', 'Тайлбар']
+  const header = ['Код', 'Оюутан', 'Сэдэв', 'Ментор багш', ...g.milestones.map((m) => `${m.name} (${m.max_score})`), 'Нийт', 'Δ', 'Эцсийн оноо', 'Үсэг', 'Тайлбар']
   return [
     header,
     ...g.rows.map((r) => [

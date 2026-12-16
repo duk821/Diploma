@@ -154,14 +154,14 @@ async function apply(q: Queryable, p: Parsed, hash: string): Promise<ImportResul
     const proposer = await findStaff(q, t.proposer_name)
     let proposedBy = proposer.id
     if (!proposedBy) {
-      // Оюутны санал болгосон сэдэвт оюутан тодорхойгүй: удирдагчийн нэрээр бүртгэнэ
+      // Оюутны санал болгосон сэдэвт оюутан тодорхойгүй: ментор багшийн нэрээр бүртгэнэ
       const advisor = t.advisor_name ? await findStaff(q, t.advisor_name) : { id: null, issue: null }
       if (!advisor.id) {
         err(proposer.issue ?? `«${t.proposer_name}» санал болгогч олдсонгүй.`)
         continue
       }
       proposedBy = advisor.id
-      r.warnings.push({ sheet: TOPICS_SHEET, row: t.row, message: `«${t.proposer_name}» системд алга тул удирдагч ${t.advisor_name}-ийн нэрээр бүртгэв.` })
+      r.warnings.push({ sheet: TOPICS_SHEET, row: t.row, message: `«${t.proposer_name}» системд алга тул ментор багш ${t.advisor_name}-ийн нэрээр бүртгэв.` })
     }
     const key = `${years[0].id}|${t.title.toLowerCase().replace(/\s+/g, ' ')}`
     const dup = await q.query(`select 1 from topics where academic_year_id = $1 and lower(regexp_replace(btrim(title), '\\s+', ' ', 'g')) = $2`, [years[0].id, key.split('|')[1]])

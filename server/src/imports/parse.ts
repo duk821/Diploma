@@ -59,7 +59,7 @@ export interface Parsed {
 
 const TEACHERS = 'Багш нар'
 const TOPICS = 'Дипломын сэдвүүд'
-const ROLE_MAP: Record<string, Role> = { 'тэнхимийн эрхлэгч': 'head', эрхлэгч: 'head', багш: 'advisor', удирдагч: 'advisor', 'нарийн бичиг': 'secretary', шүүмжлэгч: 'reviewer' }
+const ROLE_MAP: Record<string, Role> = { 'тэнхимийн эрхлэгч': 'head', эрхлэгч: 'head', багш: 'advisor', удирдагч: 'advisor', 'ментор багш': 'advisor', ментор: 'advisor', 'нарийн бичиг': 'secretary', шүүмжлэгч: 'reviewer' }
 const STATUS_MAP: Record<string, TopicRow['status']> = { нээлттэй: 'open', хэлэлцүүлэгт: 'proposed', сонгогдсон: 'taken', хаагдсан: 'closed' }
 // Хэрэглэгчийн шийдвэр (2026-12-04): Намар/Хавар хэвээр; өвөл/намар → 1, хавар/зун → 2
 const TERM_MAP: Record<string, 1 | 2> = { өвөл: 1, намар: 1, '1': 1, хавар: 2, зун: 2, '2': 2 }
@@ -212,7 +212,7 @@ function readTopics(ws: ExcelJS.Worksheet, out: Parsed) {
       thesis_type_name: col(row, 'Төрөл'),
       status,
       proposer_name: col(row, 'Санал болгосон'),
-      advisor_name: orNull(col(row, 'Удирдагч')),
+      advisor_name: orNull(col(row, 'Ментор багш') || col(row, 'Удирдагч')), // хуучин загварын багана
       organization: orNull(col(row, 'Байгууллага')),
       problem: col(row, 'Шийдэх асуудал'),
       objective: col(row, 'Зорилго'),

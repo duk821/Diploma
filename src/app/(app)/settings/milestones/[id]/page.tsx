@@ -151,7 +151,7 @@ function CommitteeCard({ m, onSaved }: { m: Milestone; onSaved: (d: MilestonesRe
   }
   return (
     <Card>
-      <CardHeader title="Комисс" description="Комиссын гишүүд энэ үе шатад бүх батлагдсан төслийг үнэлнэ. Эрхлэгч, удирдагч комиссгүйгээр ч үнэлнэ." actions={canEdit && <Button size="sm" loading={busy === 'committee'} onClick={save}>Хадгалах</Button>} />
+      <CardHeader title="Комисс" description="Комиссын гишүүд энэ үе шатад бүх батлагдсан төслийг үнэлнэ. Эрхлэгч, ментор багш комиссгүйгээр ч үнэлнэ." actions={canEdit && <Button size="sm" loading={busy === 'committee'} onClick={save}>Хадгалах</Button>} />
       <CardBody className="space-y-3">
         {members.length === 0 && <p className="text-sm text-slate-500">Гишүүн алга.</p>}
         {members.map((x, i) => (

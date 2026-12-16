@@ -34,7 +34,7 @@ const WORKLOAD: { key: WorkloadKey; label: string; unit: string }[] = [
   { key: 'review', label: 'Шүүмж', unit: 'шүүмж тутам' },
   { key: 'chair', label: 'Комиссын дарга', unit: 'улиралд' },
   { key: 'secretary', label: 'Нарийн бичиг', unit: 'улиралд' },
-  { key: 'advisor', label: 'Удирдагч', unit: 'оюутан тутам' },
+  { key: 'advisor', label: 'Ментор багш', unit: 'оюутан тутам' },
 ]
 const SECTION = 'mb-3 text-[11px] font-semibold tracking-[0.14em] text-slate-400 uppercase'
 
@@ -65,6 +65,7 @@ function Settings() {
   const used = new Set(s.data.milestones.map((m) => m.code))
   const order = (c: MilestoneCode) => MILESTONE_CODES.findIndex((x) => x.code === c)
   const milestones = [...s.data.milestones].sort((a, b) => order(a.code) - order(b.code))
+  const insp = milestones.filter((m) => m.code.startsWith('insp')).length
 
   return (
     <div className="space-y-6">
@@ -74,8 +75,11 @@ function Settings() {
       {milestones.length > 0 && s.data.total !== 100 && <Notice tone="amber">Үе шатуудын дээд онооны нийлбэр {formatScore(s.data.total)} байна (100 байх ёстой).</Notice>}
       {manager && <Notice tone="blue">Комиссын гишүүд, үе шат бүрт суух багш, гадны гишүүдийг <Link href="/committee" className="font-semibold underline">Комисс томилох</Link> хуудаснаас бүртгэнэ.</Notice>}
       <div className="space-y-3">
-        {milestones.map((m) => (
-          <MilestoneCard key={m.id} m={m} manager={manager} types={s.data!.types} onSaved={s.reload} />
+        {year && (insp < 2 || !used.has('pre_defense') || !used.has('final_defense')) && (
+          <Notice tone="amber">Улиралд 2–4 явцын үзлэг, урьдчилсан хамгаалалт 1, жинхэнэ хамгаалалт 1 заавал байна. Одоо {insp} үзлэгтэй.</Notice>
+        )}
+        {milestones.map((m, i) => (
+          <MilestoneCard key={m.id} n={i + 1} m={m} manager={manager} canDelete={m.code.startsWith('insp') && insp > 2} types={s.data!.types} onSaved={s.reload} />
         ))}
         {manager && year && used.size < MILESTONE_CODES.length && <AddMilestone used={used} onSaved={s.reload} />}
       </div>
@@ -181,7 +185,7 @@ function GradeCard({ year, onSaved }: { year: AcademicYear; onSaved: () => void 
         {num('pass_pct', 'Урьдчилсан хамгаалалтад тэнцэх босго θ, %', 'Урьдчилсан хамгаалалтын онооны хувь (A-4)', 0, 100)}
         {num('divergence_pct', 'Үнэлгээчдийн зөрүүний босго δ, %', 'Хамгийн их ба бага үнэлгээний зөрүү үүнээс их бол анхааруулна', 0, 100)}
         {num('delta_max', 'Дүнгийн тохируулга Δmax, оноо', '0 бол идэвхгүй. Эрхлэгч шалтгаантай оруулна.', 0, 20)}
-        {num('advisor_load_max', 'Удирдагчийн дээд ачаалал, баг', 'Нэг удирдагчид ногдох багийн тоо', 1, 30)}
+        {num('advisor_load_max', 'Ментор багшийн дээд ачаалал, баг', 'Нэг ментор багшид ногдох багийн тоо', 1, 30)}
       </div>
       <div className="grid gap-6 lg:grid-cols-[1fr_1.3fr]">
         <div>
@@ -227,7 +231,7 @@ function GradeCard({ year, onSaved }: { year: AcademicYear; onSaved: () => void 
 
 const msInit = (m: Milestone) => ({ start_date: m.start_date ?? '', due_date: m.due_date ?? '', max_score: String(m.max_score), instructions: m.instructions ?? '' })
 
-function MilestoneCard({ m, manager, types, onSaved }: { m: Milestone; manager: boolean; types: ThesisType[]; onSaved: () => void }) {
+function MilestoneCard({ n, m, manager, canDelete, types, onSaved }: { n: number; m: Milestone; manager: boolean; canDelete: boolean; types: ThesisType[]; onSaved: () => void }) {
   const { run, busy, fields } = useAction()
   const [form, setForm] = useState(() => msInit(m))
   const isReview = m.code === 'review'
@@ -241,6 +245,9 @@ function MilestoneCard({ m, manager, types, onSaved }: { m: Milestone; manager: 
     }
     if (await run('save', () => patch(`/milestones/${m.id}`, body), 'Хадгалагдлаа.')) onSaved()
   }
+  async function remove() {
+    if (await run('remove', () => del(`/milestones/${m.id}`), 'Үзлэг устгагдлаа.')) onSaved()
+  }
   async function toggle() {
     if (await run('toggle', () => patch(`/milestones/${m.id}`, { is_open: !m.is_open }), 'Хадгалагдлаа.')) onSaved()
   }
@@ -248,7 +255,7 @@ function MilestoneCard({ m, manager, types, onSaved }: { m: Milestone; manager: 
 
   return (
     <Collapse
-      icon={<span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-bold text-brand-700">{m.sort_order}</span>}
+      icon={<span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-bold text-brand-700">{n}</span>}
       title={m.name}
       subtitle={meta}
       badge={<Badge tone={m.is_open ? 'green' : 'slate'} dot>{m.is_open ? 'Нээлттэй' : 'Хаагдсан'}</Badge>}
@@ -269,6 +276,7 @@ function MilestoneCard({ m, manager, types, onSaved }: { m: Milestone; manager: 
           ) : (
             <Button variant="success" loading={busy === 'toggle'} onClick={toggle}>Нээх</Button>
           )}
+          {canDelete && <Button variant="ghost" icon={<Trash2 className="size-4" />} loading={busy === 'remove'} onClick={remove}>Үзлэг устгах</Button>}
         </div>
       )}
       {!isReview && <CriteriaSection m={m} manager={manager} types={types} onSaved={onSaved} />}
@@ -355,7 +363,7 @@ function AddMilestone({ used, onSaved }: { used: Set<MilestoneCode>; onSaved: ()
   const [form, setForm] = useState({ code: free[0].code, max_score: '' })
   async function create() {
     const c = MILESTONE_CODES.find((x) => x.code === form.code)!
-    const body = { code: c.code, name: c.label, sort_order: MILESTONE_CODES.indexOf(c) + 1, max_score: Number(form.max_score) }
+    const body = { code: c.code, name: c.label, max_score: Number(form.max_score) }
     if (await run('create', () => post('/milestones', body), 'Үе шат нэмэгдлээ.')) {
       setOpen(false)
       onSaved()

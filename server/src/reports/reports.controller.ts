@@ -66,7 +66,7 @@ export class ReportsController {
   async csv(@CurrentUser() user: AuthUser, @Query() raw: unknown) {
     const rows = await this.load(user, raw)
     const milestones = rows[0]?.scores ?? []
-    const header = ['Сэдэв', 'Төрөл', 'Оюутан', 'Удирдагч', ...milestones.map((m) => `${m.name} (${m.max_score})`), 'Нийт', 'Дутуу']
+    const header = ['Сэдэв', 'Төрөл', 'Оюутан', 'Ментор багш', ...milestones.map((m) => `${m.name} (${m.max_score})`), 'Нийт', 'Дутуу']
     const lines = rows.map((r) => [r.title, r.thesis_type_name, r.members, r.advisor_name, ...r.scores.map((s) => s.points), r.total_points, r.missing_count])
     return toCsv([header, ...lines])
   }
@@ -112,6 +112,53 @@ export class ReportsController {
         [years],
       )
       return { scope, rows: [...evals.rows, ...aggregateReviews(reviews.rows)] }
+    })
+  }
+
+  /**
+   * Багш нарын үнэлгээний самбар (идэвхтэй улирал): үнэлэгч бүрийн илгээсэн/ноорог тоо, дундаж түвшин (1–5),
+   * зөрүү = тухайн төсөл×үе шатын бусад үнэлэгчийн дундажаас хэр өндөр/нам өгдөг (+ зөөлөн, − хатуу), үе шат бүрийн дундаж.
+   */
+  @Get('teachers')
+  async teachers(@CurrentUser() user: AuthUser) {
+    return asUser(this.db, user, async (q) => {
+      const year = await activeYearId(q)
+      const ms = await q.query<{ id: number; name: string }>(`select id, name from milestones where academic_year_id = $1 and code <> 'review' order by sort_order`, [year])
+      const { rows } = await q.query<{ evaluator_id: number; full_name: string; role: string; milestone_id: number; submitted: number; drafts: number; level: number | null; bias: number | null }>(
+        `with et as (
+           select t.evaluator_id, t.milestone_id, t.project_id, t.total / t.max_total as r
+             from v_evaluator_totals t join milestones m on m.id = t.milestone_id
+            where m.academic_year_id = $1 and t.max_total > 0),
+         mean as (select project_id, milestone_id, avg(r) as mr, count(*) as n from et group by project_id, milestone_id)
+         select e.evaluator_id, u.full_name, u.role::text as role, e.milestone_id,
+                count(*) filter (where e.status = 'submitted')::int as submitted,
+                count(*) filter (where e.status = 'draft')::int as drafts,
+                round(avg(et.r) * 5, 2)::float as level,
+                round(avg(et.r - mean.mr) filter (where mean.n > 1) * 5, 2)::float as bias
+           from evaluations e
+           join milestones m on m.id = e.milestone_id and m.academic_year_id = $1
+           join users u on u.id = e.evaluator_id
+           left join et on et.evaluator_id = e.evaluator_id and et.project_id = e.project_id and et.milestone_id = e.milestone_id
+           left join mean on mean.project_id = e.project_id and mean.milestone_id = e.milestone_id
+          group by e.evaluator_id, u.full_name, u.role, e.milestone_id`,
+        [year],
+      )
+      // Үнэлэгч бүрээр нэгтгэнэ (дундажийг илгээсэн тоогоор жигнэнэ)
+      const by = new Map<number, { user_id: number; full_name: string; role: string; submitted: number; drafts: number; level: number | null; bias: number | null; stages: Record<number, number | null>; _l: number; _b: number; _bn: number }>()
+      for (const r of rows) {
+        const t = by.get(r.evaluator_id) ?? { user_id: r.evaluator_id, full_name: r.full_name, role: r.role, submitted: 0, drafts: 0, level: null, bias: null, stages: {}, _l: 0, _b: 0, _bn: 0 }
+        t.submitted += r.submitted
+        t.drafts += r.drafts
+        t.stages[r.milestone_id] = r.level
+        if (r.level != null) t._l += r.level * r.submitted
+        if (r.bias != null) (t._b += r.bias * r.submitted), (t._bn += r.submitted)
+        by.set(r.evaluator_id, t)
+      }
+      const r2 = (v: number) => Math.round(v * 100) / 100
+      const teachers = [...by.values()]
+        .map(({ _l, _b, _bn, ...t }) => ({ ...t, level: t.submitted ? r2(_l / t.submitted) : null, bias: _bn ? r2(_b / _bn) : null }))
+        .sort((a, b) => b.submitted - a.submitted || a.full_name.localeCompare(b.full_name))
+      return { milestones: ms.rows, teachers }
     })
   }
 

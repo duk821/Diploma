@@ -215,7 +215,7 @@ export class RegistryController {
     const rows = await asUser(this.db, user, (q) => this.loadList(q))
     const label = { none: 'Бөглөөгүй', submitted: 'Илгээсэн', approved: 'Баталсан', returned: 'Буцаасан' }
     return [
-      ['Оюутан', 'Код', 'Имэйл', 'Утас', 'Төлөв', 'Дипломын төрөл', 'Байгууллага', 'Сонирхол', 'Ур чадвар', 'Багийн тэмдэглэл', 'Хүссэн удирдагч', 'Кредит', 'ҮГД', 'Нэгдсэн шалгалт', 'Анхааруулга', 'Тэнхимийн тайлбар'],
+      ['Оюутан', 'Код', 'Имэйл', 'Утас', 'Төлөв', 'Дипломын төрөл', 'Байгууллага', 'Сонирхол', 'Ур чадвар', 'Багийн тэмдэглэл', 'Хүссэн ментор багш', 'Кредит', 'ҮГД', 'Нэгдсэн шалгалт', 'Анхааруулга', 'Тэнхимийн тайлбар'],
       ...rows.map((r) => [r.full_name, r.student_code, r.email, r.phone, label[r.status], r.thesis_type_name, r.organization, r.interests, r.skills, r.team_note, r.preferred_advisor_name,
         r.credits, r.gpa === null ? null : Number(r.gpa), r.exam_score, r.flags.join('; '), r.comment]),
     ]

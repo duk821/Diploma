@@ -46,7 +46,7 @@ const duration = (minutes: number) => `${Math.floor(minutes / 60)} цаг ${minu
 
 function tasks(data: Board) {
   const { summary: s, milestones, projects } = data
-  const stages = milestones.filter((m) => ['insp1', 'insp2', 'insp3', 'pre_defense'].includes(m.code))
+  const stages = milestones.filter((m) => ['insp1', 'insp2', 'insp3', 'insp4', 'pre_defense'].includes(m.code))
   const final = milestones.find((m) => m.code === 'final_defense')
   const dated = milestones.filter((m) => m.dated).length
   const rubrics = stages.filter((m) => m.rubrics).length
@@ -67,10 +67,10 @@ function tasks(data: Board) {
 
   return [
     { title: 'Бэлтгэл', icon: Flag, description: 'Сэдэв, баг, хуваарь', items: [
-      task([Lightbulb, 'Сэдэв цуглуулах'], 'Санал болгож буй сэдвийг удирдагчийн хамт цуглуулах', `${s.topics} сэдэв нийтлэгдсэн`, '/topics', s.topics ? 'done' : 'todo'),
+      task([Lightbulb, 'Сэдэв цуглуулах'], 'Санал болгож буй сэдвийг ментор багшийн хамт цуглуулах', `${s.topics} сэдэв нийтлэгдсэн`, '/topics', s.topics ? 'done' : 'todo'),
       tracked([Users, 'Баг бүрдүүлэх'], 'Сэдвийг оюутнуудад сонгуулах, баг бүрдүүлэх', `${s.selected} оюутан батлагдсан төсөлд · ${s.pending} хүсэлт шийдвэрлээгүй`, '/projects', s.selected, s.students),
       tracked([CalendarDays, 'Хуваарь'], 'Хамгаалуулах хуваарь, төлөвлөгөө боловсруулах', `${dated}/6 үе шатны огноо тохирсон`, '/settings', dated, 6),
-      tracked([ClipboardCheck, 'Ажлын төлөвлөгөө'], 'Оюутны ажлын хуваарийг удирдагчаар батлуулах', `${plans}/${projects.length} төлөвлөгөө батлагдсан`, '/projects?status=approved', plans, projects.length),
+      tracked([ClipboardCheck, 'Ажлын төлөвлөгөө'], 'Оюутны ажлын хуваарийг ментор багшаар батлуулах', `${plans}/${projects.length} төлөвлөгөө батлагдсан`, '/projects?status=approved', plans, projects.length),
     ] },
     { title: 'Явцын үзлэг', icon: ClipboardCheck, description: 'I–III үзлэг, урьдчилсан хамгаалалт', items: [
       tracked([CalendarClock, 'Үзлэгийн хуваарь'], 'Явцын үзлэгийн хуваарь товлох', stages.map((m) => `${m.name}: ${m.scheduled}/${m.eligible}`).join(' · ') || 'Үе шат тохируулаагүй', '/settings', scheduled, sum(stages, 'eligible')),
@@ -82,7 +82,7 @@ function tasks(data: Board) {
       tracked([Gavel, 'Хуваарь, комисс'], 'Жинхэнэ хамгаалалтын хуваарь, комиссыг томилох', final ? `Комисс ${final.committee} гишүүн · ${finalScheduled}/${passed.length} хуваарьтай` : 'Үе шат тохируулаагүй', '/settings', Math.min(finalScheduled, passed.length) + Number(finalCommittee), passed.length ? passed.length + 1 : 0),
       tracked([PenLine, 'Шүүмжлэгч'], 'Шүүмж бичих хүмүүсийг товлож ажлыг хүргүүлэх', `${assigned}/${passed.length} төсөлд шүүмжлэгч томилогдсон`, '#reviewer-suggestions', assigned, passed.length),
       tracked([Clock, 'Шүүмжийн хугацаа'], 'Шүүмжийг хамгаалалтаас 3 өдрийн өмнө илгээх', reviewDetail, '#defense-readiness', onTime, passed.length),
-      tracked([FileCheck, 'Тодорхойлолт'], 'Удирдагчийн тодорхойлолт гаргуулах', `${references}/${passed.length} тодорхойлолт бүртгэгдсэн`, '#defense-readiness', references, passed.length),
+      tracked([FileCheck, 'Тодорхойлолт'], 'Ментор багшийн тодорхойлолт гаргуулах', `${references}/${passed.length} тодорхойлолт бүртгэгдсэн`, '#defense-readiness', references, passed.length),
       tracked([Scale, 'Урьдчилсан шийдвэр'], 'Өмнөх үзлэгийн дүнг нэгтгэж урьдчилсан шийдвэр гаргах', `${decisions}/${projects.length} төслийн шийдвэр бүртгэгдсэн`, '/projects?status=approved', decisions, projects.length),
       task([ClipboardList, 'Үнэлгээний хуудас'], 'Жинхэнэ хамгаалалтын үнэлгээний хуудас бэлдэх', final?.rubrics ? 'Комиссын рубрик бэлэн' : 'Комиссын рубрик хараахан бэлэн болоогүй', '/settings', 'auto'),
       tracked([ListTodo, 'Бэлэн байдал'], 'Жинхэнэ хамгаалалтын бэлтгэлийн жагсаалт', `${ready}/${passed.length} төсөл бэлэн`, '#defense-readiness', ready, passed.length),
@@ -150,7 +150,7 @@ function TaskBoard() {
           <Link href="/notebook" className="underline">{m.name}: хугацаа өнгөрсөн {m.short} төсөл үнэлгээгүй</Link>
         </Notice>)}
       </CardBody></Card>}
-      <Card id="reviewer-suggestions"><CardHeader title="Шүүмжлэгч хуваарилах санал" description="Урьдчилсан хамгаалалтад тэнцсэн, шүүмжлэгчгүй төсөлд удирдагчаас өөр, ачаалал багатай багшийг санал болгоно. Төслийн хуудсаар баталгаажуулж томилно." />
+      <Card id="reviewer-suggestions"><CardHeader title="Шүүмжлэгч хуваарилах санал" description="Урьдчилсан хамгаалалтад тэнцсэн, шүүмжлэгчгүй төсөлд ментор багшаас өөр, ачаалал багатай багшийг санал болгоно. Төслийн хуудсаар баталгаажуулж томилно." />
         {board.suggestions.length ? <Table><thead><tr><Th>Төсөл</Th><Th>Санал болгосон багш</Th></tr></thead><tbody>
           {board.suggestions.map((p) => <tr key={p.id}><Td><Link href={`/projects/${p.id}#review`} className="text-brand-700 underline">{p.title}</Link></Td><Td>{p.reviewer?.full_name ?? 'Томилох боломжтой багш алга'}</Td></tr>)}
         </tbody></Table> : <EmptyState title="Хуваарилах төсөл алга" description="Тэнцсэн төслүүдэд шүүмжлэгч томилогдсон эсвэл тэнцсэн төсөл хараахан алга." />}

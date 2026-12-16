@@ -15,7 +15,7 @@ import { formatDateTime, formatScore } from '@/lib/utils'
 const PLAN_STATUS: Record<PlanStatus | 'none', { label: string; tone: Tone }> = {
   none: { label: 'Бөглөөгүй', tone: 'slate' },
   draft: { label: 'Ноорог', tone: 'slate' },
-  submitted: { label: 'Удирдагч хянаж байна', tone: 'amber' },
+  submitted: { label: 'Ментор багш хянаж байна', tone: 'amber' },
   approved: { label: 'Батлагдсан', tone: 'green' },
   returned: { label: 'Буцаагдсан', tone: 'red' },
 }
@@ -43,7 +43,7 @@ function PlanCard({ projectId, d, onChange, isMember, isAdvisor }: { projectId: 
   const editable = isMember && (status === 'none' || status === 'draft' || status === 'returned')
 
   async function save(submit: boolean) {
-    const r = await run(submit ? 'submit' : 'save', () => put<Defense>(`/projects/${projectId}/plan`, { content, submit }), submit ? 'Удирдагчид илгээлээ.' : 'Хадгалагдлаа.')
+    const r = await run(submit ? 'submit' : 'save', () => put<Defense>(`/projects/${projectId}/plan`, { content, submit }), submit ? 'Ментор багшид илгээлээ.' : 'Хадгалагдлаа.')
     if (r) onChange(r)
   }
   async function decide(decision: 'approved' | 'returned') {
@@ -59,7 +59,7 @@ function PlanCard({ projectId, d, onChange, isMember, isAdvisor }: { projectId: 
     <Card>
       <CardHeader title="Ажлын төлөвлөгөө" actions={<Badge tone={PLAN_STATUS[status].tone} dot>{PLAN_STATUS[status].label}</Badge>} />
       <CardBody className="space-y-4">
-        {plan?.comment && <Notice tone={status === 'returned' ? 'red' : 'blue'} title={`Удирдагч: ${plan.decided_by_name ?? ''}`}>{plan.comment}</Notice>}
+        {plan?.comment && <Notice tone={status === 'returned' ? 'red' : 'blue'} title={`Ментор багш: ${plan.decided_by_name ?? ''}`}>{plan.comment}</Notice>}
         {editable ? (
           <>
             <Field label="Төлөвлөгөө" error={fields.content} hint="Хугацаа, гүйцэтгэх ажлаар. Илгээхэд хамгийн багадаа 20 тэмдэгт.">
@@ -67,7 +67,7 @@ function PlanCard({ projectId, d, onChange, isMember, isAdvisor }: { projectId: 
             </Field>
             <div className="flex flex-wrap gap-2">
               <Button variant="secondary" icon={<Save className="size-4" />} loading={busy === 'save'} onClick={() => save(false)}>Ноорог хадгалах</Button>
-              <Button icon={<Send className="size-4" />} loading={busy === 'submit'} disabled={content.trim().length < 20} onClick={() => save(true)}>Удирдагчид илгээх</Button>
+              <Button icon={<Send className="size-4" />} loading={busy === 'submit'} disabled={content.trim().length < 20} onClick={() => save(true)}>Ментор багшид илгээх</Button>
             </div>
           </>
         ) : plan ? (
@@ -183,7 +183,7 @@ function DefenseCard({ projectId, d, onChange, isAdvisor }: { projectId: number;
         </section>
 
         <section className="space-y-2 border-t border-line pt-4">
-          <h3 className="font-semibold text-heading">Удирдагчийн тодорхойлолт</h3>
+          <h3 className="font-semibold text-heading">Ментор багшийн тодорхойлолт</h3>
           {isAdvisor ? (
             <>
               <Field label="Тодорхойлолт" error={fields.reference} hint="Хамгийн багадаа 10 тэмдэгт.">
@@ -194,7 +194,7 @@ function DefenseCard({ projectId, d, onChange, isAdvisor }: { projectId: number;
           ) : def?.reference ? (
             <p className="whitespace-pre-line text-slate-700">{def.reference}</p>
           ) : (
-            <p className="text-slate-500">Удирдагч оруулаагүй байна.</p>
+            <p className="text-slate-500">Ментор багш оруулаагүй байна.</p>
           )}
         </section>
       </CardBody>

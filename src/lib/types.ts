@@ -4,7 +4,7 @@ export type ProjectStatus = 'draft' | 'submitted' | 'revision_requested' | 'reje
 export type TopicStatus = 'proposed' | 'open' | 'taken' | 'closed'
 export type RecordStatus = 'draft' | 'submitted'
 export type Decision = 'approved' | 'revision_requested' | 'rejected'
-export type MilestoneCode = 'insp1' | 'insp2' | 'insp3' | 'pre_defense' | 'final_defense' | 'review'
+export type MilestoneCode = 'insp1' | 'insp2' | 'insp3' | 'insp4' | 'pre_defense' | 'final_defense' | 'review'
 
 export interface User {
   id: number
@@ -64,6 +64,14 @@ export interface ThesisType {
   max_members: number
 }
 
+export type TopicVote = 'approve' | 'revise' | 'reject'
+export interface TopicVotes {
+  approve: number
+  revise: number
+  reject: number
+  voters: { user_id: number; full_name: string; vote: TopicVote; comment: string }[]
+}
+
 export interface Topic {
   id: number
   academic_year_id: number
@@ -87,6 +95,8 @@ export interface Topic {
   students?: string | null
   comment_count?: number
   similar?: { id: number; title: string }[]
+  /** Багш нарын санал (хэлэлцүүлэг); оюутанд ирэхгүй. */
+  votes?: TopicVotes
   /** Зөвхөн оюутанд: өөрийн төслийн сэдэв. */
   is_mine?: boolean
   /** Оюутны өөрийн санал болгосон сэдэв; locked = хүсэлт хянагдаж/батлагдсан */
@@ -131,6 +141,7 @@ export interface Project {
   proposed_by_name: string
   proposed_by_role: Role
   members: Member[]
+  repo_url: string | null
   total_points: number | null
   max_points: number | null
   missing_count: number | null

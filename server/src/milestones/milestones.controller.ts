@@ -11,12 +11,14 @@ import { memberIds, notify } from '../notify/notify.js'
 import { asUser, CurrentUser, Roles, type AuthUser } from '../auth/auth.guard.js'
 
 const STAFF = ['head', 'secretary'] as const
-const CODES = ['insp1', 'insp2', 'insp3', 'pre_defense', 'final_defense', 'review'] as const
+const CODES = ['insp1', 'insp2', 'insp3', 'insp4', 'pre_defense', 'final_defense', 'review'] as const
+/** Явцын үзлэгийн тоо улиралд (нарийн бичиг тохируулна); урьдчилсан, жинхэнэ хамгаалалт тус бүр 1 (milestones_uk). */
+const MIN_INSPECTIONS = 2
 
 const milestoneFields = {
   code: z.enum(CODES, { error: 'Milestone-ийн төрөл буруу.' }),
   name: text(100),
-  sort_order: z.coerce.number().int().min(1).max(20),
+  sort_order: z.coerce.number().int().min(1).max(20).optional(),
   max_score: score.max(100, { error: '100-аас ихгүй.' }).refine((v) => v > 0, { error: '0-ээс их байна.' }),
   start_date: isoDate.nullable().optional(),
   due_date: isoDate.nullable().optional(),
@@ -108,11 +110,34 @@ export class MilestonesController {
     const { rows } = await asUser(this.db, user, async (q) =>
       q.query(
         `insert into milestones (academic_year_id, code, name, sort_order, max_score, start_date, due_date, room)
-         values ($1, $2, $3, $4, $5, $6, $7, $8) returning *`,
-        [await activeYearId(q), v.code, v.name, v.sort_order, v.max_score, v.start_date ?? null, v.due_date ?? null, v.room ?? null],
+         values ($1, $2, $3, milestone_rank($2::milestone_code), $4, $5, $6, $7) returning *`,
+        [await activeYearId(q), v.code, v.name, v.max_score, v.start_date ?? null, v.due_date ?? null, v.room ?? null],
       ),
     )
     return { milestone: rows[0] }
+  }
+
+  /** Зөвхөн явцын үзлэгийг устгана: үнэлгээ, материалгүй бөгөөд улиралд дор хаяж 2 үзлэг үлдэнэ. */
+  @Delete(':id')
+  @Roles(...STAFF)
+  @HttpCode(204)
+  async remove(@CurrentUser() user: AuthUser, @Param('id') raw: string) {
+    const id = parseId(raw)
+    await asUser(this.db, user, async (q) => {
+      const { rows } = await q.query<{ code: string; n: number; used: boolean }>(
+        `select m.code::text as code,
+                (select count(*)::int from milestones x where x.academic_year_id = m.academic_year_id and x.code::text like 'insp%') as n,
+                exists (select 1 from evaluations e where e.milestone_id = m.id) or exists (select 1 from submissions s where s.milestone_id = m.id) as used
+           from milestones m where m.id = $1`,
+        [id],
+      )
+      const m = rows[0]
+      if (!m) throw notFound('Үе шат олдсонгүй.')
+      if (!m.code.startsWith('insp')) throw badRequest('Урьдчилсан, жинхэнэ хамгаалалт, шүүмжийг устгахгүй (заавал байна).')
+      if (m.n <= MIN_INSPECTIONS) throw badRequest(`Улиралд дор хаяж ${MIN_INSPECTIONS} явцын үзлэг байна.`)
+      if (m.used) throw new HttpError(409, 'in_use', 'Үнэлгээ эсвэл материалтай үзлэгийг устгахгүй.')
+      await q.query(`delete from milestones where id = $1`, [id])
+    })
   }
 
   @Patch(':id')

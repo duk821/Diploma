@@ -51,7 +51,7 @@ function Projects() {
             <table className="w-full min-w-[640px] border-collapse text-left text-sm [&_tbody_tr:hover]:bg-muted [&_tbody_tr:nth-child(odd)]:bg-paper">
               <thead>
                 <tr>
-                  {['Сэдэв', 'Оюутан', 'Удирдагч', 'Төлөв'].map((h) => (
+                  {['Сэдэв', 'Оюутан', 'Ментор багш', 'Төлөв'].map((h) => (
                     <th key={h} className="border-b border-line bg-surface px-3 py-4 text-sm font-bold text-navy-950">{h}</th>
                   ))}
                   <th className="w-40 border-b border-line bg-surface px-3 py-4 text-sm font-bold text-navy-950">Нийт оноо</th>

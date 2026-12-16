@@ -9,7 +9,10 @@ import { ApiError, post } from '@/lib/api'
 import { errorMessage } from '@/lib/utils'
 
 export default function SignupPage() {
-  const [form, setForm] = useState({ email: '', last_name: '', first_name: '', student_code: '', password: '', confirm: '' })
+  const [form, setForm] = useState({ email: '', last_name: '', first_name: '', password: '', confirm: '' })
+  // Оюутны код = сургуулийн имэйлийн @-ийн өмнөх хэсэг (сервер ч ингэж гаргана)
+  const local = form.email.trim().split('@')[0]
+  const code = /^[a-z0-9]{6,12}$/i.test(local) ? local.toUpperCase() : null
   const [fields, setFields] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -56,7 +59,7 @@ export default function SignupPage() {
     >
       <form onSubmit={submit} className="space-y-4" noValidate>
         {error && <Notice tone="red">{error}</Notice>}
-        <Field label="Сургуулийн имэйл" required error={fields.email} hint="жишээ: b21fa0001@ufe.edu.mn">
+        <Field label="Сургуулийн имэйл" required error={fields.email} hint={code ? `Оюутны код: ${code}` : 'жишээ: b21fa0001@ufe.edu.mn'}>
           {(id) => <Input id={id} type="email" autoComplete="email" value={form.email} onChange={set('email')} />}
         </Field>
         <div className="grid grid-cols-2 gap-3">
@@ -67,9 +70,6 @@ export default function SignupPage() {
             {(id) => <Input id={id} autoComplete="given-name" value={form.first_name} onChange={set('first_name')} />}
           </Field>
         </div>
-        <Field label="Оюутны код" required error={fields.student_code}>
-          {(id) => <Input id={id} value={form.student_code} onChange={set('student_code')} className="uppercase" />}
-        </Field>
         <Field label="Нууц үг" required error={fields.password} hint="Хамгийн багадаа 8 тэмдэгт">
           {(id) => <Input id={id} type="password" autoComplete="new-password" value={form.password} onChange={set('password')} />}
         </Field>

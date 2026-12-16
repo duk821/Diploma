@@ -31,7 +31,7 @@ export const WORKLOAD_KEYS = ['topic_discussion', 'inspection', 'pre_defense', '
 /** Дүн батлагдсан үед өөрчлөхгүй дүнгийн тохиргоо. */
 const GRADE_KEYS = ['divergence_pct', 'advisor_load_max', 'pass_pct', 'delta_max', 'letter_scale', 'workload_rates']
 
-/** Улирлын тохиргоо (logic.docx 4.13, 5.3): δ, удирдагчийн ачаалал, θ, Δmax, үсгэн шатлал. Түгжээг DB шалгана. */
+/** Улирлын тохиргоо (logic.docx 4.13, 5.3): δ, ментор багшийн ачаалал, θ, Δmax, үсгэн шатлал. Түгжээг DB шалгана. */
 const settingsSchema = z
   .object({
     divergence_pct: z.coerce.number().int().min(0, { error: '0–100 хооронд.' }).max(100, { error: '0–100 хооронд.' }),

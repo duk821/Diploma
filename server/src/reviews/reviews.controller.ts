@@ -1,4 +1,4 @@
-// Шүүмж: эрхлэгч/нарийн бичиг батлагдсан төсөлд шүүмжлэгч ононо (удирдагч өөрөө биш — trigger),
+// Шүүмж: эрхлэгч/нарийн бичиг батлагдсан төсөлд шүүмжлэгч ононо (ментор багш өөрөө биш — trigger),
 // шүүмжлэгч бичиж хувиар үнэлнэ. Протокол: зөвхөн нарийн бичиг бичнэ.
 import { Body, Controller, Get, Header, HttpCode, Inject, Param, Post, Put } from '@nestjs/common'
 import { z } from 'zod'
@@ -134,7 +134,7 @@ export class ReviewsController {
         [await activeYearId(q)],
       ),
     )
-    const head = ['Сэдэв', 'Оюутан', 'Удирдагч', 'Шүүмжлэгч', 'Байгууллага', 'Төлөв', 'Оноо %', 'Ач холбогдол', 'Үндсэн санаа, шийдэл', 'Шинжилгээ', 'Сул тал', 'Дүгнэлт', 'Илгээсэн']
+    const head = ['Сэдэв', 'Оюутан', 'Ментор багш', 'Шүүмжлэгч', 'Байгууллага', 'Төлөв', 'Оноо %', 'Ач холбогдол', 'Үндсэн санаа, шийдэл', 'Шинжилгээ', 'Сул тал', 'Дүгнэлт', 'Илгээсэн']
     const status = { draft: 'Ноорог', submitted: 'Илгээсэн' } as Record<string, string>
     return toCsv([head, ...rows.map((r) => [r.title, r.members, r.advisor, r.reviewer, r.organization, status[String(r.status)], r.score_percent, r.significance, r.ideas, r.analysis, r.weaknesses, r.conclusion, r.submitted_at])])
   }

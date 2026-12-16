@@ -16,15 +16,13 @@ export const signupSchema = (domain: string) =>
       .trim()
       .toLowerCase()
       .pipe(z.email({ error: 'Имэйл хаяг буруу байна.' }))
-      .refine((v) => v.endsWith(`@${domain}`), { error: `Зөвхөн @${domain} хаягаар бүртгүүлнэ.` }),
+      .refine((v) => v.endsWith(`@${domain}`), { error: `Зөвхөн @${domain} хаягаар бүртгүүлнэ.` })
+      // Сургуулийн имэйлийн @-ийн өмнөх хэсэг нь оюутны код (b21fa0001@ufe.edu.mn → B21FA0001)
+      .refine((v) => /^[a-z0-9]{6,12}$/.test(v.split('@')[0]), { error: 'Оюутны кодтой сургуулийн имэйлээ оруулна уу (жишээ: b21fa0001@ufe.edu.mn).' }),
     full_name: z.string({ error: 'Овог, нэрээ оруулна уу.' }).trim().min(2, { error: 'Овог, нэрээ бүтэн бичнэ үү.' }).max(120),
-    student_code: z
-      .string({ error: 'Оюутны кодоо оруулна уу.' })
-      .trim()
-      .toUpperCase()
-      .regex(/^[A-Z0-9]{6,12}$/, { error: 'Оюутны код 6–12 латин үсэг, тооноос бүрдэнэ.' }),
     password,
   })
+    .transform((v) => ({ ...v, student_code: v.email.split('@')[0].toUpperCase() }))
 
 export const tokenSchema = z.object({ token: z.string({ error: 'Холбоос буруу байна.' }).min(20, { error: 'Холбоос буруу байна.' }).max(200) })
 export const emailOnlySchema = z.object({ email: z.string().trim().toLowerCase().max(200) })

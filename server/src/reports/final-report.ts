@@ -44,10 +44,10 @@ export interface FinalReport {
 }
 
 const DEFAULT_FORM: FinalReportForm = { report_date: null, decree_date: null, decree_no: '', topic_discussion_date: null, inspection_rooms: '', talk_minutes: 15, course_code: 'ISFP431' }
-const TYPE_ORDER = ['research', 'development', 'analysis_design', 'innovation'] // загварын дараалал
+const TYPE_ORDER = ['research', 'development', 'analysis_design', 'innovation', 'certificate'] // загварын дараалал
 const RATE_LABEL: Record<string, string> = {
   topic_discussion: 'Сэдвийн хэлэлцүүлэг', inspection: 'Явцын үзлэг', pre_defense: 'Урьдчилсан хамгаалалт', final_committee: 'Жинхэнэ хамгаалалтын комисс',
-  review: 'Шүүмж', chair: 'Комиссын дарга', secretary: 'Нарийн бичиг', advisor: 'Удирдагч',
+  review: 'Шүүмж', chair: 'Комиссын дарга', secretary: 'Нарийн бичиг', advisor: 'Ментор багш',
 }
 
 export async function loadFinalReport(q: Queryable, yearId: number): Promise<FinalReport> {
@@ -190,7 +190,7 @@ export async function loadFinalReport(q: Queryable, yearId: number): Promise<Fin
 /**
  * Цагийн тооцоо: улирлын workload_rates (Үзлэгийн тохиргоо) × оролцоо.
  * сэдвийн хэлэлцүүлэг = энэ улиралд сэдэв дэвшүүлсэн эсвэл удирдсан багш; үзлэг/хамгаалалт = тухайн үе шатны комисс;
- * шүүмж = илгээсэн шүүмж тутам; дарга = жинхэнэ хамгаалалтын комиссын дарга; нарийн бичиг = улирлын нарийн бичиг; удирдагч = оюутан тутам.
+ * шүүмж = илгээсэн шүүмж тутам; дарга = жинхэнэ хамгаалалтын комиссын дарга; нарийн бичиг = улирлын нарийн бичиг; ментор багш = оюутан тутам.
  */
 async function loadWorkload(q: Queryable, yearId: number, rates: Record<string, number>, secretaryId: number | null, ms: { id: number; code: string }[], overrides: WorkloadOverrides) {
   const rate = (k: string) => Number(rates[k] ?? 0)
@@ -284,7 +284,7 @@ const para = (text: string, o: { bold?: boolean; align?: 'left' | 'center' | 'ri
 
 export function studentsTable(d: FinalReport) {
   const rows = d.students.map((s, i) => [String(i + 1), s.code, s.name, s.topic, s.type, s.advisor, s.reviewer])
-  return table([400, 1150, 1350, 2900, 1300, 1150, 1150], ['№', 'Оюутны код', 'Оюутны нэр', 'Дипломын сэдэв', 'Дипломын төслийн төрөл', 'Удирдагч багш', 'Шүүмж'], rows, {
+  return table([400, 1150, 1350, 2900, 1300, 1150, 1150], ['№', 'Оюутны код', 'Оюутны нэр', 'Дипломын сэдэв', 'Дипломын төслийн төрөл', 'Ментор багш', 'Шүүмж'], rows, {
     align: ['center', 'left', 'left', 'left', 'left', 'left', 'left'],
   })
 }
@@ -314,7 +314,7 @@ function gradesSection(d: FinalReport) {
 
 const WL_COLS: [WorkloadKey, string][] = [
   ['topic_discussion', 'Сэдвийн хэлэлцүүлэг'], ['insp1', 'Үзлэг-1'], ['insp2', 'Үзлэг-2'], ['insp3', 'Үзлэг-3'], ['pre_defense', 'Урьдчилсан хамгаалалт'],
-  ['final_defense', 'Жинхэнэ хамгаалалт'], ['review', 'Дипломын шүүмж'], ['chair', 'Комиссын дарга'], ['secretary', 'Нарийн бичиг'], ['advisor', 'Удирдагч'],
+  ['final_defense', 'Жинхэнэ хамгаалалт'], ['review', 'Дипломын шүүмж'], ['chair', 'Комиссын дарга'], ['secretary', 'Нарийн бичиг'], ['advisor', 'Ментор багш'],
 ]
 function workloadSection(d: FinalReport) {
   const sem = d.year.semester === 1 ? '1' : '2'

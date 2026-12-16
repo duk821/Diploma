@@ -33,6 +33,7 @@ import { NotebookController } from './notebook/notebook.controller.js'
 import { createMemoryStorage, createSupabaseStorage } from './submissions/storage.js'
 import { AiController } from './ai/ai.controller.js'
 import { SurveysController } from './surveys/surveys.controller.js'
+import { TestimonialsController } from './testimonials/testimonials.controller.js'
 import { createClaudeChecker } from './ai/ai.js'
 
 @Controller('health')
@@ -73,6 +74,7 @@ class HealthController {
     SubmissionsController,
     AiController,
     SurveysController,
+    TestimonialsController,
   ],
   providers: [
     JobsService,

@@ -2,7 +2,7 @@
 // Багш (advisor, head, secretary) санал болгоно → proposed («Хэлэлцүүлэгт», зөвхөн багш нарт).
 // Тэнхим (head, secretary) нийтэлнэ → open. Батлагдсан төсөлтэй → taken. taken/closed засагдахгүй.
 // Оюутан зөвхөн нээлттэй, хэн ч хүсэлт гаргаагүй сэдэв ба өөрийн төслийн сэдвийг харна; хэлэлцүүлэг, бусдын нэр харахгүй.
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Query } from '@nestjs/common'
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Query } from '@nestjs/common'
 import { z } from 'zod'
 import { DATABASE } from '../di.js'
 import type { Database, Queryable } from '../db/database.js'
@@ -33,6 +33,10 @@ const updateSchema = z
   .partial()
   .refine((v) => Object.keys(v).length > 0, { error: 'Өөрчлөх талбар алга.' })
 const commentSchema = z.object({ body: z.string({ error: 'Сэтгэгдлээ бичнэ үү.' }).trim().min(1, { error: 'Сэтгэгдлээ бичнэ үү.' }).max(4000) })
+const voteSchema = z.object({
+  vote: z.enum(['approve', 'revise', 'reject'], { error: 'Саналаа сонгоно уу.' }),
+  comment: z.string().trim().max(2000).default(''),
+})
 const listQuery = z.object({
   year_id: z.coerce.number().int().positive().optional(),
   status: z.enum(['proposed', 'open', 'taken', 'closed']).optional(),
@@ -52,7 +56,12 @@ const STAFF_SELECT = `
          (select string_agg(su.full_name, ', ' order by m.is_leader desc)
             from projects p join project_members m on m.project_id = p.id join users su on su.id = m.student_id
            where p.topic_id = t.id and ${ACTIVE}) as students,
-         (select count(*)::int from topic_comments c where c.topic_id = t.id) as comment_count
+         (select count(*)::int from topic_comments c where c.topic_id = t.id) as comment_count,
+         (select json_build_object(
+                   'approve', count(*) filter (where v.vote = 'approve'), 'revise', count(*) filter (where v.vote = 'revise'),
+                   'reject', count(*) filter (where v.vote = 'reject'),
+                   'voters', coalesce(json_agg(json_build_object('user_id', v.user_id, 'full_name', vu.full_name, 'vote', v.vote, 'comment', v.comment) order by v.updated_at), '[]'))
+            from topic_votes v join users vu on vu.id = v.user_id where v.topic_id = t.id) as votes
     from topics t join thesis_types tt on tt.code = t.thesis_type join users u on u.id = t.proposed_by left join org_links ol on ol.id = t.org_link_id`
 
 /** Оюутанд: бусдын нэр, хүсэлтийн төлөвгүй. $2 = оюутны id. */
@@ -228,6 +237,25 @@ export class TopicsController {
     await asUser(this.db, user, async (q) => {
       await this.load(q, id)
       await q.query(`insert into topic_comments (topic_id, author_id, body) values ($1, $2, $3)`, [id, user.id, v.body])
+    })
+    return this.get(user, raw)
+  }
+
+  /** Багш бүр хэлэлцүүлэгт байгаа сэдэвт нэг санал (дахин өгвөл солигдоно). Сайжруулах, татгалзахад тайлбар заавал. */
+  @Put(':id/vote')
+  @Roles(...STAFF)
+  async vote(@CurrentUser() user: AuthUser, @Param('id') raw: string, @Body() body: unknown) {
+    const id = parseId(raw)
+    const v = voteSchema.parse(body)
+    if (v.vote !== 'approve' && !v.comment) throw badRequest('Сайжруулах, татгалзах саналд тайлбар бичнэ үү.', { comment: 'Тайлбар заавал.' })
+    await asUser(this.db, user, async (q) => {
+      const t = await this.load(q, id)
+      if (t.status !== 'proposed') throw badRequest('Зөвхөн хэлэлцүүлэгт байгаа сэдэвт санал өгнө.')
+      await q.query(
+        `insert into topic_votes (topic_id, user_id, vote, comment) values ($1, $2, $3, $4)
+         on conflict (topic_id, user_id) do update set vote = excluded.vote, comment = excluded.comment, updated_at = now()`,
+        [id, user.id, v.vote, v.comment],
+      )
     })
     return this.get(user, raw)
   }

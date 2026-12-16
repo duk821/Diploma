@@ -7,6 +7,7 @@ import { RECORD_STATUS } from '@/lib/labels'
 import type { EvaluationForm } from '@/lib/types'
 import { useAction } from '@/lib/useAction'
 import { useAsync } from '@/lib/useAsync'
+import { LEVEL_LABEL, LevelPicker, toLevel, toScore, weightedLevel } from './RubricLevel'
 import { formatScore } from '@/lib/utils'
 
 /** Шалгуур бүрийн оноо + санал. load/save-ийг дамжуулснаар өөрийн үнэлгээ ба гадны гишүүний (НБ) үнэлгээнд хоёуланд нь ашиглана. */
@@ -28,7 +29,7 @@ export function EvaluationFormView({ load, save: saveFn, deps, onSaved, lockedNo
     const m: Record<number, { score: string; comment: string }> = {}
     for (const c of s.data.criteria) {
       const e = s.data.evaluation?.scores.find((x) => x.criterion_id === c.id)
-      m[c.id] = { score: e ? String(e.score) : '', comment: e?.comment ?? '' }
+      m[c.id] = { score: toLevel(e?.score, c.max_score), comment: e?.comment ?? '' }
     }
     setScores(m)
     setFeedback(s.data.evaluation?.feedback ?? '')
@@ -39,18 +40,13 @@ export function EvaluationFormView({ load, save: saveFn, deps, onSaved, lockedNo
   const f = s.data!
   const locked = f.evaluation?.status === 'submitted' || !f.milestone.is_open
   const filled = f.criteria.filter((c) => scores[c.id]?.score !== '' && scores[c.id]?.score !== undefined)
-  const total = filled.reduce((sum, c) => sum + Number(scores[c.id].score || 0), 0)
-  const max = f.criteria.reduce((sum, c) => sum + Number(c.max_score), 0)
-  const invalid = f.criteria.find((c) => {
-    const v = scores[c.id]?.score
-    return v !== '' && v !== undefined && (Number.isNaN(Number(v)) || Number(v) < 0 || Number(v) > Number(c.max_score))
-  })
+  const avg = weightedLevel(filled.map((c) => ({ level: scores[c.id].score, max: c.max_score })))
 
   async function save(submit: boolean) {
     const body = {
       feedback,
       submit,
-      scores: filled.map((c) => ({ criterion_id: c.id, score: Number(scores[c.id].score), comment: scores[c.id].comment })),
+      scores: filled.map((c) => ({ criterion_id: c.id, score: toScore(Number(scores[c.id].score), c.max_score), comment: scores[c.id].comment })),
     }
     const r = await run(submit ? 'submit' : 'save', () => saveFn(body), submit ? 'Үнэлгээ илгээгдлээ.' : 'Ноорог хадгалагдлаа.')
     setConfirm(false)
@@ -76,23 +72,13 @@ export function EvaluationFormView({ load, save: saveFn, deps, onSaved, lockedNo
         <div className="space-y-4">
           {f.criteria.map((c, i) => (
             <Card key={c.id}>
-              <CardHeader title={`${i + 1}. ${c.name}`} description={`Дээд оноо ${formatScore(c.max_score)}`} />
-              <CardBody className="grid gap-4 md:grid-cols-[160px_1fr]">
-                <Field label="Оноо" error={invalid?.id === c.id ? `0–${formatScore(c.max_score)} хооронд` : undefined}>
-                  {(id) => (
-                    <Input
-                      id={id}
-                      type="number"
-                      inputMode="decimal"
-                      min={0}
-                      max={c.max_score}
-                      step="0.5"
-                      disabled={locked}
-                      value={scores[c.id]?.score ?? ''}
-                      onChange={(e) => setScores({ ...scores, [c.id]: { ...scores[c.id], score: e.target.value } })}
-                    />
-                  )}
-                </Field>
+              <CardHeader title={`${i + 1}. ${c.name}`} description={`Жин ${formatScore(c.max_score)} · 1–5 түвшнээр үнэлнэ`} />
+              <CardBody className="grid gap-4 md:grid-cols-[220px_1fr]">
+                <div>
+                  <p className="mb-1.5 text-sm font-semibold text-heading">Түвшин</p>
+                  <LevelPicker label={c.name} disabled={locked} value={scores[c.id]?.score ?? ''} onChange={(v) => setScores({ ...scores, [c.id]: { ...scores[c.id], score: v } })} />
+                  {scores[c.id]?.score && <p className="mt-1 text-xs text-slate-500">{LEVEL_LABEL[Number(scores[c.id].score)]}</p>}
+                </div>
                 <div className="space-y-3">
                   {c.rubric.length > 0 && (
                     <ul className="grid gap-2 text-xs sm:grid-cols-2">
@@ -117,12 +103,12 @@ export function EvaluationFormView({ load, save: saveFn, deps, onSaved, lockedNo
               </Field>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm">
-                  Нийт <span className="font-semibold tabular">{formatScore(total)}</span> / {formatScore(max)} · {filled.length}/{f.criteria.length} шалгуур
+                  Жигнэсэн дундаж <span className="font-semibold tabular">{avg ?? '—'}</span> / 5 · {filled.length}/{f.criteria.length} шалгуур
                 </p>
                 {!locked && (
                   <div className="flex gap-2">
-                    <Button variant="secondary" icon={<Save className="size-4" />} loading={busy === 'save'} disabled={!!invalid} onClick={() => save(false)}>Ноорог хадгалах</Button>
-                    <Button icon={<Send className="size-4" />} disabled={!!invalid || filled.length < f.criteria.length || !feedback.trim()} onClick={() => setConfirm(true)}>Илгээх</Button>
+                    <Button variant="secondary" icon={<Save className="size-4" />} loading={busy === 'save'} onClick={() => save(false)}>Ноорог хадгалах</Button>
+                    <Button icon={<Send className="size-4" />} disabled={filled.length < f.criteria.length || !feedback.trim()} onClick={() => setConfirm(true)}>Илгээх</Button>
                   </div>
                 )}
               </div>

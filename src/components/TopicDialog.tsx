@@ -4,9 +4,9 @@
 // Товч харагдах нөхцөл нь API-ийн дүрмийг давтана; эцсийн шалгалтыг API хийнэ.
 import { useState } from 'react'
 import { AlertTriangle, Lock, Pencil, Send, Trash2, Unlock } from 'lucide-react'
-import { del, get, patch, post } from '@/lib/api'
-import { TOPIC_STATUS, PROJECT_STATUS } from '@/lib/labels'
-import type { ProjectDetail, Topic, TopicComment } from '@/lib/types'
+import { del, get, patch, post, put } from '@/lib/api'
+import { approvePct, PROJECT_STATUS, TOPIC_STATUS, TOPIC_VOTE, VOTE_PASS_PCT } from '@/lib/labels'
+import type { ProjectDetail, Topic, TopicComment, TopicVote } from '@/lib/types'
 import { useAction } from '@/lib/useAction'
 import { useAsync } from '@/lib/useAsync'
 import { formatDateTime, shortName } from '@/lib/utils'
@@ -212,6 +212,7 @@ export function TopicDialog({
               {t.objective && <InfoRow label="Зорилго"><span className="whitespace-pre-line">{t.objective}</span></InfoRow>}
               {t.expected_result && <InfoRow label="Хүлээгдэж буй үр дүн"><span className="whitespace-pre-line">{t.expected_result}</span></InfoRow>}
             </dl>
+            {t.votes && <VoteSection t={t} onVoted={(r) => { d.setData(r); onChanged() }} />}
             {d.data?.comments && (
               <section>
                 <h3 className="mb-2 text-sm font-bold text-heading">Хэлэлцүүлэг <span className="font-normal text-slate-500">· зөвхөн багш нарт</span></h3>
@@ -253,5 +254,60 @@ export function TopicDialog({
         onClose={() => setMode('view')}
       />
     </>
+  )
+}
+
+/** Багш нарын санал: хэлэлцүүлэгт байх үед өгнө/солино; дүн, хэн юу гэснийг бүх багш харна. */
+function VoteSection({ t, onVoted }: { t: Topic; onVoted: (d: Detail) => void }) {
+  const user = useUser()
+  const v = t.votes!
+  const own = v.voters.find((x) => x.user_id === user.id)
+  const [vote, setVote] = useState<TopicVote | ''>(own?.vote ?? '')
+  const [comment, setComment] = useState(own?.comment ?? '')
+  const { run, busy, fields } = useAction()
+  const pct = approvePct(v)
+  const n = v.approve + v.revise + v.reject
+  const canVote = t.status === 'proposed' && user.role !== 'student'
+  async function send() {
+    const r = await run('vote', () => put<Detail>(`/topics/${t.id}/vote`, { vote, comment }), 'Санал хадгалагдлаа.')
+    if (r) onVoted(r)
+  }
+  return (
+    <section className="rounded-lg border border-line p-4">
+      <h3 className="mb-2 flex flex-wrap items-center gap-2 text-sm font-bold text-heading">
+        Багш нарын санал
+        {pct !== null && <Badge tone={pct >= VOTE_PASS_PCT ? 'green' : 'amber'}>{v.approve}/{n} зөвшөөрсөн · {pct}%</Badge>}
+      </h3>
+      {n > 0 && (
+        <ul className="mb-3 space-y-1.5 text-sm">
+          {v.voters.map((x) => (
+            <li key={x.user_id} className="flex flex-wrap items-baseline gap-2">
+              <span className="font-semibold text-navy-900">{shortName(x.full_name)}</span>
+              <Badge tone={TOPIC_VOTE[x.vote].tone}>{TOPIC_VOTE[x.vote].label}</Badge>
+              {x.comment && <span className="text-slate-600">{x.comment}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {canVote && (
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Таны санал">
+            {(Object.keys(TOPIC_VOTE) as TopicVote[]).map((k) => (
+              <Button key={k} size="sm" variant={vote === k ? 'primary' : 'secondary'} role="radio" aria-checked={vote === k} onClick={() => setVote(k)}>
+                {TOPIC_VOTE[k].label}
+              </Button>
+            ))}
+          </div>
+          {vote && vote !== 'approve' && (
+            <Field label="Тайлбар" required error={fields.comment}>
+              {(fid) => <Textarea id={fid} rows={2} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Юуг сайжруулах, яагаад татгалзах вэ" />}
+            </Field>
+          )}
+          <div className="flex justify-end">
+            <Button size="sm" loading={busy === 'vote'} disabled={!vote} onClick={send}>{own ? 'Саналаа шинэчлэх' : 'Санал өгөх'}</Button>
+          </div>
+        </div>
+      )}
+    </section>
   )
 }

@@ -19,7 +19,7 @@ interface Results { title: string; responses: number; questions: ResultQ[] }
 const AUDIENCE = { student: 'Төгсөгч оюутан', teacher: 'Багш нар' }
 const TEMPLATES: Record<'student' | 'teacher', Question[]> = {
   student: [
-    { text: 'Дипломын ажлаа бичихэд удирдагч багшаас хангалттай зөвлөгөө авсан уу?', kind: 'rating' },
+    { text: 'Дипломын ажлаа бичихэд ментор багшаас хангалттай зөвлөгөө авсан уу?', kind: 'rating' },
     { text: 'Сэдэв сонголт, батлах үйл явц ойлгомжтой байсан уу?', kind: 'rating' },
     { text: 'Үзлэг, хамгаалалтын хуваарь, шаардлага тодорхой байсан уу?', kind: 'rating' },
     { text: 'Үнэлгээний рубрик шударга, ойлгомжтой байсан уу?', kind: 'rating' },
@@ -27,7 +27,7 @@ const TEMPLATES: Record<'student' | 'teacher', Question[]> = {
     { text: 'Сайжруулах санал', kind: 'text' },
   ],
   teacher: [
-    { text: 'Хариуцсан ажлын (удирдагч, шүүмж, комисс) ачаалал тохиромжтой байсан уу?', kind: 'rating' },
+    { text: 'Хариуцсан ажлын (ментор багш, шүүмж, комисс) ачаалал тохиромжтой байсан уу?', kind: 'rating' },
     { text: 'Оюутнуудын дипломын ажлын чанарт хэр сэтгэл хангалуун байна вэ?', kind: 'rating' },
     { text: 'Тэнхимийн зохион байгуулалт, мэдээлэл хангалттай байсан уу?', kind: 'rating' },
     { text: 'Систем ашиглахад хялбар байсан уу?', kind: 'rating' },

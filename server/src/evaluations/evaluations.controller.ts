@@ -1,4 +1,4 @@
-// Үнэлгээ: бүх milestone-д (шүүмжээс бусад) тэнхимийн эрхлэгч, төслийн удирдагч, тухайн milestone-ийн комисс үнэлнэ.
+// Үнэлгээ: бүх milestone-д (шүүмжээс бусад) тэнхимийн эрхлэгч, төслийн ментор багш, тухайн milestone-ийн комисс үнэлнэ.
 // Оноо = үнэлэгчдийн хувийн дундаж × milestone-ийн дээд оноо (v_milestone_scores).
 // Илгээсэн үнэлгээг үнэлэгч засахгүй; нарийн бичиг буцааж нээнэ (trigger ч мөн хамгаална).
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common'
@@ -100,7 +100,7 @@ export class EvaluationsController {
     })
   }
 
-  /** Төслийн үнэлгээнүүд: эрхлэгч/нарийн бичиг/удирдагч бүгдийг; гишүүн, комисс, шүүмжлэгч зөвхөн илгээснийг. */
+  /** Төслийн үнэлгээнүүд: эрхлэгч/нарийн бичиг/ментор багш бүгдийг; гишүүн, комисс, шүүмжлэгч зөвхөн илгээснийг. */
   @Get('projects/:pid/evaluations')
   async listForProject(@CurrentUser() user: AuthUser, @Param('pid') rawP: string) {
     const pid = parseId(rawP)

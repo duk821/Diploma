@@ -2,11 +2,12 @@
 
 // Гадны комиссын гишүүний үнэлгээний маягт: нэвтрэлтгүй, холбоос/QR-ийн токеноор. Илгээсэн оноо комиссын дундажид орно.
 import { use, useState } from 'react'
-import { Badge, Button, Card, CardBody, CardHeader, EmptyState, ErrorState, Field, Input, LoadingState, Notice, PageHeader, Textarea } from '@/components/ui'
+import { Badge, Button, Card, CardBody, CardHeader, EmptyState, ErrorState, Field, LoadingState, Notice, PageHeader, Textarea } from '@/components/ui'
 import { get, put } from '@/lib/api'
 import { useAction } from '@/lib/useAction'
 import { useAsync } from '@/lib/useAsync'
 import { formatScore } from '@/lib/utils'
+import { LevelPicker, toLevel, toScore, weightedLevel } from '@/components/RubricLevel'
 
 type Criterion = { id: number; name: string; description: string | null; max_score: number; rubric: { label: string; min_score: number; max_score: number; description: string | null }[] }
 type Project = {
@@ -43,15 +44,16 @@ export default function ExternalEvalPage({ params }: { params: Promise<{ token: 
 
 function ProjectCard({ token, p, onSaved }: { token: string; p: Project; onSaved: (f: Form) => void }) {
   const submitted = p.evaluation?.status === 'submitted'
-  const [scores, setScores] = useState<Record<number, string>>(() => Object.fromEntries((p.evaluation?.scores ?? []).map((x) => [x.criterion_id, String(x.score)])))
+  const [scores, setScores] = useState<Record<number, string>>(() =>
+    Object.fromEntries((p.evaluation?.scores ?? []).map((x) => [x.criterion_id, toLevel(x.score, p.criteria.find((c) => c.id === x.criterion_id)?.max_score ?? 5)])),
+  )
   const [feedback, setFeedback] = useState(p.evaluation?.feedback ?? '')
   const [open, setOpen] = useState(false)
   const { run, busy } = useAction()
-  const total = p.criteria.reduce((a, c) => a + (Number(scores[c.id]) || 0), 0)
-  const max = p.criteria.reduce((a, c) => a + c.max_score, 0)
+  const avg = weightedLevel(p.criteria.map((c) => ({ level: scores[c.id] ?? '', max: c.max_score })))
   const complete = p.criteria.every((c) => scores[c.id] !== undefined && scores[c.id] !== '')
   async function save(submit: boolean) {
-    const body = { feedback, submit, scores: p.criteria.filter((c) => scores[c.id] !== undefined && scores[c.id] !== '').map((c) => ({ criterion_id: c.id, score: Number(scores[c.id]) })) }
+    const body = { feedback, submit, scores: p.criteria.filter((c) => scores[c.id] !== undefined && scores[c.id] !== '').map((c) => ({ criterion_id: c.id, score: toScore(Number(scores[c.id]), c.max_score) })) }
     const r = await run(submit ? 'submit' : 'draft', () => put<Form>(`/public/eval/${encodeURIComponent(token)}/projects/${p.id}`, body), submit ? 'Үнэлгээ илгээгдлээ.' : 'Ноорог хадгалагдлаа.')
     if (r) onSaved(r)
   }
@@ -60,7 +62,7 @@ function ProjectCard({ token, p, onSaved }: { token: string; p: Project; onSaved
       <CardHeader
         title={p.title}
         description={[p.members, p.slot && `${time(p.slot.starts_at)}${p.slot.room ? ` · ${p.slot.room} өрөө` : ''}`].filter(Boolean).join(' · ')}
-        actions={submitted ? <Badge tone="green">Илгээсэн · {formatScore(total)}/{max}</Badge> : <Button size="sm" variant={open ? 'ghost' : 'secondary'} onClick={() => setOpen(!open)}>{open ? 'Хураах' : p.evaluation ? 'Үргэлжлүүлэх' : 'Үнэлэх'}</Button>}
+        actions={submitted ? <Badge tone="green">Илгээсэн · {avg ?? '—'}/5</Badge> : <Button size="sm" variant={open ? 'ghost' : 'secondary'} onClick={() => setOpen(!open)}>{open ? 'Хураах' : p.evaluation ? 'Үргэлжлүүлэх' : 'Үнэлэх'}</Button>}
       />
       {open && !submitted && (
         <CardBody>
@@ -68,9 +70,8 @@ function ProjectCard({ token, p, onSaved }: { token: string; p: Project; onSaved
             <fieldset disabled={!!busy} className="space-y-4">
               {p.criteria.map((c) => (
                 <div key={c.id} className="rounded-lg border border-line p-3">
-                  <Field label={`${c.name} (0–${c.max_score})`} required>
-                    {(id) => <Input id={id} type="number" inputMode="decimal" required min={0} max={c.max_score} step="0.5" value={scores[c.id] ?? ''} onChange={(e) => setScores({ ...scores, [c.id]: e.target.value })} />}
-                  </Field>
+                  <p className="mb-1.5 text-sm font-semibold text-heading">{c.name} <span className="font-normal text-slate-500">· 1–5</span></p>
+                  <LevelPicker label={c.name} value={scores[c.id] ?? ''} onChange={(v) => setScores({ ...scores, [c.id]: v })} />
                   {c.description && <p className="mt-2 text-[13px] text-slate-500">{c.description}</p>}
                   {c.rubric.length > 0 && (
                     <ul className="mt-2 space-y-1 text-[13px] text-slate-600">
@@ -82,7 +83,7 @@ function ProjectCard({ token, p, onSaved }: { token: string; p: Project; onSaved
               <Field label="Санал, зөвлөмж">{(id) => <Textarea id={id} maxLength={4000} value={feedback} onChange={(e) => setFeedback(e.target.value)} />}</Field>
             </fieldset>
             <div className="flex flex-wrap items-center gap-3">
-              <span className="text-sm font-semibold">Нийт: {formatScore(total)} / {max}</span>
+              <span className="text-sm font-semibold">Жигнэсэн дундаж: {avg ?? '—'} / 5</span>
               <Button type="button" variant="secondary" loading={busy === 'draft'} disabled={!!busy} onClick={() => save(false)}>Ноорог хадгалах</Button>
               <Button type="submit" loading={busy === 'submit'} disabled={!!busy || !complete}>Илгээх</Button>
             </div>

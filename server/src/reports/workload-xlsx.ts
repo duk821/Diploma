@@ -6,7 +6,7 @@ import { shortName } from '../defense/protocol.js'
 
 const COLS: [WorkloadKey, string][] = [
   ['topic_discussion', 'Сэдвийн хэлэлцүүлэг'], ['insp1', 'Үзлэг-1'], ['insp2', 'Үзлэг-2'], ['insp3', 'Үзлэг-3'], ['pre_defense', 'Урьдчилсан хамгаалалт'],
-  ['final_defense', 'Жинхэнэ хамгаалалт'], ['review', 'Дипломын шүүмж'], ['chair', 'Комиссын дарга'], ['secretary', 'Нарийн бичиг'], ['advisor', 'Удирдагч'],
+  ['final_defense', 'Жинхэнэ хамгаалалт'], ['review', 'Дипломын шүүмж'], ['chair', 'Комиссын дарга'], ['secretary', 'Нарийн бичиг'], ['advisor', 'Ментор багш'],
 ]
 const WIDTHS = [3, 13.875, 11, 7.375, 7.875, 7.5, 11.125, 10.625, 9.125, 9.625, 8.125, 9, 8.875]
 const FONT = { name: 'Times New Roman', size: 11 }

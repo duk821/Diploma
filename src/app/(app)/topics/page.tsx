@@ -11,7 +11,7 @@ import { OrgLinksDialog } from '@/components/OrgLinksDialog'
 import { EMPTY_TOPIC, TopicFields } from '@/components/TopicForm'
 import { Avatar, Badge, Button, Dialog, EmptyState, ErrorState, Input, LoadingState, PageHeader, Select, Tabs } from '@/components/ui'
 import { get, post } from '@/lib/api'
-import { THESIS_TYPE_INFO, TOPIC_STATUS } from '@/lib/labels'
+import { approvePct, THESIS_TYPE_INFO, TOPIC_STATUS, VOTE_PASS_PCT } from '@/lib/labels'
 import type { Project, ProjectDetail, ThesisType, Topic } from '@/lib/types'
 import { ProjectView } from '@/components/ProjectView'
 import { PROJECT_STATUS } from '@/lib/labels'
@@ -153,7 +153,7 @@ function Topics({ initialTab }: { initialTab: Tab }) {
               </thead>
               <tbody>
                 {list.map((t) => (
-                  <tr key={t.id}>
+                  <tr key={t.id} className={cn(passed(t) && '!bg-emerald-500/10')}>
                     <td className="border-b border-line px-3 py-4 align-middle">
                       <button type="button" onClick={() => setOpenId(t.id)} className="text-left font-semibold text-navy-900 hover:text-brand-700 hover:underline">
                         {t.title}
@@ -176,7 +176,7 @@ function Topics({ initialTab }: { initialTab: Tab }) {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {list.map((t) => (
-            <article key={t.id} className="flex flex-col rounded-lg border border-line bg-surface p-4 transition-shadow hover:shadow-lift">
+            <article key={t.id} className={cn('flex flex-col rounded-lg border bg-surface p-4 transition-shadow hover:shadow-lift', passed(t) ? 'border-emerald-500/60' : 'border-line')}>
               <button type="button" onClick={() => setOpenId(t.id)} className="text-left font-semibold text-navy-900 hover:text-brand-700 hover:underline">
                 {t.title}
               </button>
@@ -212,6 +212,7 @@ function TopicBadges({ t, mine }: { t: Topic; mine: boolean }) {
     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
       <Badge tone={s.tone} dot>{s.label}</Badge>
       {requested && <Badge tone="amber">Хүсэлт ирсэн</Badge>}
+      {t.status === 'proposed' && t.votes && <VoteBadge t={t} />}
       {t.students && (
         <span className="inline-flex items-center gap-1 text-xs text-slate-500" title={t.students}>
           <Users className="size-3.5" aria-hidden="true" /> {t.students.split(', ').length}
@@ -229,6 +230,21 @@ function TopicBadges({ t, mine }: { t: Topic; mine: boolean }) {
       )}
       {mine && <Badge tone="blue">Миний</Badge>}
     </div>
+  )
+}
+
+/** Багш нарын саналын дүн: зөвшөөрсөн ≥70% бол ногооноор ялгарна. */
+const passed = (t: Topic) => t.status === 'proposed' && (approvePct(t.votes) ?? 0) >= VOTE_PASS_PCT
+
+function VoteBadge({ t }: { t: Topic }) {
+  const v = t.votes!
+  const pct = approvePct(v)
+  const n = v.approve + v.revise + v.reject
+  if (pct === null) return <Badge tone="slate">Санал алга</Badge>
+  return (
+    <span title={`Зөвшөөрөх ${v.approve} · Сайжруулах ${v.revise} · Татгалзах ${v.reject}`}>
+      <Badge tone={pct >= VOTE_PASS_PCT ? 'green' : pct >= 40 ? 'amber' : 'red'}>Санал {v.approve}/{n} · {pct}%</Badge>
+    </span>
   )
 }
 

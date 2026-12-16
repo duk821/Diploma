@@ -41,7 +41,7 @@ interface Status {
   summary: { projects: number; complete: number; missing: number }
 }
 
-const ROLE: Record<EvaluatorRole, string> = { advisor: 'удирдагч', committee: 'комисс', head: 'эрхлэгч' }
+const ROLE: Record<EvaluatorRole, string> = { advisor: 'ментор багш', committee: 'комисс', head: 'эрхлэгч' }
 const ubTime = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: TIME_ZONE, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso))
 
 export default function NotebookPage() {

@@ -6,6 +6,7 @@ import { CheckCircle2, FileUp, Send, Users } from 'lucide-react'
 import { useUser } from '@/components/auth'
 import { NAV } from '@/components/AppShell'
 import { Channel } from '@/components/Channel'
+import { TestimonialModeration, TestimonialWall } from '@/components/Testimonials'
 import { ErrorState, LoadingState, ProgressBar } from '@/components/ui'
 import { get } from '@/lib/api'
 import { ROLE_LABEL } from '@/lib/labels'
@@ -107,6 +108,8 @@ export default function Home() {
           </section>
         )}
       </div>
+      {(user.role === 'head' || user.role === 'secretary') && <TestimonialModeration />}
+      <TestimonialWall />
       {user.role !== 'admin' && user.role !== 'reviewer' && user.role !== 'dept_assistant' && <Channel />}
     </>
   )

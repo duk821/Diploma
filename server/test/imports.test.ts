@@ -10,7 +10,7 @@ const ck: Record<string, string> = {}
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
 const T_HEAD = ['Зураг', '№', 'Овог нэр', 'Эрх', 'Албан тушаал', 'Эрдмийн зэрэг', 'Имэйл', 'Утас', 'Өрөө', 'Байгууллага', 'Судалгааны чиглэл', 'Заадаг хичээл', 'Товч намтар', 'Идэвхтэй', 'Зургийн файл']
-const S_HEAD = ['№', 'Улирал', 'Сэдэв', 'Англи нэр', 'Төрөл', 'Төлөв', 'Санал болгосон', 'Удирдагч', 'Шийдэх асуудал', 'Зөвхөн багш нарт', 'Сонгогдсон', 'Үүсгэсэн']
+const S_HEAD = ['№', 'Улирал', 'Сэдэв', 'Англи нэр', 'Төрөл', 'Төлөв', 'Санал болгосон', 'Ментор багш', 'Шийдэх асуудал', 'Зөвхөн багш нарт', 'Сонгогдсон', 'Үүсгэсэн']
 const teacher = (name: string, role: string, email: string, photo = '') => [null, 1, name, role, 'Ахлах багш', 'MSc', email, '', '101 тоот', 'Тэнхим', 'Өгөгдөл; AI', 'Програмчлал', 'Товч намтар', 'Тийм', photo]
 const topic = (title: string, type: string, by: string, extra: Partial<Record<'status' | 'advisor' | 'staff' | 'sel', string>> = {}) =>
   [1, '2026-2027 өвөл', title, null, type, extra.status ?? 'Нээлттэй', by, extra.advisor ?? '', '', extra.staff ?? '', extra.sel ?? '', '2026-12-01']
@@ -68,7 +68,7 @@ describe('Excel импорт', () => {
   test('урьдчилан харах: тоолно, хадгалахгүй', async () => {
     const r = await upload('sec', await bundle(GOOD_TEACHERS, GOOD_TOPICS))
     expect(r.body).toMatchObject({ committed: false, errors: [], teachers: { created: 1, updated: 1, photos: 1 }, topics: { created: 4, skipped: 0 } })
-    expect(r.body.warnings.some((w: { message: string }) => /удирдагч Тест t1/.test(w.message))).toBe(true)
+    expect(r.body.warnings.some((w: { message: string }) => /ментор багш Тест t1/.test(w.message))).toBe(true)
   })
 
   test('оруулах: багш, зураг, сэдэв; сонгогдсон сэдэв оюутанд харагдахгүй (R2)', async () => {
