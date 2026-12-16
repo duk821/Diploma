@@ -13,7 +13,7 @@ import { useUser } from './auth'
 import { AiReport } from './AiReport'
 import { DefenseCards } from './DefenseCards'
 import { TopicFields, topicInput, type TopicInput } from './TopicForm'
-import { Badge, Button, Card, CardBody, CardHeader, ConfirmDialog, Dialog, EmptyState, Field, InfoRow, Input, Notice, ProgressBar, Select, Table, Td, Textarea, Th } from './ui'
+import { Badge, Button, Card, CardBody, CardHeader, ConfirmDialog, Dialog, EmptyState, Field, InfoRow, Input, Notice, ProgressBar, Select, Table, Tabs, Td, Textarea, Th } from './ui'
 
 const EDITABLE = ['draft', 'revision_requested', 'rejected']
 type WithWarning = ProjectDetail & { warning?: string | null }
@@ -33,9 +33,8 @@ export function ProjectView({ detail, onChange, onDeleted }: { detail: ProjectDe
     setWarning(d.warning ?? null)
     onChange(d)
   }
-  return (
-    <div className="space-y-6">
-      {warning && <Notice tone="amber" title="Ментор багшийн ачаалал">{warning}</Notice>}
+  const [tab, setTab] = useState<'scores' | 'review' | 'info'>('scores')
+  const info = (
       <Card>
         <CardHeader
           title={p.title}
@@ -63,6 +62,28 @@ export function ProjectView({ detail, onChange, onDeleted }: { detail: ProjectDe
           </dl>
         </CardBody>
       </Card>
+  )
+  // Оюутны батлагдсан төсөл: дэд цэсээр (Оноо · Шүүмж · Ерөнхий мэдээлэл).
+  if (student && p.status === 'approved') {
+    return (
+      <div className="space-y-6">
+        <Tabs label="Миний төсөл" value={tab} onChange={setTab} items={[{ value: 'scores', label: 'Оноо' }, { value: 'review', label: 'Шүүмж' }, { value: 'info', label: 'Ерөнхий мэдээлэл' }]} />
+        {tab === 'scores' && <ScoresCard detail={detail} compact />}
+        {tab === 'review' && <ReviewCard detail={detail} onChange={onChange} canAssign={access.is_staff} />}
+        {tab === 'info' && (
+          <>
+            {info}
+            <TeamCard detail={detail} onChange={onChange} onDeleted={onDeleted} />
+            {detail.schedule.length > 0 && <ScheduleCard detail={detail} />}
+          </>
+        )}
+      </div>
+    )
+  }
+  return (
+    <div className="space-y-6">
+      {warning && <Notice tone="amber" title="Ментор багшийн ачаалал">{warning}</Notice>}
+      {info}
 
       <TeamCard detail={detail} onChange={onChange} onDeleted={onDeleted} />
       {manager && p.status === 'submitted' && <DecisionCard detail={detail} onChange={changed} />}
@@ -75,26 +96,30 @@ export function ProjectView({ detail, onChange, onDeleted }: { detail: ProjectDe
           {!student && <DefenseCards projectId={p.id} isMember={access.is_member} isAdvisor={access.is_advisor} />}
           {!student && <EvaluationsCard projectId={p.id} />}
           <ReviewCard detail={detail} onChange={onChange} canAssign={access.is_staff} />
-          {detail.schedule.length > 0 && (
-            <Card>
-              <CardHeader title="Хуваарь" />
-              <CardBody>
-                <ul className="space-y-1 text-sm">
-                  {detail.schedule.map((s) => (
-                    <li key={s.id}>
-                      <span className="font-medium">{s.milestone_name}</span> — {formatDateTime(s.starts_at)}
-                      {s.room && ` · ${s.room} тоот`}
-                    </li>
-                  ))}
-                </ul>
-              </CardBody>
-            </Card>
-          )}
+          {detail.schedule.length > 0 && <ScheduleCard detail={detail} />}
           {!student && <SubmissionsCard projectId={p.id} canUpload={access.is_member} />}
           {!student && <ProtocolCard projectId={p.id} />}
         </>
       )}
     </div>
+  )
+}
+
+function ScheduleCard({ detail }: { detail: ProjectDetail }) {
+  return (
+    <Card>
+      <CardHeader title="Хуваарь" />
+      <CardBody>
+        <ul className="space-y-1 text-sm">
+          {detail.schedule.map((s) => (
+            <li key={s.id}>
+              <span className="font-medium">{s.milestone_name}</span> — {formatDateTime(s.starts_at)}
+              {s.room && ` · ${s.room} тоот`}
+            </li>
+          ))}
+        </ul>
+      </CardBody>
+    </Card>
   )
 }
 
@@ -151,6 +176,8 @@ function TeamCard({ detail, onChange, onDeleted }: { detail: ProjectDetail; onCh
     if (ok) onDeleted?.()
   }
 
+  // Ганц гүйцэтгэгчтэй, үйлдэлгүй үед карт хэрэггүй (нэр нь хэдийнэ мэдэгдэж байгаа).
+  if (!team && !canCancel) return null
   return (
     <Card>
       <CardHeader
@@ -531,6 +558,7 @@ export function SubmissionsCard({ projectId, canUpload, milestone }: { projectId
   const fileRef = useRef<HTMLInputElement>(null)
   const [milestoneId, setMilestoneId] = useState(milestone ? String(milestone) : '')
   const [note, setNote] = useState('')
+  const [fileName, setFileName] = useState('')
   const [thread, setThread] = useState<number | null>(null)
   const [aiOpen, setAiOpen] = useState<number | null>(null)
   const engine = list.data?.ai_engine ?? 'off'
@@ -562,6 +590,7 @@ export function SubmissionsCard({ projectId, canUpload, milestone }: { projectId
     )
     if (ok) {
       if (fileRef.current) fileRef.current.value = ''
+      setFileName('')
       setNote('')
       list.reload()
     }
@@ -573,7 +602,7 @@ export function SubmissionsCard({ projectId, canUpload, milestone }: { projectId
 
   return (
     <Card>
-      <CardHeader title="Материал" description="PDF, DOCX, PPTX · 20 MB хүртэл · хувилбар бүр хадгалагдана" />
+      <CardHeader title={canUpload ? 'Материал илгээх' : 'Материал'} />
       <CardBody className="space-y-4">
         {canUpload && (
           open.length === 0 ? (
@@ -589,7 +618,14 @@ export function SubmissionsCard({ projectId, canUpload, milestone }: { projectId
                 )}
               </Field>
               <Field label="Файл">
-                {(id) => <input id={id} ref={fileRef} type="file" accept=".pdf,.docx,.pptx" className="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-2" />}
+                {(id) => (
+                  // Жинхэнэ input нуугдмал — «No file chosen» бичиг гарахгүй.
+                  <label htmlFor={id} className="flex h-10 cursor-pointer items-center gap-2 truncate rounded-md border border-line px-3 text-sm hover:bg-slate-50 focus-within:ring-2 focus-within:ring-brand-500">
+                    <FileUp className="size-4 shrink-0 text-slate-500" aria-hidden />
+                    <span className="truncate">{fileName || 'Файл сонгох'}</span>
+                    <input id={id} ref={fileRef} type="file" accept=".pdf,.docx,.pptx" className="sr-only" onChange={(e) => setFileName(e.target.files?.[0]?.name ?? '')} />
+                  </label>
+                )}
               </Field>
               <Button icon={<FileUp className="size-4" />} loading={busy === 'upload'} disabled={!milestoneId} onClick={upload}>Илгээх</Button>
               <Field label="Тэмдэглэл (заавал биш)" className="sm:col-span-3">

@@ -212,7 +212,7 @@ export function Badge({ tone = 'slate', dot, children, className }: { tone?: Ton
 // ------------------------------------------------------------------ Tabs (design: сегмент товч)
 export function Tabs<T extends string>({ value, onChange, items, label }: { value: T; onChange: (v: T) => void; items: { value: T; label: string; count?: number }[]; label: string }) {
   return (
-    <div role="tablist" aria-label={label} className="inline-flex flex-wrap gap-1 rounded-lg bg-muted p-1">
+    <div role="tablist" aria-label={label} className="inline-flex flex-wrap gap-1 rounded-full border border-line bg-surface p-1.5 shadow-[0_1px_3px_rgb(0_0_0/0.08)]">
       {items.map((it) => {
         const on = it.value === value
         return (
@@ -222,7 +222,7 @@ export function Tabs<T extends string>({ value, onChange, items, label }: { valu
             type="button"
             aria-selected={on}
             onClick={() => onChange(it.value)}
-            className={cn('inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-all', on ? 'bg-surface text-navy-950 shadow-[0_1px_3px_rgb(0_0_0/0.1)]' : 'text-slate-600 hover:text-navy-950')}
+            className={cn('inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-all', on ? 'bg-navy-950 text-white shadow-sm' : 'text-slate-500 hover:text-navy-950')}
           >
             {it.label}
             {it.count !== undefined && <span className={cn('rounded-full px-1.5 text-[11px] tabular', on ? 'bg-brand-50 text-brand-700' : 'bg-slate-900/[0.06]')}>{it.count}</span>}
