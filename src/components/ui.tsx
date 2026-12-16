@@ -134,12 +134,12 @@ export function CardBody({ className, children }: { className?: string; children
 
 // ------------------------------------------------------------------ Page header
 /** help: тайлбарыг гарчгийн хажууд жижиг «?» товчоор нууж, дарахад харуулна. */
-export function PageHeader({ title, description, help, actions }: { title: string; description?: ReactNode; help?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({ title, description, help, actions, as: H = 'h1' }: { title: string; description?: ReactNode; help?: ReactNode; actions?: ReactNode; as?: 'h1' | 'h2' }) {
   return (
     <div className="relative z-20 mb-6 flex animate-rise flex-wrap items-center justify-between gap-4">
       <div>
         <div className="flex items-center gap-2">
-          <h1 className="title-gradient text-[26px] leading-tight font-bold tracking-tight sm:text-[30px]">{title}</h1>
+          <H className="title-gradient text-[26px] leading-tight font-bold tracking-tight sm:text-[30px]">{title}</H>
           {help && <HelpTip label={`${title}: тайлбар`}>{help}</HelpTip>}
         </div>
         {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}

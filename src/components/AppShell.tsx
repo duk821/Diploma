@@ -99,8 +99,8 @@ export const NAV: Record<Role, NavGroup[]> = {
   secretary: [
     { items: [I.home] },
     { title: FLOW, items: [I.topics, I.projects, I.evaluations, I.reviews, I.surveys] },
-    ADVISOR[2],
-    { title: 'Нарийн бичиг', items: [I.docs, I.committee, I.users] },
+    // Багш нар нүүр хуудсанд; «Дүн ба тохиргоо» бүлэггүй
+    { title: 'Нарийн бичиг', items: [I.settings, I.docs, I.committee, I.users] },
   ],
   advisor: ADVISOR,
   student: [
