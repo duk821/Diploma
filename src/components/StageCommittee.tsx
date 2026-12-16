@@ -3,8 +3,8 @@
 // Комисс томилох: үе шат бүрт (I, II, III үзлэг, урьдчилсан, жинхэнэ хамгаалалт) суух хүмүүсийг тусад нь сонгоно.
 // Сонголт = оюутнаас бусад бүх идэвхтэй бүртгэлтэй хэрэглэгч; зөвхөн нарийн бичиг өөрчилнө (эрхлэгч харна).
 import { useState } from 'react'
-import { Users } from 'lucide-react'
-import { Button, Card, CardBody, CardHeader, Input } from '@/components/ui'
+import { ChevronDown, Users } from 'lucide-react'
+import { Button, Card, CardBody, Input } from '@/components/ui'
 import { put } from '@/lib/api'
 import { ROLE_LABEL } from '@/lib/labels'
 import type { Milestone, Role } from '@/lib/types'
@@ -28,6 +28,7 @@ export function StageCommittee({ m, teachers, onSaved, canEdit }: { m: Milestone
   const changed = [...picked].sort().join() !== [...init].sort().join()
   const flip = (id: number) => canEdit && setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
   const [q, setQ] = useState('')
+  const [open, setOpen] = useState(false)
   // Сонгогдсон нь үргэлж харагдана; бусдыг нэрээр шүүнэ
   const shown = teachers.filter((t) => picked.includes(t.id) || !q.trim() || `${t.full_name} ${t.position ?? ''}`.toLowerCase().includes(q.trim().toLowerCase()))
 
@@ -40,12 +41,18 @@ export function StageCommittee({ m, teachers, onSaved, canEdit }: { m: Milestone
 
   return (
     <Card>
-      <CardHeader
-        title={m.name}
-        description={`${picked.length} хүн сонгосон`}
-        actions={canEdit && changed && <Button size="sm" icon={<Users className="size-4" />} loading={busy === 'save'} onClick={save}>Хадгалах</Button>}
-      />
-      <CardBody>
+      {/* Үзлэг бүр хураагддаг; хадгалах товч хураасан үед ч харагдана */}
+      <div className="flex items-center gap-3 px-5 py-4">
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+          <ChevronDown className={cn('size-5 shrink-0 text-slate-400 transition-transform duration-200', !open && '-rotate-90')} aria-hidden="true" />
+          <span className="min-w-0">
+            <span className="block text-[15px] font-semibold text-heading">{m.name}</span>
+            <span className="mt-0.5 block text-xs text-slate-500 tabular">{picked.length} хүн сонгосон</span>
+          </span>
+        </button>
+        {canEdit && changed && <Button size="sm" icon={<Users className="size-4" />} loading={busy === 'save'} onClick={save}>Хадгалах</Button>}
+      </div>
+      {open && <CardBody className="border-t border-line pt-4">
         {canEdit && (
           <Input className="mb-3 max-w-sm" placeholder="Нэрээр хайх…" aria-label={`${m.name}: хэрэглэгч хайх`} value={q} onChange={(e) => setQ(e.target.value)} />
         )}
@@ -66,7 +73,7 @@ export function StageCommittee({ m, teachers, onSaved, canEdit }: { m: Milestone
             )
           })}
         </div>
-      </CardBody>
+      </CardBody>}
     </Card>
   )
 }

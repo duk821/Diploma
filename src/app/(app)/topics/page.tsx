@@ -143,7 +143,7 @@ function Topics({ initialTab }: { initialTab: Tab }) {
                 <tr>
                   <th className="border-b border-line bg-surface px-3 py-4 text-sm font-bold text-navy-950">Сэдэв</th>
                   <th className="w-[180px] border-b border-line bg-surface px-3 py-4 text-sm font-bold text-navy-950">Төрөл</th>
-                  <th className="w-[200px] border-b border-line bg-surface px-3 py-4 text-sm font-bold text-navy-950">Санал болгосон багш</th>
+                  <th className="w-[200px] border-b border-line bg-surface px-3 py-4 text-sm font-bold text-navy-950">Санал болгосон хүн</th>
                   <th className="w-[120px] border-b border-line bg-surface px-3 py-4 text-right text-sm font-bold text-navy-950">Үйлдэл</th>
                 </tr>
               </thead>
@@ -248,7 +248,15 @@ function Proposer({ t }: { t: Topic }) {
   return (
     <div className="flex items-center gap-2">
       <Avatar name={t.proposed_by_name} />
-      <span className="text-slate-700">{shortName(t.proposed_by_name)}</span>
+      <span className="leading-tight">
+        <span className="block text-slate-700">{shortName(t.proposed_by_name)}</span>
+        {/* Оюутанд proposed_by_role ирэхгүй */}
+        {t.proposed_by_role && (
+          <span className={cn('text-xs', t.proposed_by_role === 'student' ? 'text-accent-600' : 'text-slate-500')}>
+            {t.proposed_by_role === 'student' ? 'Оюутан' : t.proposed_by_role === 'organization' ? 'Байгууллага' : 'Багш'}
+          </span>
+        )}
+      </span>
     </div>
   )
 }
