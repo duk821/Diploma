@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import {
   CalendarRange,
+  ChevronDown,
   ClipboardList,
   Contact,
   FilePenLine,
@@ -74,11 +75,6 @@ const FLOW = 'Урсгал'
 const GRADES = 'Дүн ба тохиргоо'
 // design.html зөвхөн эрхлэгчийн цэсийг харуулна; бусад эрх нь logic.docx 2-р хэсгийн эрхээр хасагдана
 // Дүн, шүүмж нь «Үзлэг, даалгавар»-ын таб (FLOW_TABS) — хажуугийн цэсэнд гарахгүй
-const MANAGER: NavGroup[] = [
-  { items: [I.home] },
-  { title: FLOW, items: [I.topics, I.evaluations, I.reviews, I.notebook, I.protocol, I.finalReport] },
-  { title: GRADES, items: [I.committee, I.settings, I.users, I.teachers] },
-]
 // Эрхлэгч: бүртгэл, тэмдэглэл, протокол, комисс, хэрэглэгч нь нарийн бичгийн ажил — цэснээс хасаж, «Хяналт»-аар хянана.
 // Хуудсууд URL-аар нээгдэх эрх хэвээр (API-ийн эрх өөрчлөгдөөгүй).
 // Ажлын самбар, шүүмж хасагдсан; нарийн бичгийн хяналт нүүр самбарт (тэнхимийн эрхлэгчийн шийдвэр, 2026-12).
@@ -89,14 +85,17 @@ const HEAD: NavGroup[] = [
   { title: GRADES, items: [I.settings, I.teachers] },
 ]
 
+const ADVISOR: NavGroup[] = [
+  { items: [I.home] },
+  { title: FLOW, items: [I.topics, I.projects, I.evaluations, I.surveys] },
+  { title: GRADES, items: [I.settings, I.teachers] },
+]
+
 export const NAV: Record<Role, NavGroup[]> = {
   head: HEAD,
-  secretary: [...MANAGER.slice(0, 2), { title: GRADES, items: [...MANAGER[2].items, I.surveys] }],
-  advisor: [
-    { items: [I.home] },
-    { title: FLOW, items: [I.topics, I.projects, I.evaluations, I.surveys] },
-    { title: GRADES, items: [I.settings, I.teachers] },
-  ],
+  // Нарийн бичиг нь мөн ментор багш: багшийн цэс + өөрийн ажлын бүлэг
+  secretary: [...ADVISOR, { title: 'Нарийн бичиг', items: [I.reviews, I.notebook, I.protocol, I.finalReport, I.committee, I.users] }],
+  advisor: ADVISOR,
   student: [
     { items: [I.home] },
     { title: FLOW, items: [I.topics, I.myProject, I.evaluations, I.teachers, I.surveys] }, // бүртгэл → /welcome, профайл
@@ -155,6 +154,16 @@ function Sidebar({ role, collapsed, onToggle, onNavigate }: { role: Role; collap
   const pathname = usePathname()
   const { logout } = useAuth()
   const hasReviews = useHasReviews(role)
+  // Хураасан бүлгүүд (хөтчид хадгалагдана)
+  const [closed, setClosed] = useState<string[]>([])
+  useEffect(() => {
+    try { setClosed(JSON.parse(localStorage.getItem('nav-closed') ?? '[]')) } catch {}
+  }, [])
+  const toggleGroup = (t: string) => {
+    const next = closed.includes(t) ? closed.filter((x) => x !== t) : [...closed, t]
+    setClosed(next)
+    localStorage.setItem('nav-closed', JSON.stringify(next))
+  }
   return (
     <div className="flex h-full flex-col">
       <div className={cn('flex items-center gap-2.5 pt-5 pb-4', collapsed ? 'flex-col px-2' : 'px-5')}>
@@ -186,8 +195,14 @@ function Sidebar({ role, collapsed, onToggle, onNavigate }: { role: Role; collap
       <nav className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-2" aria-label="Үндсэн цэс">
         {navFor(role, hasReviews).map((g, gi) => (
           <div key={g.title ?? gi} className={cn(gi > 0 && 'mt-3')}>
-            {g.title && (collapsed ? <div className="mx-auto mb-2 h-px w-8 bg-line" aria-hidden /> : <p className="px-6 pb-1.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">{g.title}</p>)}
-            {g.items.map((item) => {
+            {g.title && (collapsed ? <div className="mx-auto mb-2 h-px w-8 bg-line" aria-hidden /> : (
+              <button type="button" onClick={() => toggleGroup(g.title!)} aria-expanded={!closed.includes(g.title)}
+                className="flex w-full items-center justify-between px-6 pb-1.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase hover:text-heading">
+                {g.title}
+                <ChevronDown className={cn('size-3.5 transition-transform', closed.includes(g.title) && '-rotate-90')} aria-hidden />
+              </button>
+            ))}
+            {!(g.title && !collapsed && closed.includes(g.title)) && g.items.map((item) => {
               const active = isActive(pathname, item.href)
               return (
                 <Link

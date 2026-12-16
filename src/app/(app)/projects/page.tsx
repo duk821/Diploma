@@ -4,8 +4,8 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { Search } from 'lucide-react'
-import { RoleGate } from '@/components/auth'
-import { Badge, EmptyState, ErrorState, Input, LoadingState, PageHeader } from '@/components/ui'
+import { RoleGate, useUser } from '@/components/auth'
+import { Badge, EmptyState, ErrorState, Input, LoadingState, PageHeader, Tabs } from '@/components/ui'
 import { get } from '@/lib/api'
 import { PROJECT_STATUS } from '@/lib/labels'
 import type { Project, ProjectStatus } from '@/lib/types'
@@ -21,22 +21,40 @@ export default function ProjectsPage() {
 }
 
 function Projects() {
+  const user = useUser()
   const s = useAsync(() => get<{ projects: Project[] }>('/projects?status=approved'))
   const [q, setQ] = useState('')
+  // Ментор багш эхлээд өөрийн оюутнуудаа харна; «Бүх оюутан» руу шилжиж болно.
+  const isAdvisor = user.role === 'advisor' || user.role === 'secretary'
+  const [scope, setScope] = useState<'mine' | 'all'>(isAdvisor ? 'mine' : 'all')
   const needle = q.trim().toLowerCase()
   const base = (s.data?.projects ?? []).filter(
     (p) => !needle || `${p.title} ${p.members.map((m) => `${m.full_name} ${m.student_code}`).join(' ')}`.toLowerCase().includes(needle),
   )
-  const list = base
+  const mine = base.filter((p) => p.advisor_id === user.id)
+  const list = scope === 'mine' ? mine : base
 
   return (
     <>
       <PageHeader title="Дипломын төслүүд" />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-slate-500">{base.length} батлагдсан төсөл</p>
-        <div className="relative w-full sm:w-72">
+        <p className="text-sm text-slate-500">{list.length} батлагдсан төсөл</p>
+        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+          {isAdvisor && (
+            <Tabs
+              label="Харах хүрээ"
+              value={scope}
+              onChange={setScope}
+              items={[
+                { value: 'mine', label: 'Миний оюутнууд', count: mine.length },
+                { value: 'all', label: 'Бүх оюутнууд', count: base.length },
+              ]}
+            />
+          )}
+          <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute top-3 left-3 size-4 text-slate-400" aria-hidden="true" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Сэдэв, оюутан, кодоор хайх" aria-label="Хайх" className="h-10 pl-9" />
+          </div>
         </div>
       </div>
       <section className="panel">
