@@ -28,7 +28,7 @@ function Bars({ rows, max, unit = '', empty }: { rows: { label: string; value: n
         <li key={r.label} className="grid grid-cols-[minmax(0,10rem)_1fr_3.5rem] items-center gap-3 text-sm" title={r.hint ?? `${r.label}: ${r.value}${unit}`}>
           <span className="truncate text-slate-700">{r.label}</span>
           <span className="h-2.5 rounded-full bg-muted">
-            <span className="block h-full rounded-full bg-brand-600 transition-[width]" style={{ width: `${Math.max(2, (r.value / top) * 100)}%` }} />
+            <span className="block h-full rounded-full bg-brand-600 transition-[width]" style={{ width: r.value > 0 ? `${Math.max(2, (r.value / top) * 100)}%` : 0 }} />
           </span>
           <span className="text-right font-semibold tabular text-heading">{r.value}{unit}</span>
         </li>

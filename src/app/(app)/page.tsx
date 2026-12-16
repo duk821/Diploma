@@ -78,7 +78,7 @@ export default function Home() {
           })}
         </div>
       )}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className={cn('grid gap-6', user.role !== 'head' && 'lg:grid-cols-2')}>
         <section className="panel">
           <div className="mb-4 flex min-h-12 items-center border-b border-line px-5 py-3">
             <h2 className="text-base font-bold text-heading">Шийдвэрлэх ажил</h2>
