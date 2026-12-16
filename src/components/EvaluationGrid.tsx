@@ -124,7 +124,7 @@ export function EvaluationGrid({ rows, milestoneId, onSaved }: { rows: BoardRow[
                   const avg = weightedLevel(filled.map((c) => ({ level: d.scores[c.id], max: c.max_score })))
                   const set = (patch: Partial<Draft>) => setDrafts({ ...drafts, [pid]: { ...d, ...patch } })
                   return (
-                    <tr key={pid} className="odd:bg-paper">
+                    <tr key={pid} className="bg-surface odd:bg-paper">
                       <td className={`${cell} sticky left-0 z-10 bg-inherit`}>
                         <p className="font-medium text-slate-900">{it.row.members}</p>
                         <p className="line-clamp-1 text-xs text-slate-500" title={it.row.title}>{it.row.title}</p>
