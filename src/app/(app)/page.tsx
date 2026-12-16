@@ -7,7 +7,6 @@ import { useUser } from '@/components/auth'
 import { NAV } from '@/components/AppShell'
 import { Channel } from '@/components/Channel'
 import { HeadDashboard } from '@/components/HeadDashboard'
-import { TeachersDirectory } from '@/components/TeachersDirectory'
 import { TestimonialModeration, TestimonialWall } from '@/components/Testimonials'
 import { ErrorState, LoadingState, ProgressBar } from '@/components/ui'
 import { get } from '@/lib/api'
@@ -111,7 +110,6 @@ export default function Home() {
         )}
       </div>
       {user.role === 'head' && <HeadDashboard />}
-      {user.role === 'secretary' && <section className="mt-8"><TeachersDirectory section /></section>}
       {(user.role === 'head' || user.role === 'secretary') && <TestimonialModeration />}
       <TestimonialWall />
       {user.role !== 'admin' && user.role !== 'reviewer' && user.role !== 'dept_assistant' && <Channel />}

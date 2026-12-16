@@ -97,9 +97,9 @@ export const NAV: Record<Role, NavGroup[]> = {
   // Нарийн бичиг нь мөн ментор багш: багшийн цэс + өөрийн ажлын бүлэг
   // Тэмдэглэл, протокол, тайлан нь «Баримт бичиг»-ийн дэд таб (DOC_TABS)
   secretary: [
-    { items: [I.home] },
+    { items: [I.home, I.teachers] },
     { title: FLOW, items: [I.topics, I.projects, I.evaluations, I.reviews, I.surveys] },
-    // Багш нар нүүр хуудсанд; «Дүн ба тохиргоо» бүлэггүй
+    // «Дүн ба тохиргоо» бүлэггүй: тохиргоо энд, багш нар нүүрний доор
     { title: 'Нарийн бичиг', items: [I.settings, I.docs, I.committee, I.users] },
   ],
   advisor: ADVISOR,
