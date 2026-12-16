@@ -96,21 +96,17 @@ function Topics({ initialTab }: { initialTab: Tab }) {
           {(types.data?.thesis_types ?? []).map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
         </Select>
         <Tabs value={tab} onChange={setTab} items={tabItems} label="Сэдвийн төлөв" />
-        <div className="ml-auto inline-flex rounded-lg bg-muted p-1" role="radiogroup" aria-label="Харагдац">
-          {([['list', 'Жагсаалт', List], ['card', 'Карт', LayoutGrid]] as const).map(([v, label, Icon]) => (
-            <button
-              key={v}
-              type="button"
-              role="radio"
-              aria-checked={view === v}
-              onClick={() => changeView(v)}
-              className={cn('inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-sm transition-colors', view === v ? 'bg-surface font-semibold text-navy-950 shadow-[0_1px_3px_rgb(0_0_0/0.1)]' : 'text-slate-600 hover:text-navy-950')}
-            >
-              <Icon className="size-4" aria-hidden="true" />
-              {label}
-            </button>
-          ))}
-        </div>
+        {/* Нэг товч: дарах бүрт жагсаалт ⇄ карт; дүрс нь дараагийн харагдацыг заана */}
+        <button
+          type="button"
+          onClick={() => changeView(view === 'list' ? 'card' : 'list')}
+          aria-label={view === 'list' ? 'Карт хэлбэрээр харах' : 'Жагсаалтаар харах'}
+          title={view === 'list' ? 'Карт хэлбэрээр харах' : 'Жагсаалтаар харах'}
+          className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg bg-muted px-3 text-sm font-medium text-slate-700 transition-colors hover:text-navy-950"
+        >
+          {view === 'list' ? <LayoutGrid className="size-4" aria-hidden="true" /> : <List className="size-4" aria-hidden="true" />}
+          {view === 'list' ? 'Карт' : 'Жагсаалт'}
+        </button>
       </div>
 
       {student && !!types.data?.thesis_types.length && (

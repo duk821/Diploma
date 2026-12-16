@@ -6,6 +6,7 @@ import { CheckCircle2, FileUp, Send, Users } from 'lucide-react'
 import { useUser } from '@/components/auth'
 import { NAV } from '@/components/AppShell'
 import { Channel } from '@/components/Channel'
+import { HeadDashboard } from '@/components/HeadDashboard'
 import { TestimonialModeration, TestimonialWall } from '@/components/Testimonials'
 import { ErrorState, LoadingState, ProgressBar } from '@/components/ui'
 import { get } from '@/lib/api'
@@ -92,7 +93,7 @@ export default function Home() {
             ))}
           </div>
         </section>
-        {quick.length > 0 && (
+        {quick.length > 0 && user.role !== 'head' && (
           <section className="panel">
             <div className="mb-4 flex min-h-12 items-center border-b border-line px-5 py-3">
               <h2 className="text-base font-bold text-heading">Хурдан холбоос</h2>
@@ -108,6 +109,7 @@ export default function Home() {
           </section>
         )}
       </div>
+      {user.role === 'head' && <HeadDashboard />}
       {(user.role === 'head' || user.role === 'secretary') && <TestimonialModeration />}
       <TestimonialWall />
       {user.role !== 'admin' && user.role !== 'reviewer' && user.role !== 'dept_assistant' && <Channel />}

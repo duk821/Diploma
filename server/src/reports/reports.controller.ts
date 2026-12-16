@@ -116,6 +116,37 @@ export class ReportsController {
   }
 
   /**
+   * Эрхлэгчийн самбар (идэвхтэй улирал): чиглэлийн тархалт, оюутны сонирхлын түлхүүр үг, үе шат бүрийн дундаж гүйцэтгэл (%),
+   * үсгэн дүнгийн тархалт. Шалгуурын сайн/сул тал → /reports/rubric, багш нар → /reports/teachers, НБ → /reports/secretary.
+   */
+  @Get('overview')
+  async overview(@CurrentUser() user: AuthUser) {
+    return asUser(this.db, user, async (q) => {
+      const year = await activeYearId(q)
+      const [types, interests, stages, letters] = await Promise.all([
+        q.query<{ name: string; n: number }>(
+          `select tt.name, count(p.id)::int as n
+             from thesis_types tt
+             left join topics t on t.thesis_type = tt.code and t.academic_year_id = $1
+             left join projects p on p.topic_id = t.id and p.status in ('submitted', 'approved')
+            group by tt.name order by n desc, tt.name`,
+          [year],
+        ),
+        q.query<{ interests: string }>(`select interests from registrations where academic_year_id = $1 and btrim(interests) <> ''`, [year]),
+        q.query<{ name: string; pct: number | null; n: number }>(
+          `select s.name, round(avg(s.points / s.max_score * 100), 1)::float as pct, count(s.points)::int as n
+             from v_milestone_scores s join projects p on p.id = s.project_id
+            where p.academic_year_id = $1 and p.status = 'approved'
+            group by s.name, s.sort_order order by s.sort_order`,
+          [year],
+        ),
+        q.query<{ letter: string; n: number }>(`select letter, count(*)::int as n from v_student_grades where academic_year_id = $1 and letter is not null group by letter`, [year]),
+      ])
+      return { types: types.rows, interests: topInterests(interests.rows.map((r) => r.interests)), stages: stages.rows, letters: letters.rows }
+    })
+  }
+
+  /**
    * Багш нарын үнэлгээний самбар (идэвхтэй улирал): үнэлэгч бүрийн илгээсэн/ноорог тоо, дундаж түвшин (1–5),
    * зөрүү = тухайн төсөл×үе шатын бусад үнэлэгчийн дундажаас хэр өндөр/нам өгдөг (+ зөөлөн, − хатуу), үе шат бүрийн дундаж.
    */
@@ -218,4 +249,23 @@ export class ReportsController {
     )
     return rows.map((r) => ({ ...r, scores: r.scores ?? [] }))
   }
+}
+
+/** Оюутны «Сонирхол» талбараас (таслал, цэг таслал, шинэ мөрөөр тусгаарласан) хамгийн олон давтагдсан 10. */
+export function topInterests(texts: string[]): { name: string; n: number }[] {
+  const count = new Map<string, { name: string; n: number }>()
+  for (const t of texts) {
+    // нэг оюутан нэг сэдвийг хоёр бичсэн ч нэг удаа тоологдоно
+    const seen = new Set<string>()
+    for (const raw of t.split(/[,;\n、/]+/)) {
+      const name = raw.trim().replace(/[.\s]+$/, '')
+      const key = name.toLowerCase()
+      if (name.length < 2 || name.length > 60 || seen.has(key)) continue
+      seen.add(key)
+      const c = count.get(key) ?? { name, n: 0 }
+      c.n++
+      count.set(key, c)
+    }
+  }
+  return [...count.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).slice(0, 10)
 }

@@ -135,9 +135,9 @@ export class HomeController {
       [user.id, year],
     )
     const rg = reg.rows[0]
-    if (!rg.sa) todo.push({ tone: 'red', text: 'Өөрийн үнэлгээгээ бөглөнө үү (кредит, ҮГД, нэгдсэн шалгалт)', href: '/registry' })
-    if (!rg.status) todo.push({ tone: 'red', text: 'Төгсөгчийн бүртгэлийн маягтаа бөглөнө үү', href: '/registry' })
-    else if (rg.status === 'returned') todo.push({ tone: 'red', text: 'Төгсөгчийн бүртгэл буцаагдсан: засаад дахин илгээнэ үү', href: '/registry' })
+    if (!rg.sa) todo.push({ tone: 'red', text: 'Өөрийн үнэлгээгээ бөглөнө үү (кредит, ҮГД, нэгдсэн шалгалт)', href: '/profile' })
+    if (!rg.status) todo.push({ tone: 'red', text: 'Профайлдаа бүртгэлийн мэдээллээ бөглөнө үү', href: '/profile' })
+    else if (rg.status === 'returned') todo.push({ tone: 'red', text: 'Төгсөгчийн бүртгэл буцаагдсан: засаад дахин илгээнэ үү', href: '/profile' })
     if (!pr) todo.push({ tone: 'red', text: 'Та энэ улиралд сэдэв сонгоогүй байна', href: '/topics' })
     else if (pr.status === 'revision_requested' || pr.status === 'rejected') todo.push({ tone: 'red', text: 'Тэнхим сэдвийн хүсэлтэд засвар хүссэн', href: '/my-project' })
     let submissions = 0

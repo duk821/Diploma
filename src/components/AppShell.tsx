@@ -81,10 +81,11 @@ const MANAGER: NavGroup[] = [
 ]
 // Эрхлэгч: бүртгэл, тэмдэглэл, протокол, комисс, хэрэглэгч нь нарийн бичгийн ажил — цэснээс хасаж, «Хяналт»-аар хянана.
 // Хуудсууд URL-аар нээгдэх эрх хэвээр (API-ийн эрх өөрчлөгдөөгүй).
+// Ажлын самбар, шүүмж хасагдсан; нарийн бичгийн хяналт нүүр самбарт (тэнхимийн эрхлэгчийн шийдвэр, 2026-12).
 const HEAD: NavGroup[] = [
-  { items: [I.home, I.tasks] },
-  { title: FLOW, items: [I.topics, I.projects, I.evaluations, I.reviews, I.finalReport] },
-  { title: 'Хяналт', items: [I.surveys, I.oversight] },
+  { items: [I.home] },
+  { title: FLOW, items: [I.topics, I.projects, I.evaluations, I.finalReport] },
+  { title: 'Хяналт', items: [I.surveys] },
   { title: GRADES, items: [I.settings, I.teachers] },
 ]
 
@@ -98,7 +99,7 @@ export const NAV: Record<Role, NavGroup[]> = {
   ],
   student: [
     { items: [I.home] },
-    { title: FLOW, items: [I.registry, I.topics, I.myProject, I.evaluations, I.feedback, I.teachers, I.surveys] },
+    { title: FLOW, items: [I.topics, I.myProject, I.evaluations, I.feedback, I.teachers, I.surveys] }, // бүртгэл → /welcome, профайл
   ],
   reviewer: [{ items: [I.home] }, { title: FLOW, items: [I.evaluations, I.settings, I.teachers, I.surveys] }],
   admin: [{ items: [I.home] }, { title: GRADES, items: [I.users] }],

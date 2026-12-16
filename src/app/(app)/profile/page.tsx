@@ -3,6 +3,7 @@
 // Миний профайл (logic.docx 4.14, дизайн pg-profile): овог/нэр тусдаа, утас, албан тушаал; нууц үг солих; зураг (≤3 MB).
 import { useRef, useState } from 'react'
 import { useAuth, useUser } from '@/components/auth'
+import { StudentRegistry } from '@/components/StudentRegistration'
 import { Avatar, Button, Card, CardBody, CardHeader, Field, Input, PageHeader } from '@/components/ui'
 import { del, patch, post } from '@/lib/api'
 import { ROLE_LABEL } from '@/lib/labels'
@@ -118,6 +119,7 @@ export default function ProfilePage() {
           </Card>
         </div>
       </div>
+      {user.role === 'student' && <div className="mt-6"><StudentRegistry /></div>}
     </>
   )
 }

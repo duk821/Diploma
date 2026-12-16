@@ -1,13 +1,14 @@
 'use client'
 
-// Өөрийн үнэлгээ (нэвтэрсний дараа, оюутан): идэвхтэй улиралд бөглөөгүй бол AppShell энд чиглүүлнэ.
+// Өөрийн үнэлгээ + төгсөгчийн бүртгэлийн мэдээлэл (нэвтэрсний дараа, оюутан): идэвхтэй улиралд бөглөөгүй бол AppShell энд чиглүүлнэ.
 // Босго хангаагүй ч хаахгүй — хадгалаад тэнхимд анхааруулга (flags) очно.
 import { useEffect, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { AlertTriangle, ArrowLeft, Check, CircleCheck, GraduationCap, LogOut, Save } from 'lucide-react'
 import { useAuth } from '@/components/auth'
 import { useToast } from '@/components/toast'
-import { Button, ErrorState, Input, LoadingState, ProgressBar } from '@/components/ui'
+import { Button, ErrorState, Field, Input, LoadingState, ProgressBar, Select, Textarea } from '@/components/ui'
+import type { Mine } from '@/components/StudentRegistration'
 import { get, put } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import type { SelfAssessmentData } from '@/lib/types'
@@ -29,14 +30,17 @@ export default function WelcomePage() {
 }
 
 function Welcome({ firstName }: { firstName: string }) {
-  const s = useAsync(() => get<SelfAssessmentData>('/self-assessment/me'))
+  const s = useAsync(async () => {
+    const [sa, reg] = await Promise.all([get<SelfAssessmentData>('/self-assessment/me'), get<Mine>('/registrations/me')])
+    return { sa, reg }
+  })
   if (s.loading) return <LoadingState />
   if (s.error) return <div className="mx-auto max-w-2xl p-6"><ErrorState error={s.error} onRetry={s.reload} /></div>
-  return s.data && <AssessmentWizard data={s.data} firstName={firstName} />
+  return s.data && <AssessmentWizard data={s.data.sa} reg={s.data.reg} firstName={firstName} />
 }
 
-function AssessmentWizard({ data, firstName }: { data: SelfAssessmentData; firstName: string }) {
-  const { refresh, logout } = useAuth()
+function AssessmentWizard({ data, reg, firstName }: { data: SelfAssessmentData; reg: Mine; firstName: string }) {
+  const { user, refresh, logout } = useAuth()
   const router = useRouter()
   const toast = useToast()
   const { run, busy, fields } = useAction()
@@ -47,14 +51,18 @@ function AssessmentWizard({ data, firstName }: { data: SelfAssessmentData; first
   const [exam, setExam] = useState<'yes' | 'no' | null>(saved ? (saved.exam_score === null ? 'no' : 'yes') : null)
   const [score, setScore] = useState(saved?.exam_score != null ? String(saved.exam_score) : '')
   const [done, setDone] = useState<string[]>(saved?.courses_done ?? [])
+  const r0 = reg.registration
+  const regLocked = r0?.status === 'approved' // батлагдсан бүртгэлийг оюутан засахгүй
+  const [rf, setRf] = useState({ phone: r0?.phone ?? user?.phone ?? '', thesis_type: r0?.thesis_type ?? '', organization: r0?.organization ?? '', interests: r0?.interests ?? '', skills: r0?.skills ?? '', team_note: r0?.team_note ?? '', preferred_advisor_id: String(r0?.preferred_advisor_id ?? '') })
+  const setR = (k: keyof typeof rf) => (ev: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setRf({ ...rf, [k]: ev.target.value })
 
   const g = num(gpa), c = num(credits), e = num(score)
   const gpaOk = g >= 0 && g <= 4
   const creditsOk = Number.isInteger(c) && c >= 0 && c <= 250
   const scoreOk = Number.isInteger(e) && e >= 0 && e <= 100
-  const sections = [gpaOk && creditsOk, exam === 'no' || (exam === 'yes' && scoreOk), t.courses.length === 0 || done.length > 0] // жагсаалт хоосон бол автоматаар бөглөгдсөн
+  const sections = [gpaOk && creditsOk, exam === 'no' || (exam === 'yes' && scoreOk), t.courses.length === 0 || done.length > 0, regLocked || (/^[0-9+\-\s]{6,20}$/.test(rf.phone.trim()) && !!rf.thesis_type)] // жагсаалт хоосон бол автоматаар бөглөгдсөн
   const filled = sections.filter(Boolean).length
-  const complete = filled === 3
+  const complete = filled === sections.length
 
   // Сервер дээрх saFlags-тай ижил дүрэм (урьдчилсан дүгнэлт)
   const warnings = [
@@ -68,10 +76,13 @@ function AssessmentWizard({ data, firstName }: { data: SelfAssessmentData; first
   async function submit(ev: React.FormEvent) {
     ev.preventDefault()
     if (!complete) return toast.error('Бүх асуултад хариулна уу.')
-    const r = await run('save', () => put<SelfAssessmentData>('/self-assessment/me', { gpa: g, credits: c, exam_score: exam === 'yes' ? e : null, courses_done: done }), 'Баярлалаа! Хариулт тань хадгалагдлаа.')
+    const r = await run('save', async () => {
+      if (!regLocked) await put('/registrations/me', { ...rf, preferred_advisor_id: rf.preferred_advisor_id ? Number(rf.preferred_advisor_id) : null })
+      return put<SelfAssessmentData>('/self-assessment/me', { gpa: g, credits: c, exam_score: exam === 'yes' ? e : null, courses_done: done })
+    }, 'Баярлалаа! Хариулт тань хадгалагдлаа.')
     if (!r) return
     await refresh()
-    router.replace(saved ? '/registry' : '/')
+    router.replace(saved ? '/profile' : '/')
   }
 
   return (
@@ -87,8 +98,8 @@ function AssessmentWizard({ data, firstName }: { data: SelfAssessmentData; first
           )}
         </div>
         <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 pb-2">
-          <ProgressBar value={filled} max={3} tone={complete ? 'green' : 'navy'} />
-          <span className="shrink-0 text-xs text-slate-500 tabular-nums">{filled}/3 хэсэг</span>
+          <ProgressBar value={filled} max={sections.length} tone={complete ? 'green' : 'navy'} />
+          <span className="shrink-0 text-xs text-slate-500 tabular-nums">{filled}/{sections.length} хэсэг</span>
         </div>
       </header>
 
@@ -154,6 +165,22 @@ function AssessmentWizard({ data, firstName }: { data: SelfAssessmentData; first
                   )}
                 </div>
               </>
+            )}
+          </Section>
+
+          <Section n={4} done={sections[3]} title="Бүртгэлийн мэдээлэл">
+            {regLocked ? (
+              <p className="text-sm text-slate-500">Таны бүртгэл тэнхимээр батлагдсан. Засах шаардлагатай бол тэнхимд хандана уу.</p>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Утас" required error={fields.phone}>{(id) => <Input id={id} type="tel" maxLength={20} value={rf.phone} onChange={setR('phone')} />}</Field>
+                <Field label="Дипломын төрөл" required error={fields.thesis_type}>{(id) => <Select id={id} value={rf.thesis_type} onChange={setR('thesis_type')}><option value="">Сонгоно уу</option>{reg.thesis_types.map((x) => <option key={x.code} value={x.code}>{x.name}</option>)}</Select>}</Field>
+                <Field label="Байгууллага" error={fields.organization}>{(id) => <Input id={id} maxLength={200} value={rf.organization} onChange={setR('organization')} />}</Field>
+                <Field label="Хүссэн ментор багш" error={fields.preferred_advisor_id} hint="Эцсийн ментор багшийг тэнхим томилно.">{(id) => <Select id={id} value={rf.preferred_advisor_id} onChange={setR('preferred_advisor_id')}><option value="">Сонгоогүй</option>{reg.advisors.map((a) => <option key={a.id} value={a.id}>{a.full_name}</option>)}</Select>}</Field>
+                {(['interests', 'skills', 'team_note'] as const).map((k) => (
+                  <Field key={k} label={{ interests: 'Сонирхож буй чиглэл', skills: 'Ур чадвар', team_note: 'Багаар ажиллах тухай тэмдэглэл' }[k]} error={fields[k]} className="sm:col-span-2">{(id) => <Textarea id={id} maxLength={2000} value={rf[k]} onChange={setR(k)} />}</Field>
+                ))}
+              </div>
             )}
           </Section>
 

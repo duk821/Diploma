@@ -5,13 +5,14 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react'
-import { AlertTriangle, Inbox, Loader2, RotateCcw, X } from 'lucide-react'
+import { AlertTriangle, CircleHelp, Inbox, Loader2, RotateCcw, X } from 'lucide-react'
 import { cn, errorMessage } from '@/lib/utils'
 
 // ------------------------------------------------------------------ Button
@@ -132,15 +133,50 @@ export function CardBody({ className, children }: { className?: string; children
 }
 
 // ------------------------------------------------------------------ Page header
-export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
+/** help: тайлбарыг гарчгийн хажууд жижиг «?» товчоор нууж, дарахад харуулна. */
+export function PageHeader({ title, description, help, actions }: { title: string; description?: ReactNode; help?: ReactNode; actions?: ReactNode }) {
   return (
     <div className="mb-6 flex animate-rise flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 className="title-gradient text-[26px] leading-tight font-bold tracking-tight sm:text-[30px]">{title}</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="title-gradient text-[26px] leading-tight font-bold tracking-tight sm:text-[30px]">{title}</h1>
+          {help && <HelpTip label={`${title}: тайлбар`}>{help}</HelpTip>}
+        </div>
         {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
+  )
+}
+
+/** Жижиг бөөрөнхий «?» товч: дарахад тайлбар гарна, дахин дарах эсвэл гадна дарахад хаагдана. */
+export function HelpTip({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLSpanElement>(null)
+  const id = useId()
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', close)
+    }
+  }, [open])
+  return (
+    <span ref={ref} className="relative inline-flex">
+      <button type="button" aria-label={label} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="inline-flex size-5 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-muted hover:text-brand-700">
+        <CircleHelp className="size-4" aria-hidden="true" />
+      </button>
+      {open && (
+        <span id={id} role="tooltip" className="absolute top-full left-0 z-40 mt-2 w-72 rounded-lg border border-line bg-surface p-3 text-sm font-normal text-slate-600 shadow-lg">
+          {children}
+        </span>
+      )}
+    </span>
   )
 }
 

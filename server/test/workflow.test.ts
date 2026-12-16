@@ -931,6 +931,15 @@ describe('P8 үзлэг, хамгаалалтын бэлтгэл (logic.docx 4.8
     expect((await c.http().get('/api/testimonials/public')).body.testimonials).toHaveLength(0)
   })
 
+  test('эрхлэгчийн самбар: чиглэл, үе шатын гүйцэтгэл, дүнгийн тархалт; багш 403', async () => {
+    expect((await as('t1').get('/api/reports/overview')).status).toBe(403)
+    const r = await as('head').get('/api/reports/overview')
+    expect(r.status).toBe(200)
+    expect(r.body.types.reduce((a: number, t: { n: number }) => a + t.n, 0)).toBeGreaterThan(0)
+    expect(r.body.stages.find((s: { name: string }) => s.name === 'I үзлэг').pct).toBeGreaterThan(0)
+    expect(Array.isArray(r.body.letters)).toBe(true)
+  })
+
   test('багш нарын үнэлгээний самбар: эрхлэгч/НБ; түвшин 1–5, үе шатаар', async () => {
     expect((await as('t1').get('/api/reports/teachers')).status).toBe(403)
     const r = await as('head').get('/api/reports/teachers')
@@ -1620,7 +1629,7 @@ describe('P10 бүртгэл, өөрийн үнэлгээ, байгууллаг�
 
   test('нүүр: оюутан өөрийн үнэлгээ/бүртгэлийн ажил; тэнхимд бөглөөгүй оюутны тоо', async () => {
     const s2 = await as('s2').get('/api/dashboard')
-    expect(s2.body.todo.map((t: { text: string }) => t.text)).toEqual(expect.arrayContaining([expect.stringMatching(/Өөрийн үнэлгээ/), expect.stringMatching(/бүртгэлийн маягтаа/)]))
+    expect(s2.body.todo.map((t: { text: string }) => t.text)).toEqual(expect.arrayContaining([expect.stringMatching(/Өөрийн үнэлгээ/), expect.stringMatching(/бүртгэлийн мэдээллээ/)]))
     const h = await as('head').get('/api/dashboard')
     expect(h.body.todo.some((t: { text: string }) => /бүртгэлээ бөглөөгүй/.test(t.text))).toBe(true)
   })

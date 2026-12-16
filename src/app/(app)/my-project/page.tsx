@@ -21,7 +21,7 @@ function MyProject() {
   const s = useAsync(() => get<ProjectDetail | { project: null }>('/projects/mine'))
   return (
     <>
-      <PageHeader title="Миний төсөл" description="Сэдэв, ментор багш, оноо. Материалаа «Үзлэг, даалгавар»-аас илгээнэ." />
+      <PageHeader title="Миний төсөл" help="Сэдэв, ментор багш, оноо. Материалаа «Үзлэг, даалгавар»-аас илгээнэ." />
       {s.loading ? (
         <LoadingState />
       ) : s.error ? (
