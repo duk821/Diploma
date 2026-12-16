@@ -75,8 +75,8 @@ const GRADES = 'Дүн ба тохиргоо'
 // design.html зөвхөн эрхлэгчийн цэсийг харуулна; бусад эрх нь logic.docx 2-р хэсгийн эрхээр хасагдана
 // Дүн, шүүмж нь «Үзлэг, даалгавар»-ын таб (FLOW_TABS) — хажуугийн цэсэнд гарахгүй
 const MANAGER: NavGroup[] = [
-  { items: [I.home, I.tasks] },
-  { title: FLOW, items: [I.registry, I.topics, I.projects, I.evaluations, I.reviews, I.notebook, I.protocol, I.finalReport] },
+  { items: [I.home] },
+  { title: FLOW, items: [I.topics, I.projects, I.evaluations, I.reviews, I.notebook, I.protocol, I.finalReport] },
   { title: GRADES, items: [I.committee, I.settings, I.users, I.teachers] },
 ]
 // Эрхлэгч: бүртгэл, тэмдэглэл, протокол, комисс, хэрэглэгч нь нарийн бичгийн ажил — цэснээс хасаж, «Хяналт»-аар хянана.
