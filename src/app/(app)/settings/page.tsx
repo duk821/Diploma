@@ -69,7 +69,7 @@ function Settings() {
 
   return (
     <div className="space-y-6">
-      {manager && year && <GraduationCard key={`g${year.id}`} year={year} teachers={s.data.teachers} canAssign={user.role === 'head'} onSaved={s.reload} />}
+      {user.role === 'head' && year && <GraduationCard key={`g${year.id}`} year={year} teachers={s.data.teachers} canAssign={user.role === 'head'} onSaved={s.reload} />}
       {manager && year && <GradeCard key={`d${year.id}`} year={year} onSaved={s.reload} />}
       {!year && <Notice tone="amber">Идэвхтэй хичээлийн жил алга. Доорх «Хичээлийн жил, улирал» хэсгээс нэмж идэвхжүүлнэ үү.</Notice>}
       {milestones.length > 0 && s.data.total !== 100 && <Notice tone="amber">Үе шатуудын дээд онооны нийлбэр {formatScore(s.data.total)} байна (100 байх ёстой).</Notice>}

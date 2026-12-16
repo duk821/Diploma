@@ -69,9 +69,10 @@ const I = {
   surveys: { href: '/surveys', label: 'Санал асуулга', icon: MessageSquareText },
   feedback: { href: '/feedback', label: 'Үнэлгээ, зөвлөмж', icon: MessageSquare },
   oversight: { href: '/oversight', label: 'Нарийн бичгийн ажил', icon: ShieldCheck },
+  docs: { href: '/notebook', label: 'Баримт бичиг', icon: FileText },
 } satisfies Record<string, NavItem>
 
-const FLOW = 'Урсгал'
+const FLOW = 'Явц'
 const GRADES = 'Дүн ба тохиргоо'
 // design.html зөвхөн эрхлэгчийн цэсийг харуулна; бусад эрх нь logic.docx 2-р хэсгийн эрхээр хасагдана
 // Дүн, шүүмж нь «Үзлэг, даалгавар»-ын таб (FLOW_TABS) — хажуугийн цэсэнд гарахгүй
@@ -94,7 +95,13 @@ const ADVISOR: NavGroup[] = [
 export const NAV: Record<Role, NavGroup[]> = {
   head: HEAD,
   // Нарийн бичиг нь мөн ментор багш: багшийн цэс + өөрийн ажлын бүлэг
-  secretary: [...ADVISOR, { title: 'Нарийн бичиг', items: [I.reviews, I.notebook, I.protocol, I.finalReport, I.committee, I.users] }],
+  // Тэмдэглэл, протокол, тайлан нь «Баримт бичиг»-ийн дэд таб (DOC_TABS)
+  secretary: [
+    { items: [I.home] },
+    { title: FLOW, items: [I.topics, I.projects, I.evaluations, I.reviews, I.surveys] },
+    ADVISOR[2],
+    { title: 'Нарийн бичиг', items: [I.docs, I.committee, I.users] },
+  ],
   advisor: ADVISOR,
   student: [
     { items: [I.home] },
@@ -128,14 +135,24 @@ function navFor(role: Role, hasReviews: boolean): NavGroup[] {
 }
 const FLOW_HREFS = FLOW_TABS.map((t) => t.href)
 
-function FlowTabs({ pathname, role }: { pathname: string; role: Role }) {
-  const tabs = FLOW_TABS.filter((t) => t.roles.includes(role))
-  if (tabs.length < 2 || !FLOW_HREFS.includes(pathname)) return null
+/** «Баримт бичиг» доторх табууд — тус бүр өөрийн хуудастай. */
+const DOC_TABS: (NavItem & { roles: Role[] })[] = [
+  { ...I.notebook, roles: ['head', 'secretary'] },
+  { ...I.protocol, roles: ['head', 'secretary', 'dept_assistant'] },
+  { ...I.finalReport, roles: ['head', 'secretary'] },
+]
+const DOC_HREFS = DOC_TABS.map((t) => t.href)
+
+/** Хуудасны дээд дэд цэс (сегмент товч) — 2-оос цөөн таб бол харуулахгүй. */
+function SubTabs({ pathname, role }: { pathname: string; role: Role }) {
+  const group = FLOW_HREFS.includes(pathname) ? { label: 'Үзлэг, даалгавар', tabs: FLOW_TABS } : DOC_HREFS.includes(pathname) ? { label: 'Баримт бичиг', tabs: DOC_TABS } : null
+  const tabs = group?.tabs.filter((t) => t.roles.includes(role)) ?? []
+  if (!group || tabs.length < 2) return null
   return (
-    <nav aria-label="Үзлэг, даалгавар" className="mb-6 flex gap-1 overflow-x-auto rounded-lg bg-muted p-1">
+    <nav aria-label={group.label} className="mb-6 inline-flex max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1.5 shadow-[0_1px_3px_rgb(0_0_0/0.08)]">
       {tabs.map((t) => (
         <Link key={t.href} href={t.href} aria-current={pathname === t.href ? 'page' : undefined}
-          className={cn('inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-all', pathname === t.href ? 'bg-surface text-navy-950 shadow-[0_1px_3px_rgb(0_0_0/0.1)]' : 'text-slate-600 hover:text-navy-950')}>
+          className={cn('inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-all', pathname === t.href ? 'bg-navy-950 text-white shadow-sm' : 'text-slate-500 hover:text-navy-950')}>
           <t.icon className="size-4" />{t.label}
         </Link>
       ))}
@@ -145,6 +162,7 @@ function FlowTabs({ pathname, role }: { pathname: string; role: Role }) {
 
 function isActive(pathname: string, href: string) {
   if (href === '/evaluations' && FLOW_HREFS.includes(pathname)) return true
+  if (href === I.docs.href && DOC_HREFS.includes(pathname)) return true
   const path = href.split('?')[0]
   return pathname === path || pathname.startsWith(`${path}/`)
 }
@@ -349,7 +367,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
         </header>
-        <main className="mx-auto max-w-[1320px] px-3 pt-4 pb-10 sm:px-6 lg:pt-6">{user && <FlowTabs pathname={pathname} role={user.role} />}{children}</main>
+        <main className="mx-auto max-w-[1320px] px-3 pt-4 pb-10 sm:px-6 lg:pt-6">{user && <SubTabs pathname={pathname} role={user.role} />}{children}</main>
       </div>
     </div>
   )
