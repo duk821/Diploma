@@ -40,10 +40,7 @@ export default function AssignmentsPage() {
 
   return (
     <>
-      <PageHeader
-        title="Үзлэгүүд"
-        description="Хэд хэдэн үзлэгийг сонгож доор нь зэрэгцүүлэн харьцуулна."
-      />
+      <PageHeader title="Үзлэгүүд" />
       {milestones.length === 0 ? (
         <EmptyState title="Үзлэг тохируулаагүй байна" description="Нарийн бичиг Үзлэгийн тохиргооноос үзлэгүүдийг үүсгэнэ." />
       ) : (

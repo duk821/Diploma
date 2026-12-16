@@ -99,7 +99,7 @@ export const NAV: Record<Role, NavGroup[]> = {
   ],
   student: [
     { items: [I.home] },
-    { title: FLOW, items: [I.topics, I.myProject, I.evaluations, I.feedback, I.teachers, I.surveys] }, // бүртгэл → /welcome, профайл
+    { title: FLOW, items: [I.topics, I.myProject, I.evaluations, I.teachers, I.surveys] }, // бүртгэл → /welcome, профайл
   ],
   reviewer: [{ items: [I.home] }, { title: FLOW, items: [I.evaluations, I.settings, I.teachers, I.surveys] }],
   admin: [{ items: [I.home] }, { title: GRADES, items: [I.users] }],
