@@ -1,6 +1,7 @@
 // Файлын хадгалалт: production-д Supabase Storage (private bucket), тест/локалд санах ой.
 // Файл API-аар дамжихгүй (Vercel function-ий body хязгаар): browser signed URL руу шууд илгээнэ.
 import { createClient } from '@supabase/supabase-js'
+import { notFound } from '../common/errors.js'
 
 export interface StoredObject {
   size: number
@@ -18,15 +19,24 @@ export interface FileStorage {
 }
 
 export function createSupabaseStorage(url: string, serviceKey: string, bucket: string): FileStorage {
-  const b = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } }).storage.from(bucket)
+  const storage = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } }).storage
+  const b = storage.from(bucket)
   return {
     async createUploadUrl(key) {
-      const { data, error } = await b.createSignedUploadUrl(key)
-      if (error) throw error
+      let { data, error } = await b.createSignedUploadUrl(key)
+      // Bucket байхгүй (шинэ/сэргээсэн Supabase төсөл): private bucket үүсгээд дахин оролдоно
+      if (error && /related resource does not exist|bucket not found/i.test(error.message)) {
+        const created = await storage.createBucket(bucket, { public: false })
+        if (created.error && !/already exists/i.test(created.error.message)) throw created.error
+        ;({ data, error } = await b.createSignedUploadUrl(key))
+      }
+      if (error || !data) throw error
       return { url: data.signedUrl, token: data.token }
     },
     async createDownloadUrl(key, fileName, expiresInSec) {
       const { data, error } = await b.createSignedUrl(key, expiresInSec, { download: fileName })
+      // Хадгалалтаас устсан файл: серверийн алдаа биш, 404
+      if (error && /not found|does not exist/i.test(error.message)) throw notFound('Файл хадгалалтаас олдсонгүй. Дахин илгээнэ үү.')
       if (error) throw error
       return data.signedUrl
     },
