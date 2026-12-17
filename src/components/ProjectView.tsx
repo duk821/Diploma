@@ -736,7 +736,7 @@ export function SubmissionsCard({ projectId, canUpload, milestone }: { projectId
   )
 }
 
-/** Жинхэнэ хамгаалалтын протоколд энэ төслийн талаар хөтөлсөн мөрүүд (зөвхөн харна; хөтлөх нь /protocol — тэнхимийн зохицуулагч). */
+/** Эцсийн хамгаалалтын протоколд энэ төслийн талаар хөтөлсөн мөрүүд (зөвхөн харна; хөтлөх нь /protocol — тэнхимийн зохицуулагч). */
 function ProtocolCard({ projectId }: { projectId: number }) {
   const notes = useAsync(() => get<{ notes: ProtocolNote[] }>(`/projects/${projectId}/protocol-notes`), [projectId])
   const list = notes.data?.notes ?? []

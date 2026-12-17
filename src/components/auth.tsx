@@ -34,22 +34,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void refresh()
   }, [refresh])
-  // Cookie нь бүх tab-д нэг: өөр tab-д өөр хэрэглэгчээр нэвтэрвэл энэ tab-ыг шинэчилнэ (хүсэлт бусдын нэрээр явахаас сэргийлнэ)
+  // Cookie нь бүх tab-д нэг: өөр tab-д өөр хэрэглэгчээр нэвтэрвэл энэ tab-ыг шинэчилнэ (хүсэлт бусдын нэрээр явахаас сэргийлнэ).
+  // Эрх солигдвол (нарийн бичиг болгох/болиулах) цэс дахин нэвтрэхгүйгээр шинэчлэгдэнэ: focus болон минут тутам.
   useEffect(() => {
     if (!user) return
     const check = () => {
       if (document.visibilityState !== 'visible') return
       get<{ user: User }>('/auth/me').then(
-        (r) => r.user.id !== user.id && window.location.reload(),
+        (r) => {
+          if (r.user.id !== user.id) window.location.reload()
+          else if (r.user.role !== user.role || !!r.user.acting_secretary !== !!user.acting_secretary) setUser(r.user)
+        },
         // Сүлжээний түр алдаанд биш, зөвхөн гарсан (401) үед
         (e) => e instanceof ApiError && e.status === 401 && window.location.reload(),
       )
     }
     document.addEventListener('visibilitychange', check)
     window.addEventListener('focus', check)
+    const timer = window.setInterval(check, 60_000)
     return () => {
       document.removeEventListener('visibilitychange', check)
       window.removeEventListener('focus', check)
+      window.clearInterval(timer)
     }
   }, [user])
   const logout = useCallback(async () => {
@@ -76,7 +82,7 @@ export function useUser(): User {
   return user
 }
 
-/** Зөвхөн UX: эрхгүй бол тайлбар харуулна. Жинхэнэ хамгаалалт API-д. */
+/** Зөвхөн UX: эрхгүй бол тайлбар харуулна. Эцсийн хамгаалалт API-д. */
 export function RoleGate({ roles, children }: { roles: Role[]; children: ReactNode }) {
   const { user, loading } = useAuth()
   if (loading) return <LoadingState />

@@ -12,7 +12,6 @@ import { get, put } from '@/lib/api'
 import type { User } from '@/lib/types'
 import { useAction } from '@/lib/useAction'
 import { useAsync } from '@/lib/useAsync'
-import SurveysPage from '../surveys/page'
 import { AreaChart, CriteriaTable, DataCard, level, MetricRow, StatusList, STRONG, WEAK } from '@/components/DashboardCards'
 import { cn, shortName } from '@/lib/utils'
 
@@ -41,12 +40,12 @@ interface Report {
   workload: WorkloadRow[]
   warnings: string[]
 }
-type Tab = 'report' | 'rubric' | 'grades' | 'workload' | 'surveys'
+type Tab = 'report' | 'rubric' | 'grades' | 'workload'
 
 // Тэнхимийн загварын баганууд (Diploma_Цагийн-тооцоо.xlsx)
 const WL: [WorkloadKey, string][] = [
   ['topic_discussion', 'Сэдвийн хэлэлцүүлэг'], ['insp1', 'Үзлэг-1'], ['insp2', 'Үзлэг-2'], ['insp3', 'Үзлэг-3'], ['pre_defense', 'Урьдчилсан'],
-  ['final_defense', 'Жинхэнэ'], ['review', 'Шүүмж'], ['chair', 'Комиссын дарга'], ['secretary', 'Нарийн бичиг'], ['advisor', 'Ментор багш'],
+  ['final_defense', 'Эцсийн'], ['review', 'Шүүмж'], ['chair', 'Комиссын дарга'], ['secretary', 'Нарийн бичиг'], ['advisor', 'Ментор багш'],
 ]
 const ZERO = Object.fromEntries(WL.map(([k]) => [k, 0])) as Cells
 const r2 = (v: number) => Math.round(v * 100) / 100
@@ -68,7 +67,7 @@ function Report() {
   // ?tab=workload гэх мэт холбоосоор шууд нээнэ
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get('tab')
-    if (t === 'workload' || t === 'grades' || t === 'rubric' || t === 'surveys') setTab(t)
+    if (t === 'workload' || t === 'grades' || t === 'rubric') setTab(t)
   }, [])
   if (s.loading && !s.data) return <LoadingState />
   if (s.error || !s.data) return <ErrorState error={s.error} onRetry={s.reload} />
@@ -78,7 +77,6 @@ function Report() {
     workload: { href: '/api/final-report/workload.xlsx', label: 'Цагийн тооцоо (.xlsx)', icon: <FileSpreadsheet className="size-4" aria-hidden />, tone: 'success' as const },
     grades: { href: '/api/final-report/grades.xlsx', label: 'Дүнгийн тайлан (.xlsx)', icon: <FileSpreadsheet className="size-4" aria-hidden />, tone: 'success' as const },
     rubric: null,
-    surveys: null,
   }[tab]
   return (
     <>
@@ -97,8 +95,6 @@ function Report() {
             { value: 'rubric', label: 'СҮД-ийн шинжилгээ' },
             { value: 'grades', label: 'Дүн', count: d.grades.length },
             { value: 'workload', label: 'Цагийн тооцоо', count: d.workload.length },
-            // Санал асуулгыг эрхлэгч үүсгэж, үр дүнг харна (бусад нь «Санал асуулга» цэснээс хариулна)
-            ...(user.role === 'head' ? [{ value: 'surveys' as const, label: 'Санал асуулга' }] : []),
           ]}
         />
         <Warnings items={d.warnings} />
@@ -107,7 +103,6 @@ function Report() {
       {tab === 'workload' && <WorkloadTab key={JSON.stringify(d.workload.map((w) => [w.user_id, w.edited, w.cells]))} d={d} canWrite={canWrite} onSaved={s.setData} />}
       {tab === 'grades' && <GradesTab d={d} />}
       {tab === 'rubric' && <RubricTab />}
-      {tab === 'surveys' && <SurveysPage />}
     </>
   )
 }
@@ -139,7 +134,7 @@ function ReportTab({ d, canWrite, onSaved }: { d: Report; canWrite: boolean; onS
       <div className="grid gap-4 sm:grid-cols-3">
         <Metric label="Хамгаалсан оюутан" value={d.students.length} />
         <Metric label="Эцсийн дүн гарсан" value={`${graded}/${d.grades.length}`} warn={graded < d.grades.length} />
-        <Metric label="Жинхэнэ хамгаалалт" value={d.final.date ?? '—'} sub={[d.final.time, d.final.room].filter(Boolean).join(' · ')} />
+        <Metric label="Эцсийн хамгаалалт" value={d.final.date ?? '—'} sub={[d.final.time, d.final.room].filter(Boolean).join(' · ')} />
       </div>
       <FormCard key={JSON.stringify(d.form)} d={d} canWrite={canWrite} onSaved={onSaved} />
       <Card className="overflow-hidden">

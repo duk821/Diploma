@@ -81,14 +81,15 @@ const GRADES = 'Дүн ба тохиргоо'
 // Ажлын самбар, шүүмж хасагдсан; нарийн бичгийн хяналт нүүр самбарт (тэнхимийн эрхлэгчийн шийдвэр, 2026-12).
 const HEAD: NavGroup[] = [
   { items: [I.home] },
-  { title: FLOW, items: [I.topics, I.evaluations, I.finalReport] }, // Төслүүд хасагдсан (эрхлэгчийн шийдвэр, 2026-12)
+  // Төслүүд хасагдсан; санал асуулга буцааж цэсэнд (эрхлэгчийн шийдвэр, 2026-12)
+  { title: FLOW, items: [I.topics, I.evaluations, I.finalReport, I.surveys] },
   { title: GRADES, items: [I.settings, I.teachers] },
 ]
 
+// Багш: үзлэгийн тохиргоо зөвхөн эрхлэгч, нарийн бичигт; багш нар нүүрний доор (2026-12)
 const ADVISOR: NavGroup[] = [
-  { items: [I.home] },
+  { items: [I.home, I.teachers] },
   { title: FLOW, items: [I.topics, I.projects, I.evaluations, I.surveys] },
-  { title: GRADES, items: [I.settings, I.teachers] },
 ]
 
 const SECRETARY_GROUP: NavGroup = { title: 'Нарийн бичиг', items: [I.settings, I.docs, I.committee, I.users] }
@@ -108,10 +109,10 @@ export const NAV: Record<Role, NavGroup[]> = {
     { items: [I.home] },
     { title: FLOW, items: [I.topics, I.myProject, I.evaluations, I.teachers, I.surveys] }, // бүртгэл → /welcome, профайл
   ],
-  reviewer: [{ items: [I.home] }, { title: FLOW, items: [I.evaluations, I.settings, I.teachers, I.surveys] }],
+  reviewer: [{ items: [I.home, I.teachers] }, { title: FLOW, items: [I.evaluations, I.surveys] }],
   admin: [{ items: [I.home] }, { title: GRADES, items: [I.users] }],
   external: [], // нэвтрэхгүй
-  // Тэнхимийн зохицуулагч: зөвхөн жинхэнэ хамгаалалтын протокол хөтөлнө
+  // Тэнхимийн зохицуулагч: зөвхөн эцсийн хамгаалалтын протокол хөтөлнө
   dept_assistant: [{ items: [I.home] }, { title: FLOW, items: [I.protocol] }],
 }
 
@@ -121,12 +122,23 @@ export const FLOW_TABS: (NavItem & { roles: Role[] })[] = [
   { ...I.evaluations, label: 'Үзлэгүүд', roles: ['head', 'secretary', 'advisor', 'reviewer', 'student'] },
 ]
 
-/** Шүүмжийн цэс: тэнхимд үргэлж; багш, шүүмжлэгчид зөвхөн шүүмж оноогдсон үед. */
+/** Шүүмжийн цэс: нарийн бичигт үргэлж; багш, эрхлэгч, шүүмжлэгчид зөвхөн шүүмж оноогдсон үед.
+ *  Нарийн бичиг оноох/болиулахад дахин нэвтрэхгүйгээр гарч/алга болно (focus болон минут тутам шалгана). */
 function useHasReviews(role: Role) {
   const [has, setHas] = useState(false)
   useEffect(() => {
-    if (role !== 'advisor' && role !== 'reviewer') return
-    get<{ reviews: unknown[] }>('/reviews/mine').then((r) => setHas(r.reviews.length > 0), () => setHas(false))
+    if (role !== 'advisor' && role !== 'reviewer' && role !== 'head') return setHas(false)
+    const check = () => {
+      if (document.visibilityState !== 'visible') return
+      get<{ reviews: { current: boolean }[] }>('/reviews/mine').then((r) => setHas(r.reviews.length > 0), () => {})
+    }
+    check()
+    window.addEventListener('focus', check)
+    const timer = window.setInterval(check, 60_000)
+    return () => {
+      window.removeEventListener('focus', check)
+      window.clearInterval(timer)
+    }
   }, [role])
   return has
 }

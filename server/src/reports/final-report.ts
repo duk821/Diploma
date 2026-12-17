@@ -46,7 +46,7 @@ export interface FinalReport {
 const DEFAULT_FORM: FinalReportForm = { report_date: null, decree_date: null, decree_no: '', topic_discussion_date: null, inspection_rooms: '', talk_minutes: 15, course_code: 'ISFP431' }
 const TYPE_ORDER = ['research', 'development', 'analysis_design', 'innovation', 'certificate'] // загварын дараалал
 const RATE_LABEL: Record<string, string> = {
-  topic_discussion: 'Сэдвийн хэлэлцүүлэг', inspection: 'Явцын үзлэг', pre_defense: 'Урьдчилсан хамгаалалт', final_committee: 'Жинхэнэ хамгаалалтын комисс',
+  topic_discussion: 'Сэдвийн хэлэлцүүлэг', inspection: 'Явцын үзлэг', pre_defense: 'Урьдчилсан хамгаалалт', final_committee: 'Эцсийн хамгаалалтын комисс',
   review: 'Шүүмж', chair: 'Комиссын дарга', secretary: 'Нарийн бичиг', advisor: 'Ментор багш',
 }
 
@@ -69,7 +69,7 @@ export async function loadFinalReport(q: Queryable, yearId: number): Promise<Fin
       `select id, code::text as code, name, max_score, due_date::text as due_date, room from milestones where academic_year_id = $1 order by sort_order`,
       [yearId],
     ),
-    // Хамгаалалтад орсон (батлагдсан, хойшлоогүй) оюутан бүр нэг мөр, жинхэнэ хамгаалалтын хуваарийн дарааллаар
+    // Хамгаалалтад орсон (батлагдсан, хойшлоогүй) оюутан бүр нэг мөр, эцсийн хамгаалалтын хуваарийн дарааллаар
     q.query<{ code: string; full_name: string; topic: string; type: string; advisor: string | null; reviewer: string | null }>(
       `select su.student_code as code, su.full_name, t.title as topic, tt.name as type, a.full_name as advisor, rv.full_name as reviewer
          from projects p
@@ -162,7 +162,7 @@ export async function loadFinalReport(q: Queryable, yearId: number): Promise<Fin
   }))
   const warnings: string[] = []
   if (!f?.has_form) warnings.push('Тайлангийн мэдээллийг (огноо, тушаал, өрөө) хадгалаагүй байна.')
-  if (!committee.some((c) => c.role === 'chair')) warnings.push('Жинхэнэ хамгаалалтын комиссын дарга томилоогүй.')
+  if (!committee.some((c) => c.role === 'chair')) warnings.push('Эцсийн хамгаалалтын комиссын дарга томилоогүй.')
   const noReviewer = studentRows.filter((s) => !s.reviewer).length
   if (noReviewer) warnings.push(`${noReviewer} оюутанд шүүмжлэгч оноогоогүй.`)
   const ungraded = grades.rows.filter((g) => g.points == null).length
@@ -190,7 +190,7 @@ export async function loadFinalReport(q: Queryable, yearId: number): Promise<Fin
 /**
  * Цагийн тооцоо: улирлын workload_rates (Үзлэгийн тохиргоо) × оролцоо.
  * сэдвийн хэлэлцүүлэг = энэ улиралд сэдэв дэвшүүлсэн эсвэл удирдсан багш; үзлэг/хамгаалалт = тухайн үе шатны комисс;
- * шүүмж = илгээсэн шүүмж тутам; дарга = жинхэнэ хамгаалалтын комиссын дарга; нарийн бичиг = улирлын нарийн бичиг; ментор багш = оюутан тутам.
+ * шүүмж = илгээсэн шүүмж тутам; дарга = эцсийн хамгаалалтын комиссын дарга; нарийн бичиг = улирлын нарийн бичиг; ментор багш = оюутан тутам.
  */
 async function loadWorkload(q: Queryable, yearId: number, rates: Record<string, number>, secretaryId: number | null, ms: { id: number; code: string }[], overrides: WorkloadOverrides) {
   const rate = (k: string) => Number(rates[k] ?? 0)
@@ -314,7 +314,7 @@ function gradesSection(d: FinalReport) {
 
 const WL_COLS: [WorkloadKey, string][] = [
   ['topic_discussion', 'Сэдвийн хэлэлцүүлэг'], ['insp1', 'Үзлэг-1'], ['insp2', 'Үзлэг-2'], ['insp3', 'Үзлэг-3'], ['pre_defense', 'Урьдчилсан хамгаалалт'],
-  ['final_defense', 'Жинхэнэ хамгаалалт'], ['review', 'Дипломын шүүмж'], ['chair', 'Комиссын дарга'], ['secretary', 'Нарийн бичиг'], ['advisor', 'Ментор багш'],
+  ['final_defense', 'Эцсийн хамгаалалт'], ['review', 'Дипломын шүүмж'], ['chair', 'Комиссын дарга'], ['secretary', 'Нарийн бичиг'], ['advisor', 'Ментор багш'],
 ]
 function workloadSection(d: FinalReport) {
   const sem = d.year.semester === 1 ? '1' : '2'

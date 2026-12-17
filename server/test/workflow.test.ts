@@ -104,7 +104,7 @@ describe('W5 тохиргоо: хичээлийн жил, milestone, шалгу�
   test('milestone-ууд (нийт 100), шалгуур, рубрик', async () => {
     const list: [string, string, number, number][] = [
       ['insp1', 'I үзлэг', 1, 10], ['insp2', 'II үзлэг', 2, 10], ['insp3', 'III үзлэг', 3, 10],
-      ['pre_defense', 'Урьдчилсан хамгаалалт', 4, 20], ['review', 'Шүүмж', 5, 10], ['final_defense', 'Жинхэнэ хамгаалалт', 6, 40],
+      ['pre_defense', 'Урьдчилсан хамгаалалт', 4, 20], ['review', 'Шүүмж', 5, 10], ['final_defense', 'Эцсийн хамгаалалт', 6, 40],
     ]
     expect((await as('t1').post('/api/milestones', { code: 'insp1', name: 'x', sort_order: 1, max_score: 10 })).status).toBe(403)
     for (const [code, name, sort_order, max_score] of list) {
@@ -396,7 +396,7 @@ describe('Шүүмж, протокол, хуваарь, тайлан', () => {
     expect((await as('rev').get('/api/reviews/mine')).body.reviews).toHaveLength(1)
   })
 
-  test('протокол: ментор багш, комисс, нарийн бичиг бичихгүй (зөвхөн тэнхимийн зохицуулагч, жинхэнэ хамгаалалтад)', async () => {
+  test('протокол: ментор багш, комисс, нарийн бичиг бичихгүй (зөвхөн тэнхимийн зохицуулагч, эцсийн хамгаалалтад)', async () => {
     const url = `/api/projects/${pS1}/protocol-notes`
     for (const k of ['s1', 't1', 't2', 'sec', 'head']) expect((await as(k).post(url, { milestone_id: ms.insp1, note: 'x' })).status, k).toBe(403)
     expect((await as('s1').get(url)).status).toBe(403)
@@ -521,10 +521,10 @@ describe('Тэмдэглэлийн дэвтэр, буцаалт, тайлан, �
     expect(r1).toContain(3) // үнэлэгчийн тоо
     const JSZip = (await import('jszip')).default
     const docXml = async (res: { body: Buffer }) => (await JSZip.loadAsync(res.body)).file('word/document.xml')!.async('string')
-    // Протокол зөвхөн жинхэнэ хамгаалалтад (загвартай .docx-ийг «Жинхэнэ хамгаалалтын протокол» тестэд шалгана)
+    // Протокол зөвхөн эцсийн хамгаалалтад (загвартай .docx-ийг «Эцсийн хамгаалалтын протокол» тестэд шалгана)
     const proto = await as('sec').get(`/api/milestones/${ms.insp1}/protocol.docx?project_id=${pS1}`)
     expect(proto.status).toBe(400)
-    expect(proto.body.error.message).toMatch(/жинхэнэ хамгаалалт/)
+    expect(proto.body.error.message).toMatch(/эцсийн хамгаалалт/)
     const rid = (await as('rev').get('/api/reviews/mine')).body.reviews[0].id
     expect((await as('t3').get(`/api/reviews/${rid}/review.docx`)).status).toBe(403)
     expect((await as('t1').get(`/api/reviews/${rid}/review.docx`)).status).toBe(403) // ментор багш ч харахгүй
@@ -567,7 +567,16 @@ describe('Тэмдэглэлийн дэвтэр, буцаалт, тайлан, �
     expect((await as('sec').get('/api/reviews/suggestions')).body.projects.find((p: Sug) => p.project_id === pTeam).current).toBeNull()
     const ok = await as('sec').post('/api/reviews/assign', { assignments: [{ project_id: pTeam, reviewer_id: team.suggestions[0].user_id, due_date: '2026-12-20' }] })
     expect([ok.status, ok.body.assigned]).toEqual([200, 1])
-    await c.db.tx(ANONYMOUS, (q) => q.query(`delete from reviews where project_id = $1`, [pTeam])) // дараагийн тестийн төлөвийг хадгална
+    // Шүүмжлэгчийг болиулах: зөвхөн илгээгээгүй; багш 403; дахин болиулахад 404 (дараагийн тестийн төлөвийг ч хадгална)
+    const picked = team.suggestions[0].user_id
+    expect((await as('t1').del(`/api/projects/${pTeam}/review`)).status).toBe(403)
+    expect((await as('sec').del(`/api/projects/${pS1}/review`)).status).toBe(400) // илгээсэн шүүмж
+    expect((await as('sec').del(`/api/projects/${pTeam}/review`)).status).toBe(204)
+    expect((await as('sec').del(`/api/projects/${pTeam}/review`)).status).toBe(404)
+    const { rows: n } = await c.db.tx(ANONYMOUS, (q) => q.query<{ title: string }>(`select title from notifications where user_id = $1 order by id desc limit 1`, [picked]))
+    expect(n[0].title).toBe('Шүүмж бичих даалгавар цуцлагдлаа')
+    // Бүх боломжит багш жагсаалтад (зөвхөн 3 биш)
+    expect(team.suggestions.length).toBeGreaterThanOrEqual(3)
   })
 
   test('#9 урьдчилсан хамгаалалтын санал; төслийн бэлэн байдал', async () => {
@@ -964,7 +973,7 @@ describe('P8 үзлэг, хамгаалалтын бэлтгэл (logic.docx 4.8
     expect(r.body.comments.map((x: { body: string }) => x.body)).toEqual(['Хувилбар 1-ийг шалгана уу', 'Бүлэг 2-ыг өргөжүүл'])
   })
 
-  test('гадны гишүүн: зөвхөн жинхэнэ хамгаалалтад, нэвтрэхгүй, холбоосоор үнэлж дүнд орно', async () => {
+  test('гадны гишүүн: зөвхөн эцсийн хамгаалалтад, нэвтрэхгүй, холбоосоор үнэлж дүнд орно', async () => {
     const base = `/api/milestones/${ms.final_defense}/externals`
     const person = { full_name: 'Гадны Шинжээч', organization: 'Зохиомол ХХК' }
     expect((await as('sec').post(`/api/milestones/${ms.insp1}/externals`, person)).status).toBe(400)
@@ -1019,7 +1028,7 @@ describe('P8 үзлэг, хамгаалалтын бэлтгэл (logic.docx 4.8
     expect((await c.http().get(`/api/public/eval/${ext.token}`)).status).toBe(404)
   })
 
-  test('урьдчилсан хамгаалалт: саналаас өөр шийдвэрт тайлбар; тэнцээгүй бол жинхэнэ хамгаалалт хаагдана', async () => {
+  test('урьдчилсан хамгаалалт: саналаас өөр шийдвэрт тайлбар; тэнцээгүй бол эцсийн хамгаалалт хаагдана', async () => {
     const url = `/api/projects/${pS1}/pre-defense`
     expect((await as('t1').post(url, { result: 'passed' })).status).toBe(403)
     const d = await as('s1').get(`/api/projects/${pS1}/defense`)
@@ -1115,7 +1124,7 @@ describe('P8 үзлэг, хамгаалалтын бэлтгэл (logic.docx 4.8
   })
 })
 
-describe('Жинхэнэ хамгаалалтын протокол: тэнхимийн зохицуулагч хөтөлнө, загвартай .docx', () => {
+describe('Эцсийн хамгаалалтын протокол: тэнхимийн зохицуулагч хөтөлнө, загвартай .docx', () => {
   const base = () => `/api/milestones/${ms.final_defense}/defense-protocol`
   let noteId: number
 
@@ -1194,7 +1203,7 @@ describe('Жинхэнэ хамгаалалтын протокол: тэнхим
     expect(notes(ed.body)[1]).toMatchObject({ speaker: 'О.Тулга', note: 'Яагаад энэ сэдвийг сонгосон бэ? Практик ач холбогдол?' })
     expect((await as('sec').patch(`/api/protocol-notes/${noteId}`, { note: 'x' })).status).toBe(403)
     expect((await as('sec').del(`/api/protocol-notes/${noteId}`)).status).toBe(403)
-    // Хуучин endpoint: зөвхөн зохицуулагч, зөвхөн жинхэнэ хамгаалалт
+    // Хуучин endpoint: зөвхөн зохицуулагч, зөвхөн эцсийн хамгаалалт
     const old = `/api/projects/${pS1}/protocol-notes`
     expect((await as('asst').post(old, { milestone_id: ms.insp1, note: 'x' })).status).toBe(400)
     expect((await as('head').get(old)).body.notes.every((n: { milestone_id: number }) => n.milestone_id === ms.final_defense)).toBe(true)
@@ -1206,14 +1215,14 @@ describe('Жинхэнэ хамгаалалтын протокол: тэнхим
         q.query(`insert into protocol_notes (project_id, milestone_id, author_id, note) values ($1, $2, app_user_id(), 'x')`, [pS1, milestone]),
       )
     await expect(ins('secretary', ms.final_defense)).rejects.toThrow(/тэнхимийн зохицуулагч/)
-    await expect(ins('dept_assistant', ms.insp2)).rejects.toThrow(/жинхэнэ хамгаалалт/)
+    await expect(ins('dept_assistant', ms.insp2)).rejects.toThrow(/эцсийн хамгаалалт/)
   })
 
   test('.docx: тэнхимийн загварын толгой/хөл/дугаарлалт, комисс, шүүмжийн мөр, хэлсэн хүн, дүгнэлт, гарын үсэг', async () => {
     expect((await as('t1').get(`/api/milestones/${ms.final_defense}/protocol.docx`)).status).toBe(403)
     const res = await as('head').get(`/api/milestones/${ms.final_defense}/protocol.docx`).buffer(true).parse(binary)
     expect(res.status).toBe(200)
-    expect(decodeURIComponent(String(res.headers['content-disposition']))).toContain('Дипломын жинхэнэ хамгаалалт протокол 2026-01-10.docx')
+    expect(decodeURIComponent(String(res.headers['content-disposition']))).toContain('Дипломын эцсийн хамгаалалт протокол 2026-01-10.docx')
     const JSZip = (await import('jszip')).default
     const zip = await JSZip.loadAsync(res.body)
     expect(Object.keys(zip.files)).toEqual(expect.arrayContaining(['word/header1.xml', 'word/footer1.xml', 'word/numbering.xml', 'word/styles.xml', 'word/media/image1.png']))
@@ -1221,12 +1230,12 @@ describe('Жинхэнэ хамгаалалтын протокол: тэнхим
     const xml = await zip.file('word/document.xml')!.async('string')
     const text = xml.replace(/<w:tab\/>/g, '\t').replace(/<\/w:p>/g, '\n').replace(/<[^>]+>/g, '')
     for (const s of [
-      'ДИПЛОМЫН ЖИНХЭНЭ ХАМГААЛАЛТЫН\nПРОТОКОЛ',
+      'ДИПЛОМЫН ЭЦСИЙН ХАМГААЛАЛТЫН\nПРОТОКОЛ',
       'ОГНОО: 2026.01.10',
       'ЭХЭЛСЭН ЦАГ: 10:00',
       'ДУУССАН ЦАГ: 16:30',
       'ХААНА: C102',
-      'ДИПЛОМЫН ЖИНХЭНЭ ХАМГААЛАЛТЫН КОМИССЫН ДАРГА: МСМТ-ийн эрхлэгч Н.Саранчимэг',
+      'ДИПЛОМЫН ЭЦСИЙН ХАМГААЛАЛТЫН КОМИССЫН ДАРГА: МСМТ-ийн эрхлэгч Н.Саранчимэг',
       'КОМИССЫН НАРИЙН БИЧИГ: Д.ХУЛАН /ахлах багш/',
       'КОМИССЫН ГИШҮҮД:',
       'Сэдэв: ',
@@ -1324,7 +1333,7 @@ describe('Эцсийн тайлан (нарийн бичиг): тэнхимий�
     await wb.xlsx.load(x.body)
     const ws = wb.worksheets[0]
     expect(ws.getCell('A3').value).toBe('МЭДЭЭЛЛИЙН СИСТЕМИЙН МЕНЕЖМЕНТИЙН ТЭНХИМ')
-    expect((ws.getRow(7).values as unknown[]).slice(1)).toEqual(['№', 'Багшийн нэр', 'Сэдвийн хэлэлцүүлэг', 'Үзлэг-1', 'Үзлэг-2', 'Үзлэг-3', 'Урьдчилсан хамгаалалт', 'Жинхэнэ хамгаалалт', 'Дипломын шүүмж', 'Комиссын дарга', 'Нарийн бичиг', 'Ментор багш', 'Нийт тооцох кредит'])
+    expect((ws.getRow(7).values as unknown[]).slice(1)).toEqual(['№', 'Багшийн нэр', 'Сэдвийн хэлэлцүүлэг', 'Үзлэг-1', 'Үзлэг-2', 'Үзлэг-3', 'Урьдчилсан хамгаалалт', 'Эцсийн хамгаалалт', 'Дипломын шүүмж', 'Комиссын дарга', 'Нарийн бичиг', 'Ментор багш', 'Нийт тооцох кредит'])
     expect(ws.getCell('B8').value).toBe('Н.Саранчимэг') // эрхлэгч эхэнд
     expect(ws.getCell('D8').value).toBe(0.8)
     expect((ws.getCell('M8').value as { formula: string }).formula).toBe('SUM(C8:L8)')
@@ -1630,5 +1639,29 @@ describe('P10 бүртгэл, өөрийн үнэлгээ, байгууллаг�
     expect(s2.body.todo.map((t: { text: string }) => t.text)).toEqual(expect.arrayContaining([expect.stringMatching(/Өөрийн үнэлгээ/), expect.stringMatching(/бүртгэлийн мэдээллээ/)]))
     const h = await as('head').get('/api/dashboard')
     expect(h.body.todo.some((t: { text: string }) => /бүртгэлээ бөглөөгүй/.test(t.text))).toBe(true)
+  })
+})
+
+describe('Санал асуулга оюутанд: эцсийн хамгаалалт дууссаны дараа нүүрэнд', () => {
+  test('хамгаалалтын өдөр болоогүй, оноо гараагүй бол харагдахгүй; дууссаны дараа харагдаж хариулна', async () => {
+    // Эцсийн хамгаалалтын оноо гараагүй төсөлтэй оюутан
+    const { rows } = await c.db.tx(ANONYMOUS, (q) =>
+      q.query<{ key: string }>(
+        `select u.email as key from users u join project_members pm on pm.student_id = u.id
+          where not exists (select 1 from v_milestone_scores ms where ms.project_id = pm.project_id and ms.code = 'final_defense' and ms.points is not null)
+          limit 1`,
+      ),
+    )
+    const key = rows[0].key.split('@')[0]
+    const r = await as('head').post('/api/surveys', { title: 'Төгсөгчийн асуулга', audience: 'student', questions: [{ text: 'Сэтгэл ханамж', kind: 'rating' }] })
+    expect(r.status, JSON.stringify(r.body)).toBe(201)
+    const setDue = (d: string) => c.db.tx(ANONYMOUS, (q) => q.query(`update milestones set due_date = $1 where id = $2`, [d, ms.final_defense]))
+    await setDue('2099-01-01')
+    expect((await as(key).get('/api/surveys')).body.surveys.find((x: { id: number }) => x.id === r.body.id)).toBeUndefined()
+    expect((await as(key).put(`/api/surveys/${r.body.id}/response`, { answers: [5] })).status).toBe(403)
+    await setDue('2020-01-01')
+    expect((await as(key).get('/api/surveys')).body.surveys.find((x: { id: number }) => x.id === r.body.id)).toMatchObject({ answered: false })
+    expect((await as(key).put(`/api/surveys/${r.body.id}/response`, { answers: [5] })).status).toBe(200)
+    expect((await as(key).get('/api/surveys')).body.surveys.find((x: { id: number }) => x.id === r.body.id)).toMatchObject({ answered: true })
   })
 })

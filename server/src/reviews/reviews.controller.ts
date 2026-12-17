@@ -1,6 +1,6 @@
 // Шүүмж: эрхлэгч/нарийн бичиг батлагдсан төсөлд шүүмжлэгч ононо (ментор багш өөрөө биш — trigger),
 // шүүмжлэгч бичиж хувиар үнэлнэ. Протокол: зөвхөн нарийн бичиг бичнэ.
-import { Body, Controller, Get, Header, HttpCode, Inject, Param, Post, Put } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Header, HttpCode, Inject, Param, Post, Put } from '@nestjs/common'
 import { z } from 'zod'
 import { DATABASE } from '../di.js'
 import type { Database } from '../db/database.js'
@@ -45,6 +45,21 @@ export class ReviewsController {
     return { review: await asUser(this.db, user, (q) => assignOne(q, user, pid, v.reviewer_id, v.due_date ?? null)) }
   }
 
+  /** Шүүмжлэгчийг болиулах: илгээгээгүй шүүмж устгагдаж, тухайн багшийн «Шүүмж» цэс (өөр шүүмжгүй бол) алга болно. */
+  @Delete('projects/:pid/review')
+  @Roles('head', 'secretary')
+  @HttpCode(204)
+  async unassign(@CurrentUser() user: AuthUser, @Param('pid') raw: string) {
+    const pid = parseId(raw)
+    await asUser(this.db, user, async (q) => {
+      const cur = await q.query<{ status: string; reviewer_id: number }>(`select status, reviewer_id from reviews where project_id = $1`, [pid])
+      if (!cur.rows[0]) throw notFound('Энэ төсөлд шүүмжлэгч оноогоогүй байна.')
+      if (cur.rows[0].status === 'submitted') throw badRequest('Илгээсэн шүүмжийн шүүмжлэгчийг болиулахгүй. Эхлээд шүүмжийг буцаана уу.')
+      await q.query(`delete from reviews where project_id = $1`, [pid])
+      await notify(q, [cur.rows[0].reviewer_id], { kind: 'review', title: 'Шүүмж бичих даалгавар цуцлагдлаа', body: 'Нарийн бичиг таныг энэ төслийн шүүмжлэгчээс чөлөөллөө.', link: '/' })
+    })
+  }
+
   /** Шүүмжлэгчийн санал (#8): батлагдсан төсөл бүрт судалгааны чиглэлийн нийцэл ба ачааллаар 3 нэр дэвшүүлнэ. */
   @Get('reviews/suggestions')
   @Roles('head', 'secretary')
@@ -75,7 +90,7 @@ export class ReviewsController {
           .map((x) => ({ user_id: x.user_id, full_name: x.full_name, role: x.role, organization: x.organization, match: x.profile ? similarity(p.topic_text, x.profile) : 0, load: load.get(x.user_id) ?? 0 }))
           // нийцэл → бага ачаалал → тэнцвэл гадны шүүмжлэгч түрүүлнэ
           .sort((a, b) => b.match - a.match || a.load - b.load || Number(b.role === 'reviewer') - Number(a.role === 'reviewer'))
-          .slice(0, 3)
+          // Бүх боломжит багш (эхний 3 нь санал) — нарийн бичиг аль ч багшийг шүүмжлэгчээр томилж болно
         if (!p.current && ranked[0]) load.set(ranked[0].user_id, ranked[0].load + 1)
         return { project_id: p.project_id, title: p.title, advisor_name: p.advisor_name, current: p.current, suggestions: ranked }
       })
@@ -231,7 +246,7 @@ export class ReviewsController {
     return { notes: rows }
   }
 
-  /** Протоколын мөр: зөвхөн тэнхимийн зохицуулагч, зөвхөн жинхэнэ хамгаалалтад (хэлсэн хүнтэй хөтлөх нь /protocol хуудсанд). */
+  /** Протоколын мөр: зөвхөн тэнхимийн зохицуулагч, зөвхөн эцсийн хамгаалалтад (хэлсэн хүнтэй хөтлөх нь /protocol хуудсанд). */
   @Post('projects/:pid/protocol-notes')
   @Roles('dept_assistant')
   async addNote(@CurrentUser() user: AuthUser, @Param('pid') raw: string, @Body() body: unknown) {
@@ -243,7 +258,7 @@ export class ReviewsController {
         [pid, v.milestone_id],
       )
       if (!ok.rows[0]) throw badRequest('Milestone энэ төслийн улиралд хамаарахгүй.')
-      if (ok.rows[0].code !== 'final_defense') throw badRequest('Протокол зөвхөн жинхэнэ хамгаалалтад хөтлөгдөнө.')
+      if (ok.rows[0].code !== 'final_defense') throw badRequest('Протокол зөвхөн эцсийн хамгаалалтад хөтлөгдөнө.')
       await q.query(`insert into protocol_notes (project_id, milestone_id, author_id, note) values ($1, $2, $3, $4)`, [pid, v.milestone_id, user.id, v.note])
     })
     return this.notes(user, raw)

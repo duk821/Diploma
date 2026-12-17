@@ -59,7 +59,7 @@ export class JobsService {
           link: '/reviews',
         })
       }
-      // Ментор багшийн тодорхойлолт: жинхэнэ хамгаалалтаас 5 ба 3 хоногийн өмнө
+      // Ментор багшийн тодорхойлолт: эцсийн хамгаалалтаас 5 ба 3 хоногийн өмнө
       const refs = await q.query<{ pid: number; uid: number; title: string; n: number }>(
         `select p.id as pid, p.advisor_id as uid, t.title, (m.due_date - ${TODAY}) as n
            from milestones m

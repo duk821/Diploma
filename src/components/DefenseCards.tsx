@@ -122,7 +122,7 @@ function DefenseCard({ projectId, d, onChange, isAdvisor }: { projectId: number;
             <span className="block text-slate-500">{def.suspended_by_name} · {formatDateTime(def.suspended_at)}</span>
           </Notice>
         ) : (
-          d.postponed && <Notice tone="red" title="Төгсөлт хойшилсон">Урьдчилсан хамгаалалтад тэнцээгүй тул жинхэнэ хамгаалалтад үнэлэх, товлох боломжгүй.</Notice>
+          d.postponed && <Notice tone="red" title="Төгсөлт хойшилсон">Урьдчилсан хамгаалалтад тэнцээгүй тул эцсийн хамгаалалтад үнэлэх, товлох боломжгүй.</Notice>
         )}
         {manager && (
           <div>
@@ -224,7 +224,7 @@ function DefenseCard({ projectId, d, onChange, isAdvisor }: { projectId: number;
         open={decision !== null}
         onClose={() => setDecision(null)}
         title={`Урьдчилсан хамгаалалт: ${decision ? RESULT[decision] : ''}`}
-        description={decision === 'failed' ? 'Төгсөлт хойшилно: жинхэнэ хамгаалалтын тов цуцлагдаж, үнэлгээ хаагдана.' : undefined}
+        description={decision === 'failed' ? 'Төгсөлт хойшилно: эцсийн хамгаалалтын тов цуцлагдаж, үнэлгээ хаагдана.' : undefined}
         footer={<Button loading={busy === 'pre'} disabled={decision !== sg.result && !reason.trim()} onClick={decide}>Хадгалах</Button>}
       >
         <Field label="Тайлбар" required={decision !== sg.result} error={fields.reason} hint={decision !== sg.result ? 'Системийн саналаас өөр шийдвэрт тайлбар заавал.' : undefined}>

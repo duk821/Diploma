@@ -1,4 +1,4 @@
-// Жинхэнэ хамгаалалтын протокол: тэнхимийн зохицуулагч хамгаалалтын үеэр хэлсэн хүн бүрийн үгийг мөр мөрөөр хөтөлж,
+// Эцсийн хамгаалалтын протокол: тэнхимийн зохицуулагч хамгаалалтын үеэр хэлсэн хүн бүрийн үгийг мөр мөрөөр хөтөлж,
 // дуусаад тэнхимийн загвартай .docx татна. Эрхлэгч, нарийн бичиг зөвхөн харж, татна.
 // Бичих эрх: @Roles('dept_assistant') + DB trigger (trg_defense_protocol_guard) — зөвхөн final_defense.
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Query, Res, StreamableFile } from '@nestjs/common'
@@ -88,7 +88,7 @@ export class ProtocolController {
     const v = raw0.entries !== undefined ? notesSchema.parse(raw0) : (({ project_id, speaker, note }) => ({ project_id, entries: [{ speaker, note }] }))(noteSchema.parse(raw0))
     return asUser(this.db, user, async (q) => {
       const d = await loadDefenseProtocol(q, id)
-      if (!d.projects.some((p) => p.project_id === v.project_id)) throw badRequest('Энэ төсөл жинхэнэ хамгаалалтад ороогүй байна.', { project_id: 'Төсөл буруу.' })
+      if (!d.projects.some((p) => p.project_id === v.project_id)) throw badRequest('Энэ төсөл эцсийн хамгаалалтад ороогүй байна.', { project_id: 'Төсөл буруу.' })
       let last = 0
       for (const e of v.entries) {
         const { rows } = await q.query<{ id: number }>(
@@ -144,7 +144,7 @@ export class ProtocolController {
       }
       const day = d.header.held_on ?? 'огноогүй'
       res.setHeader('Content-Type', DOCX)
-      res.setHeader('Content-Disposition', attachment(`Дипломын жинхэнэ хамгаалалт протокол ${day}.docx`, `defense-protocol-${d.milestone.id}.docx`))
+      res.setHeader('Content-Disposition', attachment(`Дипломын эцсийн хамгаалалт протокол ${day}.docx`, `defense-protocol-${d.milestone.id}.docx`))
       return new StreamableFile(await defenseProtocolDocx(d))
     })
   }

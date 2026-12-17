@@ -62,7 +62,7 @@ export class AuthGuard implements CanActivate {
     ])
     const u = rows[0]
     if (!u || !u.is_active) throw unauthorized('Таны бүртгэл идэвхгүй эсвэл устгагдсан байна.')
-    if (u.role !== payload.role) throw unauthorized('Таны эрх өөрчлөгдсөн тул дахин нэвтэрнэ үү.')
+    // Эрхийг токеноос биш DB-ээс авна: эрх солигдоход дахин нэвтрэхгүйгээр шууд шинэ эрхээр ажиллана (2026-12)
     req.user = { id: u.id, email: u.email, full_name: u.full_name, role: u.role, student_code: u.student_code, acting_secretary: !!u.acting_secretary }
 
     const roles = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES, targets)

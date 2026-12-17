@@ -1,5 +1,5 @@
 // Үнэлгээний тэмдэглэлийн дэвтэр (#3, #6): үзлэг бүрийн төсөл × үнэлэгчийн төлөв, сануулга,
-// тэнхимийн Excel тайлан (#5), шүүмжийн .docx (#4). Протокол → defense/protocol.controller.ts (зөвхөн жинхэнэ хамгаалалт).
+// тэнхимийн Excel тайлан (#5), шүүмжийн .docx (#4). Протокол → defense/protocol.controller.ts (зөвхөн эцсийн хамгаалалт).
 // Үнэлэгч = тэнхимийн эрхлэгч(үүд) + төслийн ментор багш + тухайн үзлэгийн комисс (evaluations ELIGIBLE-тэй ижил).
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Res, StreamableFile } from '@nestjs/common'
 import type { Response } from 'express'

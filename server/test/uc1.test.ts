@@ -146,7 +146,7 @@ describe('UC1 эрхийн хяналт ба хэрэглэгч удирдах (
     expect(res.status).toBe(403)
   })
 
-  test('эрх өөрчлөхөд аудитад хэн өөрчилсөн нь бүртгэгдэж, хуучин session хүчингүй болно', async () => {
+  test('эрх өөрчлөхөд аудитад хэн өөрчилсөн нь бүртгэгдэж, дахин нэвтрэхгүйгээр шинэ эрх шууд үйлчилнэ', async () => {
     await c.addUser('rev', 'advisor')
     const revCookie = await c.cookieOf('rev')
     const res = await c.http().patch(`/api/users/${c.ids.rev}`).set('Cookie', await c.cookieOf('head')).send({ role: 'reviewer', organization: 'Гадны байгууллага' })
@@ -156,7 +156,11 @@ describe('UC1 эрхийн хяналт ба хэрэглэгч удирдах (
       q.query<{ actor_id: number }>(`select actor_id from audit_log where table_name = 'users' and row_key = $1`, [String(c.ids.rev)]),
     )
     expect(rows.at(-1)?.actor_id).toBe(c.ids.head)
-    expect((await c.http().get('/api/auth/me').set('Cookie', revCookie)).status).toBe(401)
+    // Хуучин cookie-ээр ч эрх DB-ээс уншигдана: багшийн эрхгүй болж, шүүмжлэгчээр ажиллана
+    const me = await c.http().get('/api/auth/me').set('Cookie', revCookie)
+    expect(me.status).toBe(200)
+    expect(me.body.user.role).toBe('reviewer')
+    expect((await c.http().get('/api/reviews/suggestions').set('Cookie', revCookie)).status).toBe(403)
   })
 
   test('идэвхгүй болгосон хэрэглэгчийн session ажиллахгүй, нэвтрэхэд 403', async () => {

@@ -1,5 +1,5 @@
-// Жинхэнэ хамгаалалтын протокол: өгөгдөл ачаалах ба тэнхимийн загвараар .docx үүсгэх.
-// Загвар: assets/defense-protocol-template.docx (тэнхимийн «Дипломын жинхэнэ хамгаалалт протокол 2026-01-05»-оос
+// Эцсийн хамгаалалтын протокол: өгөгдөл ачаалах ба тэнхимийн загвараар .docx үүсгэх.
+// Загвар: assets/defense-protocol-template.docx (тэнхимийн «Дипломын эцсийн хамгаалалт протокол 2026-01-05»-оос
 // агуулгыг нь хоослосон хуулбар). Стиль, толгой (СЭЗИС лого), хөл (хуудасны дугаар), дугаарлалт тэр чигээрээ хадгалагдана;
 // энд зөвхөн <w:body>-ийн агуулгыг загварын догол мөрийн форматаар бөглөнө.
 import { readFileSync } from 'node:fs'
@@ -53,7 +53,7 @@ export function shortName(full: string): string {
 /** Протоколын бүх өгөгдөл. Хойшилсон (түтгэлзсэн/тэнцээгүй) төсөл хамгаалалтад орохгүй тул орохгүй. */
 export async function loadDefenseProtocol(q: Queryable, milestoneId: number): Promise<DefenseProtocol> {
   const s = await loadStatus(q, milestoneId)
-  if (s.milestone.code !== 'final_defense') throw badRequest('Протокол зөвхөн жинхэнэ хамгаалалтад хөтлөгдөнө.')
+  if (s.milestone.code !== 'final_defense') throw badRequest('Протокол зөвхөн эцсийн хамгаалалтад хөтлөгдөнө.')
   const projects = s.projects.filter((p) => !p.postponed)
   const ids = projects.map((p) => p.project_id)
   const [head, committee, reviews, notes] = await Promise.all([
@@ -162,7 +162,7 @@ export function protocolBody(d: DefenseProtocol): string {
   const secretary = d.committee.find((c) => c.role === 'secretary')
   const members = d.committee.filter((c) => c.role === 'member')
 
-  out.push(p(PPR.title, r('ДИПЛОМЫН ЖИНХЭНЭ ХАМГААЛАЛТЫН', true)))
+  out.push(p(PPR.title, r('ДИПЛОМЫН ЭЦСИЙН ХАМГААЛАЛТЫН', true)))
   out.push(p(PPR.title, r('ПРОТОКОЛ', true)))
   out.push(p(PPR.title))
   out.push(p(PPR.field, r('ОГНОО:', true), r(` ${dotDate(d.header.held_on)}`)))
@@ -171,7 +171,7 @@ export function protocolBody(d: DefenseProtocol): string {
   out.push(p(PPR.field, r('ХААНА:', true), r(` ${d.header.room ?? DOTS}`)))
   out.push(p(PPR.field))
   out.push(
-    p(PPR.officer, r('ДИПЛОМЫН ЖИНХЭНЭ ХАМГААЛАЛТЫН КОМИССЫН ДАРГА:', true), r(` ${chair ? [chair.position, shortName(chair.full_name)].filter(Boolean).join(' ') : DOTS}`)),
+    p(PPR.officer, r('ДИПЛОМЫН ЭЦСИЙН ХАМГААЛАЛТЫН КОМИССЫН ДАРГА:', true), r(` ${chair ? [chair.position, shortName(chair.full_name)].filter(Boolean).join(' ') : DOTS}`)),
   )
   out.push(
     p(

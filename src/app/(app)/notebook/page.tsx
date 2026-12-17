@@ -1,7 +1,7 @@
 'use client'
 
 // Үнэлгээний тэмдэглэл (#3): үзлэг бүрийн төсөл × үнэлэгчийн явц (#6), сануулга, буцаалт (#7),
-// протокол .docx (#4, зөвхөн жинхэнэ хамгаалалт), тэнхимийн Excel тайлан (#5).
+// протокол .docx (#4, зөвхөн эцсийн хамгаалалт), тэнхимийн Excel тайлан (#5).
 import { useState } from 'react'
 import { BellRing, FileSpreadsheet, FileText, Undo2 } from 'lucide-react'
 import { isSecretary, RoleGate, useUser } from '@/components/auth'
@@ -59,7 +59,7 @@ function Notebook() {
   if (ms.error || !ms.data) return <ErrorState error={ms.error} onRetry={ms.reload} />
   const list = ms.data.milestones.filter((m) => m.code !== 'review')
   const current = sel ?? list[0]?.id ?? null
-  // Протокол зөвхөн жинхэнэ хамгаалалтад (тэнхимийн зохицуулагч /protocol хуудсанд хөтөлнө)
+  // Протокол зөвхөн эцсийн хамгаалалтад (тэнхимийн зохицуулагч /protocol хуудсанд хөтөлнө)
   const final = list.find((m) => m.id === current)?.code === 'final_defense'
   return (
     <>

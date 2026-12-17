@@ -1,4 +1,4 @@
-// Milestone (I–III үзлэг, урьдчилсан/жинхэнэ хамгаалалт, шүүмж), шалгуур, рубрик, комисс, хуваарь.
+// Milestone (I–III үзлэг, урьдчилсан/эцсийн хамгаалалт, шүүмж), шалгуур, рубрик, комисс, хуваарь.
 // Тохируулах: эрхлэгч, нарийн бичиг. Унших: бүх нэвтэрсэн (оюутан шалгуур, хуваарийг харна).
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Query } from '@nestjs/common'
 import { z } from 'zod'
@@ -12,7 +12,7 @@ import { asUser, CurrentUser, Roles, type AuthUser } from '../auth/auth.guard.js
 
 const STAFF = ['head', 'secretary'] as const
 const CODES = ['insp1', 'insp2', 'insp3', 'insp4', 'pre_defense', 'final_defense', 'review'] as const
-/** Явцын үзлэгийн тоо улиралд (нарийн бичиг тохируулна); урьдчилсан, жинхэнэ хамгаалалт тус бүр 1 (milestones_uk). */
+/** Явцын үзлэгийн тоо улиралд (нарийн бичиг тохируулна); урьдчилсан, эцсийн хамгаалалт тус бүр 1 (milestones_uk). */
 const MIN_INSPECTIONS = 2
 
 const milestoneFields = {
@@ -133,7 +133,7 @@ export class MilestonesController {
       )
       const m = rows[0]
       if (!m) throw notFound('Үе шат олдсонгүй.')
-      if (!m.code.startsWith('insp')) throw badRequest('Урьдчилсан, жинхэнэ хамгаалалт, шүүмжийг устгахгүй (заавал байна).')
+      if (!m.code.startsWith('insp')) throw badRequest('Урьдчилсан, эцсийн хамгаалалт, шүүмжийг устгахгүй (заавал байна).')
       if (m.n <= MIN_INSPECTIONS) throw badRequest(`Улиралд дор хаяж ${MIN_INSPECTIONS} явцын үзлэг байна.`)
       if (m.used) throw new HttpError(409, 'in_use', 'Үнэлгээ эсвэл материалтай үзлэгийг устгахгүй.')
       await q.query(`delete from milestones where id = $1`, [id])

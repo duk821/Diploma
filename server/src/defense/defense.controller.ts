@@ -211,7 +211,7 @@ export class DefenseController {
         body: v.reason || undefined,
         link: `/projects/${id}`,
       })
-      // Хойшилсон төслийн жинхэнэ хамгаалалтын товыг цуцална (дахин товлохыг trigger хориглоно)
+      // Хойшилсон төслийн эцсийн хамгаалалтын товыг цуцална (дахин товлохыг trigger хориглоно)
       if (v.result === 'failed') {
         await q.query(`delete from schedule_slots s using milestones m where s.milestone_id = m.id and m.code = 'final_defense' and s.project_id = $1`, [id])
       }

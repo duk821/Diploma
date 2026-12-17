@@ -78,15 +78,15 @@ function tasks(data: Board) {
       tracked([ListChecks, 'Рубрик'], 'Үнэлгээний үнэлэмжийн хуудас (рубрик) бэлдэх', `${rubrics}/4 үе шатанд рубрик тохирсон`, '/settings', rubrics, 4),
       tracked([Calculator, 'Үнэлгээ нэгтгэх'], 'Үзлэгийн үнэлгээг нэгтгэх', `${sum(stages, 'evaluated')}/${sum(stages, 'eligible')} төслийн үзлэг үнэлэгдсэн`, '/notebook', sum(stages, 'evaluated'), sum(stages, 'eligible'), true),
     ] },
-    { title: 'Жинхэнэ хамгаалалт', icon: GraduationCap, description: 'Шүүмж, тодорхойлолт, комисс', items: [
-      tracked([Gavel, 'Хуваарь, комисс'], 'Жинхэнэ хамгаалалтын хуваарь, комиссыг томилох', final ? `Комисс ${final.committee} гишүүн · ${finalScheduled}/${passed.length} хуваарьтай` : 'Үе шат тохируулаагүй', '/settings', Math.min(finalScheduled, passed.length) + Number(finalCommittee), passed.length ? passed.length + 1 : 0),
+    { title: 'Эцсийн хамгаалалт', icon: GraduationCap, description: 'Шүүмж, тодорхойлолт, комисс', items: [
+      tracked([Gavel, 'Хуваарь, комисс'], 'Эцсийн хамгаалалтын хуваарь, комиссыг томилох', final ? `Комисс ${final.committee} гишүүн · ${finalScheduled}/${passed.length} хуваарьтай` : 'Үе шат тохируулаагүй', '/settings', Math.min(finalScheduled, passed.length) + Number(finalCommittee), passed.length ? passed.length + 1 : 0),
       tracked([PenLine, 'Шүүмжлэгч'], 'Шүүмж бичих хүмүүсийг товлож ажлыг хүргүүлэх', `${assigned}/${passed.length} төсөлд шүүмжлэгч томилогдсон`, '#reviewer-suggestions', assigned, passed.length),
       tracked([Clock, 'Шүүмжийн хугацаа'], 'Шүүмжийг хамгаалалтаас 3 өдрийн өмнө илгээх', reviewDetail, '#defense-readiness', onTime, passed.length),
       tracked([FileCheck, 'Тодорхойлолт'], 'Ментор багшийн тодорхойлолт гаргуулах', `${references}/${passed.length} тодорхойлолт бүртгэгдсэн`, '#defense-readiness', references, passed.length),
       tracked([Scale, 'Урьдчилсан шийдвэр'], 'Өмнөх үзлэгийн дүнг нэгтгэж урьдчилсан шийдвэр гаргах', `${decisions}/${projects.length} төслийн шийдвэр бүртгэгдсэн`, '/projects?status=approved', decisions, projects.length),
-      task([ClipboardList, 'Үнэлгээний хуудас'], 'Жинхэнэ хамгаалалтын үнэлгээний хуудас бэлдэх', final?.rubrics ? 'Комиссын рубрик бэлэн' : 'Комиссын рубрик хараахан бэлэн болоогүй', '/settings', 'auto'),
-      tracked([ListTodo, 'Бэлэн байдал'], 'Жинхэнэ хамгаалалтын бэлтгэлийн жагсаалт', `${ready}/${passed.length} төсөл бэлэн`, '#defense-readiness', ready, passed.length),
-      tracked([FileText, 'Протокол'], 'Жинхэнэ хамгаалалтын протокол хөтлөх (тэнхимийн зохицуулагч)', final?.elapsed ? `${final.protocols}/${final.elapsed} протокол` : 'Хамгаалалт болоогүй байна', '/protocol', final?.protocols ?? 0, final?.elapsed ?? 0),
+      task([ClipboardList, 'Үнэлгээний хуудас'], 'Эцсийн хамгаалалтын үнэлгээний хуудас бэлдэх', final?.rubrics ? 'Комиссын рубрик бэлэн' : 'Комиссын рубрик хараахан бэлэн болоогүй', '/settings', 'auto'),
+      tracked([ListTodo, 'Бэлэн байдал'], 'Эцсийн хамгаалалтын бэлтгэлийн жагсаалт', `${ready}/${passed.length} төсөл бэлэн`, '#defense-readiness', ready, passed.length),
+      tracked([FileText, 'Протокол'], 'Эцсийн хамгаалалтын протокол хөтлөх (тэнхимийн зохицуулагч)', final?.elapsed ? `${final.protocols}/${final.elapsed} протокол` : 'Хамгаалалт болоогүй байна', '/protocol', final?.protocols ?? 0, final?.elapsed ?? 0),
     ] },
     { title: 'Дүн ба тайлан', icon: ChartColumn, description: 'Батлах, сургалтын алба, цагийн тооцоо', items: [
       tracked([Award, 'Эцсийн дүн'], 'Үнэлсэн оноо эцсийн дүн болж нэгтгэгдэнэ', `${s.graded}/${s.grades} оюутны эцсийн дүн бэлэн`, '/final-report', s.graded, s.grades),

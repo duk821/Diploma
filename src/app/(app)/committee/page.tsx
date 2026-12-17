@@ -48,7 +48,7 @@ function Committee() {
       ))}
       {final && (
         <Card>
-          <CardHeader title="Жинхэнэ хамгаалалтын гадны гишүүд" />
+          <CardHeader title="Эцсийн хамгаалалтын гадны гишүүд" />
           <CardBody><ExternalMembers milestoneId={final.id} onSaved={s.reload} canEdit={canEdit} /></CardBody>
         </Card>
       )}

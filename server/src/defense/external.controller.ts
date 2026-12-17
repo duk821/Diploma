@@ -1,4 +1,4 @@
-// Гадны комиссын гишүүн (зөвхөн жинхэнэ хамгаалалт): системд нэвтрэхгүй, холбоос/QR-ээр нээгдэх маягтаар үнэлнэ.
+// Гадны комиссын гишүүн (зөвхөн эцсийн хамгаалалт): системд нэвтрэхгүй, холбоос/QR-ээр нээгдэх маягтаар үнэлнэ.
 // Гишүүн нь users-д role='external', is_active=false (нэвтрэх, мэдэгдэл авахгүй); үнэлгээ нь evaluations-д орж комиссын дундажид тооцогдоно.
 import { Body, Controller, Delete, Get, Inject, Param, Patch, Post, Put } from '@nestjs/common'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -56,7 +56,7 @@ export class ExternalController {
     return asUser(this.db, user, async (q) => {
       const m = await q.query<{ code: string }>(`select code from milestones where id = $1`, [id])
       if (!m.rows[0]) throw notFound('Үзлэг олдсонгүй.')
-      if (m.rows[0].code !== 'final_defense') throw badRequest('Гадны гишүүнийг зөвхөн жинхэнэ хамгаалалтад томилно.')
+      if (m.rows[0].code !== 'final_defense') throw badRequest('Гадны гишүүнийг зөвхөн эцсийн хамгаалалтад томилно.')
       const u = await q.query<{ id: number }>(
         `insert into users (email, password_hash, full_name, role, organization, position, is_active)
          values ($1, $2, $3, 'external', $4, $5, false) returning id`,

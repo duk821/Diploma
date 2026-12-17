@@ -67,7 +67,6 @@ export default function AssignmentsPage() {
                     <span className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-slate-500">
                       {d !== null && d >= 0 && <DaysChip d={d} />}
                       {!m.is_open && <span>Хаагдсан</span>}
-                      {expanded && <span className="rounded bg-brand-600 px-1.5 py-0.5 text-[11px] font-semibold text-white">Сонгосон</span>}
                     </span>
                   </button>
                 </li>

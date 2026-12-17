@@ -46,7 +46,7 @@ export const MILESTONE_CODES: { code: MilestoneCode; label: string }[] = [
   { code: 'insp4', label: 'IV үзлэг' },
   { code: 'pre_defense', label: 'Урьдчилсан хамгаалалт' },
   { code: 'review', label: 'Шүүмж' },
-  { code: 'final_defense', label: 'Жинхэнэ хамгаалалт' },
+  { code: 'final_defense', label: 'Эцсийн хамгаалалт' },
 ]
 
 export const COMMITTEE_ROLE = { chair: 'Дарга', member: 'Гишүүн', secretary: 'Нарийн бичиг' } as const

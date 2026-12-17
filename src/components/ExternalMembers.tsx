@@ -1,6 +1,6 @@
 'use client'
 
-// Жинхэнэ хамгаалалтын гадны комиссын гишүүд: системд нэвтрэхгүй, холбоос/QR-ээр үнэлгээний маягт нээнэ.
+// Эцсийн хамгаалалтын гадны комиссын гишүүд: системд нэвтрэхгүй, холбоос/QR-ээр үнэлгээний маягт нээнэ.
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { del, get, patch, post } from '@/lib/api'

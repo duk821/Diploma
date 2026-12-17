@@ -99,7 +99,7 @@ export class HomeController {
       add(c.no_reg, 'red', 'оюутан төгсөгчийн бүртгэлээ бөглөөгүй', '/registry')
       if (user.role === 'head' && gradeStatus === 'checked') todo.push({ tone: 'accent', text: 'Нарийн бичиг тулгасан дүн батлахыг хүлээж байна', href: '/final-report' })
     }
-    if (user.role === 'dept_assistant') todo.push({ tone: 'brand', text: 'Жинхэнэ хамгаалалтын протокол хөтлөх', href: '/protocol' })
+    if (user.role === 'dept_assistant') todo.push({ tone: 'brand', text: 'Эцсийн хамгаалалтын протокол хөтлөх', href: '/protocol' })
     add(c.my_evals, 'accent', 'үнэлгээ хийх ажил хүлээгдэж байна', '/evaluations')
     add(c.my_plans, 'accent', 'ажлын төлөвлөгөө батлуулахаар ирсэн', '/projects?status=approved')
     add(c.my_reviews, 'red', 'шүүмж бичигдээгүй байна', '/reviews')

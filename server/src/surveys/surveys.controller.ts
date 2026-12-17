@@ -22,8 +22,13 @@ const createSchema = z.object({
 const openSchema = z.object({ is_open: z.boolean() })
 const answerSchema = z.object({ answers: z.array(z.union([z.number(), z.string().max(2000)])).max(30) })
 
-/** Хэрэглэгч энэ асуулгын оролцогч мөн эсэх: оюутан — тухайн улиралд төсөлтэй (төгсөгч), багш — ментор багш/шүүмжлэгч/нарийн бичиг. */
-const ELIGIBLE = `(s.audience = 'student' and u.role = 'student' and exists (select 1 from project_members pm where pm.student_id = u.id and pm.academic_year_id = s.academic_year_id))
+/** Хэрэглэгч энэ асуулгын оролцогч мөн эсэх: оюутан — тухайн улиралд төсөлтэй (төгсөгч) бөгөөд эцсийн хамгаалалт нь дууссан
+ *  (хамгаалалтын өдөр өнгөрсөн эсвэл төсөлд нь эцсийн хамгаалалтын оноо гарсан), багш — ментор багш/шүүмжлэгч/нарийн бичиг. */
+const ELIGIBLE = `(s.audience = 'student' and u.role = 'student' and exists (select 1 from project_members pm where pm.student_id = u.id and pm.academic_year_id = s.academic_year_id)
+    and exists (select 1 from milestones fm where fm.academic_year_id = s.academic_year_id and fm.code = 'final_defense'
+                  and (fm.due_date < (now() at time zone 'Asia/Ulaanbaatar')::date
+                       or exists (select 1 from v_milestone_scores ms join project_members pm on pm.project_id = ms.project_id
+                                   where ms.milestone_id = fm.id and pm.student_id = u.id and ms.points is not null))))
   or (s.audience = 'teacher' and u.role::text = any($T::text[]))`
 
 @Controller('surveys')

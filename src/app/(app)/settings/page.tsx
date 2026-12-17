@@ -30,7 +30,7 @@ const WORKLOAD: { key: WorkloadKey; label: string; unit: string }[] = [
   { key: 'topic_discussion', label: 'Сэдвийн хэлэлцүүлэг', unit: 'улиралд' },
   { key: 'inspection', label: 'Явцын үзлэг', unit: 'үзлэг тутам' },
   { key: 'pre_defense', label: 'Урьдчилсан хамгаалалт', unit: 'оролцоо' },
-  { key: 'final_committee', label: 'Жинхэнэ хамгаалалтын комисс', unit: 'оролцоо' },
+  { key: 'final_committee', label: 'Эцсийн хамгаалалтын комисс', unit: 'оролцоо' },
   { key: 'review', label: 'Шүүмж', unit: 'шүүмж тутам' },
   { key: 'chair', label: 'Комиссын дарга', unit: 'улиралд' },
   { key: 'secretary', label: 'Нарийн бичиг', unit: 'улиралд' },
@@ -40,7 +40,7 @@ const SECTION = 'mb-3 text-[11px] font-semibold tracking-[0.14em] text-slate-400
 
 export default function SettingsPage() {
   return (
-    <RoleGate roles={['head', 'secretary', 'advisor', 'reviewer']}>
+    <RoleGate roles={['head', 'secretary']}>
       <PageHeader title="Үзлэг, шалгуур, комисс" />
       <Settings />
     </RoleGate>
@@ -76,7 +76,7 @@ function Settings() {
       {isSecretary(user) && <Notice tone="blue">Комиссын гишүүд, үе шат бүрт суух багш, гадны гишүүдийг <Link href="/committee" className="font-semibold underline">Комисс томилох</Link> хуудаснаас бүртгэнэ.</Notice>}
       <div className="space-y-3">
         {year && (insp < 2 || !used.has('pre_defense') || !used.has('final_defense')) && (
-          <Notice tone="amber">Улиралд 2–4 явцын үзлэг, урьдчилсан хамгаалалт 1, жинхэнэ хамгаалалт 1 заавал байна. Одоо {insp} үзлэгтэй.</Notice>
+          <Notice tone="amber">Улиралд 2–4 явцын үзлэг, урьдчилсан хамгаалалт 1, эцсийн хамгаалалт 1 заавал байна. Одоо {insp} үзлэгтэй.</Notice>
         )}
         {milestones.map((m, i) => (
           <MilestoneCard key={m.id} n={i + 1} m={m} manager={manager} canDelete={m.code.startsWith('insp') && insp > 2} types={s.data!.types} onSaved={s.reload} />
@@ -398,7 +398,7 @@ function SaCard({ year, onSaved }: { year: AcademicYear; onSaved: () => void }) 
   return (
     <Collapse
       icon={<span className="grid size-10 shrink-0 place-items-center rounded-[14px] bg-brand-50 text-brand-700"><CalendarRange className="size-5" aria-hidden="true" /></span>}
-      title="Өөрийн үнэлгээний босго"
+      title="Дипломын шалгуур"
       subtitle={`Кредит ≥ ${year.sa_min_credits} · ҮГД ≥ ${year.sa_min_gpa} · Нэгдсэн шалгалт ≥ ${year.sa_min_exam}`}
     >
       <div className="grid gap-4 sm:grid-cols-3">

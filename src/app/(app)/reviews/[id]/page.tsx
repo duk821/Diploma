@@ -4,6 +4,7 @@ import { use, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, FileText, RotateCcw, Save, Send } from 'lucide-react'
 import { isSecretary, useUser } from '@/components/auth'
+import { SubmissionsCard } from '@/components/ProjectView'
 import { Badge, Button, buttonClass, Card, CardBody, ConfirmDialog, Dialog, ErrorState, Field, Input, LoadingState, Notice, PageHeader, Textarea } from '@/components/ui'
 import { get, post, put } from '@/lib/api'
 import { RECORD_STATUS } from '@/lib/labels'
@@ -85,6 +86,10 @@ export default function ReviewPage({ params }: { params: Promise<{ id: string }>
           {(fid) => <Textarea id={fid} rows={3} maxLength={1000} value={ret ?? ''} onChange={(e) => setRet(e.target.value)} />}
         </Field>
       </Dialog>
+      {/* Оюутны илгээсэн материал (зөвхөн оноогдсон шүүмжлэгч, тэнхим харна — API-ийн projectAccess) */}
+      <div className="mb-4">
+        <SubmissionsCard projectId={r.project_id} canUpload={false} />
+      </div>
       <Card className="mb-4">
         <CardBody>
           <h2 className="mb-1 text-sm font-semibold text-navy-900">Шүүмжийн үнэлгээ</h2>

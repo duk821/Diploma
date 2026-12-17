@@ -3,7 +3,7 @@
 // Нүүр (logic.docx 4.2, дизайн pg-dashboard): мэндчилгээ + 3 тоо, явцын 4 карт (багш), шийдвэрлэх ажил, хурдан холбоос.
 import Link from 'next/link'
 import { useState } from 'react'
-import { CheckCircle2, FileUp, Send, Users } from 'lucide-react'
+import { CheckCircle2, FileUp, MessageSquareText, Send, Users } from 'lucide-react'
 import { useUser } from '@/components/auth'
 import { NAV } from '@/components/AppShell'
 import { Channel } from '@/components/Channel'
@@ -75,6 +75,7 @@ export default function Home() {
           })}
         </div>
       )}
+      {user.role === 'student' && <PendingSurveys />}
       {user.role === 'head' ? <HeadHome todo={todo} /> : (<>
       <div className="grid gap-6 lg:grid-cols-2">
         <TodoPanel todo={todo} />
@@ -149,6 +150,25 @@ function TodoPanel({ todo }: { todo: DashboardTodo[] }) {
             <span className="flex-1 text-slate-800">{t.text}</span>
           </Link>
         ))}
+      </div>
+    </section>
+  )
+}
+
+/** Оюутан: эцсийн хамгаалалтын дараа эрхлэгчийн асуулга нүүрэнд гарна (хариулаагүй нээлттэй асуулга). */
+function PendingSurveys() {
+  const s = useAsync(() => get<{ surveys: { id: number; title: string; questions: unknown[]; answered: boolean }[] }>('/surveys'))
+  const pending = (s.data?.surveys ?? []).filter((x) => !x.answered)
+  if (!pending.length) return null
+  return (
+    <section className="panel mb-6 border-brand-200 bg-brand-50/60">
+      <div className="flex flex-wrap items-center gap-4 px-5 py-4">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-600 text-white"><MessageSquareText className="size-5" aria-hidden="true" /></span>
+        <div className="min-w-0 flex-1">
+          <h2 className="font-bold text-heading">Санал асуулгад хариулна уу</h2>
+          <p className="text-sm text-slate-600">{pending.map((x) => `${x.title} (${x.questions.length} асуулт)`).join(' · ')}</p>
+        </div>
+        <Link href="/surveys" className="inline-flex h-10 items-center rounded-full bg-brand-600 px-5 text-sm font-semibold text-white hover:bg-brand-700">Хариулах</Link>
       </div>
     </section>
   )

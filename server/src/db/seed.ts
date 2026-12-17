@@ -51,7 +51,7 @@ await db.tx({ userId: null, role: 'secretary' }, async (q) => {
     ['insp3', 'III үзлэг', 3, 10, '2025-12-08'],
     ['pre_defense', 'Урьдчилсан хамгаалалт', 5, 20, '2025-12-26'],
     ['review', 'Шүүмж', 6, 10, '2026-01-02'],
-    ['final_defense', 'Жинхэнэ хамгаалалт', 7, 40, '2026-01-05'],
+    ['final_defense', 'Эцсийн хамгаалалт', 7, 40, '2026-01-05'],
   ]
   for (const [code, name, order, max, due] of milestones) {
     await q.query(

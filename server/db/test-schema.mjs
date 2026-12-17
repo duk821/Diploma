@@ -86,7 +86,7 @@ await expectErr('нэг л идэвхтэй улирал байна', () =>
 const ms = {}
 for (const [code, name, order, max] of [
   ['insp1', 'I үзлэг', 1, 10], ['insp2', 'II үзлэг', 2, 10], ['insp3', 'III үзлэг', 3, 10],
-  ['pre_defense', 'Урьдчилсан хамгаалалт', 4, 20], ['review', 'Шүүмж', 5, 10], ['final_defense', 'Жинхэнэ хамгаалалт', 6, 40],
+  ['pre_defense', 'Урьдчилсан хамгаалалт', 4, 20], ['review', 'Шүүмж', 5, 10], ['final_defense', 'Эцсийн хамгаалалт', 6, 40],
 ]) {
   ms[code] = (await one(`insert into milestones (academic_year_id, code, name, sort_order, max_score) values ($1,$2,$3,$4,$5) returning id`, [YEAR, code, name, order, max])).id
 }
@@ -222,7 +222,7 @@ for (const [t, s] of [[T2, [9, 9, 9, 9, 9, 9]], [T3, [10, 9, 9, 9, 9, 9]], [T4, 
   await q(`update evaluations set status='submitted' where id=$1`, [e])
 }
 await q(`alter table evaluations enable trigger evaluations_stage_gate`)
-eq('Жинхэнэ хамгаалалт: 218 / 240 × 40 = 36.33 (тэнхимийн Excel-тэй ижил)',
+eq('Эцсийн хамгаалалт: 218 / 240 × 40 = 36.33 (тэнхимийн Excel-тэй ижил)',
   Number((await one(`select points from v_milestone_scores where project_id=$1 and code='final_defense'`, [P.id])).points), 36.33)
 
 // ------------------------------------------------------------------ review
@@ -247,7 +247,7 @@ for (const [code, score] of [['insp2', 8], ['insp3', 9], ['pre_defense', 5]]) {
   const e = await evaluate(T1, code, [score])
   await q(`update evaluations set status='submitted' where id=$1`, [e])
 }
-eq('урьдчилсан хамгаалалтад 5/10 < 60% авсан төсөл жинхэнэ хамгаалалтад түгжээтэй', (await one(`select project_stage_locked($1,$2) as l`, [P.id, ms.final_defense])).l, true)
+eq('урьдчилсан хамгаалалтад 5/10 < 60% авсан төсөл эцсийн хамгаалалтад түгжээтэй', (await one(`select project_stage_locked($1,$2) as l`, [P.id, ms.final_defense])).l, true)
 const grade = () => one(`select total_points, missing_count, postponed, final_points, letter, delta from v_student_grades where student_id=$1`, [S1])
 let g = await grade()
 eq('урьдчилсан хамгаалалт 10/20 = 50% < θ 60% → «Хойшилсон», эцсийн дүн гарахгүй', [Number(g.total_points), g.missing_count, g.postponed, g.final_points], [82.46, 0, true, null])

@@ -2,10 +2,10 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { Download, Sparkles } from 'lucide-react'
+import { Download, Sparkles, UserMinus } from 'lucide-react'
 import { RoleGate, useUser } from '@/components/auth'
 import { Badge, Button, buttonClass, Card, CardHeader, EmptyState, ErrorState, Field, Input, LoadingState, PageHeader, Select, Table, Td, Th } from '@/components/ui'
-import { get, post } from '@/lib/api'
+import { del, get, post } from '@/lib/api'
 import { useAction } from '@/lib/useAction'
 import { RECORD_STATUS } from '@/lib/labels'
 import type { ReviewListItem } from '@/lib/types'
@@ -64,6 +64,12 @@ function Assign() {
   if (s.loading) return <Card className="mb-6"><LoadingState /></Card>
   if (s.error || !s.data) return <ErrorState error={s.error} onRetry={s.reload} />
   const chosen = Object.entries(pick).filter(([pid, uid]) => uid && s.data!.projects.find((p) => p.project_id === Number(pid))?.current?.reviewer_id !== Number(uid))
+  async function unassign(p: SugProject) {
+    if (await run(`u${p.project_id}`, () => del(`/projects/${p.project_id}/review`), 'Шүүмжлэгчийг болиуллаа.')) {
+      setPick((x) => ({ ...x, [p.project_id]: '' }))
+      s.reload()
+    }
+  }
   async function assign() {
     const r = await run('assign', () => post<{ assigned: number }>('/reviews/assign', { assignments: chosen.map(([pid, uid]) => ({ project_id: Number(pid), reviewer_id: Number(uid), due_date: due || null })) }), 'Шүүмжлэгч оноогдлоо.')
     if (r) s.reload()
@@ -72,7 +78,7 @@ function Assign() {
     <Card className="mb-6">
       <CardHeader
         title="Шүүмжлэгч хуваарилах"
-        description="Санал: сэдэв ба судалгааны чиглэлийн нийцэл, одоогийн ачаалал. Ментор багш, гишүүнийг санал болгохгүй."
+        description="Урьдчилсан хамгаалалтын дараа оюутан бүрт 1 шүүмжлэгч багш томилно. Эхний 3 нь сэдэв ба судалгааны чиглэлийн нийцэл, ачааллаар санал болгосон багш; бусад багшийг ч сонгож болно. Томилогдсон багшид «Шүүмж» цэс гарч, зөвхөн оноогдсон оюутны материал харагдана."
         actions={
           <>
             <Field label="Хугацаа" className="flex items-center gap-2 space-y-0">
@@ -106,6 +112,11 @@ function Assign() {
                         <span className="mt-1 flex gap-3 text-xs">
                           <Link href={`/reviews/${p.current.id}`} className="text-brand-700 hover:underline">Харах</Link>
                           <a href={`/api/reviews/${p.current.id}/review.docx`} className="text-brand-700 hover:underline">Шүүмжийн хуудас (.docx)</a>
+                          {!locked && (
+                            <button type="button" disabled={busy === `u${p.project_id}`} onClick={() => unassign(p)} className="inline-flex items-center gap-1 text-red-700 hover:underline disabled:opacity-50">
+                              <UserMinus className="size-3.5" aria-hidden="true" />Болиулах
+                            </button>
+                          )}
                         </span>
                       </>
                     ) : <span className="text-slate-500">Оноогоогүй</span>}
@@ -119,10 +130,14 @@ function Assign() {
                       onChange={(e) => setPick({ ...pick, [p.project_id]: e.target.value })}
                     >
                       <option value="">— Сонгох —</option>
-                      {options.map((o) => (
-                        <option key={o.user_id} value={o.user_id}>
-                          {o.full_name}{o.role ? ` · нийцэл ${Math.round(o.match * 100)}% · ${o.load} шүүмж` : ''}
-                        </option>
+                      {[{ label: 'Санал болгосон', list: options.slice(0, 3) }, { label: 'Бусад багш', list: options.slice(3) }].filter((g) => g.list.length).map((g) => (
+                        <optgroup key={g.label} label={g.label}>
+                          {g.list.map((o) => (
+                            <option key={o.user_id} value={o.user_id}>
+                              {o.full_name}{o.role ? ` · нийцэл ${Math.round(o.match * 100)}% · ${o.load} шүүмж` : ''}
+                            </option>
+                          ))}
+                        </optgroup>
                       ))}
                     </Select>
                   </Td>
