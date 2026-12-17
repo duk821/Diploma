@@ -10,7 +10,8 @@ export interface StoredObject {
 
 export interface FileStorage {
   createUploadUrl(key: string): Promise<{ url: string; token: string }>
-  createDownloadUrl(key: string, fileName: string, expiresInSec: number): Promise<string>
+  /** inline: хөтөч дотор нээх (PDF харах), үгүй бол файл татна. */
+  createDownloadUrl(key: string, fileName: string, expiresInSec: number, inline?: boolean): Promise<string>
   /** Объект байхгүй бол null. */
   stat(key: string): Promise<StoredObject | null>
   remove(key: string): Promise<void>
@@ -33,8 +34,8 @@ export function createSupabaseStorage(url: string, serviceKey: string, bucket: s
       if (error || !data) throw error
       return { url: data.signedUrl, token: data.token }
     },
-    async createDownloadUrl(key, fileName, expiresInSec) {
-      const { data, error } = await b.createSignedUrl(key, expiresInSec, { download: fileName })
+    async createDownloadUrl(key, fileName, expiresInSec, inline = false) {
+      const { data, error } = await b.createSignedUrl(key, expiresInSec, inline ? undefined : { download: fileName })
       // Хадгалалтаас устсан файл: серверийн алдаа биш, 404
       if (error && /not found|does not exist/i.test(error.message)) throw notFound('Файл хадгалалтаас олдсонгүй. Дахин илгээнэ үү.')
       if (error) throw error
@@ -74,8 +75,8 @@ export function createMemoryStorage() {
     async createUploadUrl(key) {
       return { url: `memory://upload/${key}`, token: 'memory-token' }
     },
-    async createDownloadUrl(key, fileName) {
-      return `memory://download/${key}?name=${encodeURIComponent(fileName)}`
+    async createDownloadUrl(key, fileName, _ttl, inline = false) {
+      return `memory://download/${key}?name=${encodeURIComponent(fileName)}${inline ? '&inline=1' : ''}`
     },
     async stat(key) {
       return objects.get(key) ?? null

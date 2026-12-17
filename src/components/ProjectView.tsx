@@ -662,8 +662,8 @@ export function SubmissionsCard({ projectId, canUpload, milestone }: { projectId
       list.reload()
     }
   }
-  async function download(id: number) {
-    const r = await run(`dl${id}`, () => get<{ url: string }>(`/submissions/${id}/download`))
+  async function download(id: number, inline = false) {
+    const r = await run(`${inline ? 'vw' : 'dl'}${id}`, () => get<{ url: string }>(`/submissions/${id}/download${inline ? '?inline=1' : ''}`))
     if (r) window.open(r.url, '_blank', 'noopener')
   }
 
@@ -708,7 +708,11 @@ export function SubmissionsCard({ projectId, canUpload, milestone }: { projectId
             {subs.map((s) => (
               <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                 <span>
-                  <span className="font-medium">{s.milestone_name}</span> · v{s.version} · {s.file_name}
+                  <span className="font-medium">{s.milestone_name}</span> · v{s.version} ·{' '}
+                  {/* Нэр дээр дарахад PDF шинэ таб дотор харагдана (татахгүй); DOCX/PPTX-ийг хөтөч харуулж чадахгүй тул татна */}
+                  <button type="button" disabled={busy === `vw${s.id}`} onClick={() => download(s.id, /\.pdf$/i.test(s.file_name))} className="text-brand-700 hover:underline disabled:opacity-60">
+                    {s.file_name}
+                  </button>
                   <span className="text-slate-500"> · {(s.size_bytes / 1024 / 1024).toFixed(1)} MB · {s.uploaded_by_name} · {formatDateTime(s.created_at)}</span>
                   {s.note && <span className="block text-slate-600">{s.note}</span>}
                 </span>

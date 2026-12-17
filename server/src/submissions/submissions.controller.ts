@@ -1,6 +1,6 @@
 // Материал илгээх (оюутан): 1) upload URL авна, 2) browser файлыг Storage руу шууд илгээнэ,
 // 3) баталгаажуулна — сервер Storage дахь объектын хэмжээ, төрлийг шалгаж бүртгэнэ (хувилбар +1).
-import { Body, Controller, Get, Header, Inject, Param, Post, StreamableFile } from '@nestjs/common'
+import { Body, Controller, Get, Header, Inject, Param, Post, Query, StreamableFile } from '@nestjs/common'
 import { randomUUID } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
@@ -110,17 +110,19 @@ export class SubmissionsController {
   }
 
   /** Богино хугацааны (5 мин) татах холбоос — зөвхөн төсөлд хандах эрхтэй хүнд. */
+  /** ?inline=1: татахгүйгээр хөтөч дотор харах (PDF). */
   @Get('submissions/:id/download')
-  async download(@CurrentUser() user: AuthUser, @Param('id') raw: string) {
+  async download(@CurrentUser() user: AuthUser, @Param('id') raw: string, @Query('inline') inlineRaw?: string) {
     const id = parseId(raw)
+    const inline = inlineRaw === '1'
     const s = await this.downloadable(user, id)
-    if (!this.config.databaseUrl && IMPORTED_PDF.test(s.storage_key)) return { url: `/api/submissions/${id}/imported-file` }
-    return { url: await this.storage.createDownloadUrl(s.storage_key, s.file_name, DOWNLOAD_TTL_SEC), expires_in: DOWNLOAD_TTL_SEC }
+    if (!this.config.databaseUrl && IMPORTED_PDF.test(s.storage_key)) return { url: `/api/submissions/${id}/imported-file${inline ? '?inline=1' : ''}` }
+    return { url: await this.storage.createDownloadUrl(s.storage_key, s.file_name, DOWNLOAD_TTL_SEC, inline), expires_in: DOWNLOAD_TTL_SEC }
   }
 
   @Get('submissions/:id/imported-file')
   @Header('Cache-Control', 'private, no-store')
-  async importedFile(@CurrentUser() user: AuthUser, @Param('id') raw: string) {
+  async importedFile(@CurrentUser() user: AuthUser, @Param('id') raw: string, @Query('inline') inline?: string) {
     if (this.config.databaseUrl) throw notFound('Файл олдсонгүй.')
     const s = await this.downloadable(user, parseId(raw))
     const match = IMPORTED_PDF.exec(s.storage_key)
@@ -129,7 +131,7 @@ export class SubmissionsController {
     const file = await stat(path).catch(() => null)
     if (!file?.isFile() || file.size !== s.size_bytes) throw notFound('Файл олдсонгүй.')
     const name = encodeURIComponent(s.file_name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)
-    return new StreamableFile(createReadStream(path), { type: 'application/pdf', length: file.size, disposition: `attachment; filename*=UTF-8''${name}` })
+    return new StreamableFile(createReadStream(path), { type: 'application/pdf', length: file.size, disposition: `${inline === '1' ? 'inline' : 'attachment'}; filename*=UTF-8''${name}` })
   }
 
   private async downloadable(user: AuthUser, id: number) {
