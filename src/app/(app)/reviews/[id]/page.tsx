@@ -3,7 +3,7 @@
 import { use, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, FileText, RotateCcw, Save, Send } from 'lucide-react'
-import { useUser } from '@/components/auth'
+import { isSecretary, useUser } from '@/components/auth'
 import { Badge, Button, buttonClass, Card, CardBody, ConfirmDialog, Dialog, ErrorState, Field, Input, LoadingState, Notice, PageHeader, Textarea } from '@/components/ui'
 import { get, post, put } from '@/lib/api'
 import { RECORD_STATUS } from '@/lib/labels'
@@ -69,7 +69,7 @@ export default function ReviewPage({ params }: { params: Promise<{ id: string }>
           <>
             <Badge tone={RECORD_STATUS[r.status].tone}>{RECORD_STATUS[r.status].label}</Badge>
             <a href={`/api/reviews/${id}/review.docx`} className={buttonClass('secondary', 'sm')}><FileText className="size-4" aria-hidden />Шүүмжийн хуудас (.docx)</a>
-            {user.role === 'secretary' && r.status === 'submitted' && <Button size="sm" variant="secondary" icon={<RotateCcw className="size-4" />} onClick={() => setRet('')}>Буцаах</Button>}
+            {isSecretary(user) && r.status === 'submitted' && <Button size="sm" variant="secondary" icon={<RotateCcw className="size-4" />} onClick={() => setRet('')}>Буцаах</Button>}
           </>
         }
       />

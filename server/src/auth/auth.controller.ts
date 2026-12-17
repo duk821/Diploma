@@ -165,7 +165,7 @@ export class AuthController {
   @Get('me')
   async me(@CurrentUser() user: AuthUser) {
     const { rows } = await asUser(this.db, user, (q) => q.query(`select ${ME_COLUMNS} from users where id = $1`, [user.id]))
-    return { user: rows[0] }
+    return { user: { ...rows[0], acting_secretary: !!user.acting_secretary } }
   }
 
   /** Зургийн төрлийг эхний байтаар шалгана (5.6). Хуучныг солино. */

@@ -3,7 +3,7 @@
 // Үзлэг, даалгавар (design.html pg-assignments; logic.docx 4.9): үзлэгүүдийн timeline, дэлгэхэд хуудаснаас гаралгүй ажиллана.
 import { useState } from 'react'
 import { Search, X } from 'lucide-react'
-import { useUser } from '@/components/auth'
+import { isSecretary, useUser } from '@/components/auth'
 import { EvaluationGrid } from '@/components/EvaluationGrid'
 import { ExternalScores } from '@/components/ExternalScores'
 import { SubmissionsCard } from '@/components/ProjectView'
@@ -98,7 +98,7 @@ export default function AssignmentsPage() {
                       <Notice tone="amber">Танд энэ улиралд батлагдсан төсөл алга. Сэдвийн сангаас сонгоно уу.</Notice>
                     )
                   ) : (
-                    <BoardPanel milestoneId={m.id} secretary={user.role === 'secretary'} onChange={s.reload} />
+                    <BoardPanel milestoneId={m.id} secretary={isSecretary(user)} onChange={s.reload} />
                   )}
                 </div>
               </section>

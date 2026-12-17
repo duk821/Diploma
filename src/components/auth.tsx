@@ -60,6 +60,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={{ user, loading, refresh, setUser, logout }}>{children}</Ctx.Provider>
 }
 
+/** Нарийн бичгийн эрхтэй эсэх: нарийн бичиг, эсвэл өөрийгөө томилсон эрхлэгч. */
+export const isSecretary = (u: { role: Role; acting_secretary?: boolean }) => u.role === 'secretary' || !!u.acting_secretary
+
 export function useAuth() {
   const c = useContext(Ctx)
   if (!c) throw new Error('useAuth must be used inside AuthProvider')

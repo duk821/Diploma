@@ -32,7 +32,7 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { useAuth } from './auth'
+import { isSecretary, useAuth } from './auth'
 import { Avatar, LoadingState } from './ui'
 import { get } from '@/lib/api'
 import { ROLE_LABEL } from '@/lib/labels'
@@ -92,6 +92,8 @@ const ADVISOR: NavGroup[] = [
   { title: GRADES, items: [I.settings, I.teachers] },
 ]
 
+const SECRETARY_GROUP: NavGroup = { title: 'Нарийн бичиг', items: [I.settings, I.docs, I.committee, I.users] }
+
 export const NAV: Record<Role, NavGroup[]> = {
   head: HEAD,
   // Нарийн бичиг нь мөн ментор багш: багшийн цэс + өөрийн ажлын бүлэг
@@ -100,7 +102,7 @@ export const NAV: Record<Role, NavGroup[]> = {
     { items: [I.home, I.teachers] },
     { title: FLOW, items: [I.topics, I.projects, I.evaluations, I.reviews, I.surveys] },
     // «Дүн ба тохиргоо» бүлэггүй: тохиргоо энд, багш нар нүүрний доор
-    { title: 'Нарийн бичиг', items: [I.settings, I.docs, I.committee, I.users] },
+    SECRETARY_GROUP,
   ],
   advisor: ADVISOR,
   student: [
@@ -129,9 +131,11 @@ function useHasReviews(role: Role) {
   }, [role])
   return has
 }
-function navFor(role: Role, hasReviews: boolean): NavGroup[] {
-  if (!hasReviews) return NAV[role]
-  return NAV[role].map((g) => (g.title === FLOW ? { ...g, items: [...g.items.slice(0, 1), I.reviews, ...g.items.slice(1)] } : g))
+function navFor(role: Role, hasReviews: boolean, actingSecretary: boolean): NavGroup[] {
+  // Өөрийгөө нарийн бичгээр томилсон эрхлэгч: нарийн бичгийн бүлэг нэмэгдэнэ (тохиргоо давхардахгүй)
+  const base = actingSecretary ? [...NAV[role].map((g) => ({ ...g, items: g.items.filter((i) => !SECRETARY_GROUP.items.includes(i)) })), SECRETARY_GROUP] : NAV[role]
+  if (!hasReviews) return base
+  return base.map((g) => (g.title === FLOW ? { ...g, items: [...g.items.slice(0, 1), I.reviews, ...g.items.slice(1)] } : g))
 }
 const FLOW_HREFS = FLOW_TABS.map((t) => t.href)
 
@@ -168,7 +172,7 @@ function isActive(pathname: string, href: string) {
 }
 
 /** Хажуугийн цэс: хураахад зөвхөн дугуй дүрсүүд үлдэнэ (сонголт хөтчид хадгалагдана). */
-function Sidebar({ role, collapsed, onToggle, onNavigate }: { role: Role; collapsed: boolean; onToggle?: () => void; onNavigate?: () => void }) {
+function Sidebar({ role, actingSecretary = false, collapsed, onToggle, onNavigate }: { role: Role; actingSecretary?: boolean; collapsed: boolean; onToggle?: () => void; onNavigate?: () => void }) {
   const pathname = usePathname()
   const { logout } = useAuth()
   const hasReviews = useHasReviews(role)
@@ -211,7 +215,7 @@ function Sidebar({ role, collapsed, onToggle, onNavigate }: { role: Role; collap
         )}
       </div>
       <nav className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-2" aria-label="Үндсэн цэс">
-        {navFor(role, hasReviews).map((g, gi) => (
+        {navFor(role, hasReviews, actingSecretary).map((g, gi) => (
           <div key={g.title ?? gi} className={cn(gi > 0 && 'mt-3')}>
             {g.title && (collapsed ? <div className="mx-auto mb-2 h-px w-8 bg-line" aria-hidden /> : (
               <button type="button" onClick={() => toggleGroup(g.title!)} aria-expanded={!closed.includes(g.title)}
@@ -327,7 +331,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen" style={{ ['--sb' as string]: `${sb}px` }}>
       <aside className="panel fixed top-3 bottom-3 left-3 z-30 hidden overflow-hidden rounded-[28px] transition-[width] duration-300 ease-out lg:block" style={{ width: sb }}>
-        <Sidebar role={user.role} collapsed={collapsed} onToggle={toggleSidebar} />
+        <Sidebar role={user.role} actingSecretary={!!user.acting_secretary} collapsed={collapsed} onToggle={toggleSidebar} />
       </aside>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Цэс">
@@ -336,7 +340,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button type="button" className="absolute top-5 right-4 z-10 rounded-full p-1.5 text-slate-500 hover:bg-muted" onClick={() => setOpen(false)} aria-label="Цэс хаах">
               <X className="size-5" />
             </button>
-            <Sidebar role={user.role} collapsed={false} onNavigate={() => setOpen(false)} />
+            <Sidebar role={user.role} actingSecretary={!!user.acting_secretary} collapsed={false} onNavigate={() => setOpen(false)} />
           </aside>
         </div>
       )}
@@ -361,7 +365,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Avatar name={user.full_name} className="size-8 text-[11px]" src={user.has_photo ? `/api/people/${user.id}/photo?v=${user.photo_version}` : null} />
                 <span className="hidden leading-tight sm:block">
                   <span className="block text-[13px] font-semibold text-heading">{shortName(user.full_name)}</span>
-                  <span className="block text-[11px] text-slate-500">{ROLE_LABEL[user.role]}</span>
+                  <span className="block text-[11px] text-slate-500">{ROLE_LABEL[user.role]}{user.acting_secretary && ' (Нарийн бичиг)'}</span>
                 </span>
               </Link>
             </div>

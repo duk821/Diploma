@@ -4,7 +4,7 @@
 import Link from 'next/link'
 import { useState, type ReactNode } from 'react'
 import { CalendarRange, CheckCircle2, ChevronDown, Plus, Save, SlidersHorizontal, Trash2 } from 'lucide-react'
-import { RoleGate, useUser } from '@/components/auth'
+import { RoleGate, useAuth, useUser } from '@/components/auth'
 import { Badge, Button, Card, Dialog, ErrorState, Field, Input, LoadingState, Notice, PageHeader, Select, Tabs, Textarea } from '@/components/ui'
 import { del, get, patch, post, put } from '@/lib/api'
 import { MILESTONE_CODES } from '@/lib/labels'
@@ -108,6 +108,8 @@ function Collapse({ icon, title, subtitle, badge, children, defaultOpen = false 
 }
 
 function GraduationCard({ year, teachers, canAssign, onSaved }: { year: AcademicYear; teachers: Teacher[]; canAssign: boolean; onSaved: () => void }) {
+  const meId = useUser().id
+  const { refresh } = useAuth()
   const { run, busy, fields } = useAction()
   const init = { secretary_id: year.secretary_id ? String(year.secretary_id) : '', review_days_before: String(year.review_days_before) }
   const [form, setForm] = useState(init)
@@ -115,7 +117,10 @@ function GraduationCard({ year, teachers, canAssign, onSaved }: { year: Academic
   async function save() {
     const body: Record<string, unknown> = { review_days_before: Number(form.review_days_before) }
     if (canAssign) body.secretary_id = form.secretary_id ? Number(form.secretary_id) : null
-    if (await run('grad', () => patch(`/academic-years/${year.id}`, body), 'Төгсөлтийн тохиргоо хадгалагдлаа.')) onSaved()
+    if (await run('grad', () => patch(`/academic-years/${year.id}`, body), 'Төгсөлтийн тохиргоо хадгалагдлаа.')) {
+      onSaved()
+      void refresh() // өөрийгөө томилсон бол цэс, эрх шинэчлэгдэнэ
+    }
   }
   return (
     <Card className="p-5">
@@ -124,7 +129,7 @@ function GraduationCard({ year, teachers, canAssign, onSaved }: { year: Academic
           {(id) => (
             <Select id={id} disabled={!canAssign} value={form.secretary_id} onChange={(e) => setForm({ ...form, secretary_id: e.target.value })}>
               <option value="">— Томилоогүй —</option>
-              {teachers.filter((t) => t.role !== 'reviewer').map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}
+              {teachers.filter((t) => t.role !== 'reviewer').map((t) => <option key={t.id} value={t.id}>{t.full_name}{t.id === meId ? ' (өөрөө)' : ''}</option>)}
             </Select>
           )}
         </Field>
@@ -383,20 +388,33 @@ function AddMilestone({ used, onSaved }: { used: Set<MilestoneCode>; onSaved: ()
 }
 
 /** Хичээлийн жил нэмэх, идэвхжүүлэх; өөрийн үнэлгээний босго (/welcome). */
+const GRAD = (semester: number) => (semester === 1 ? 'Өвлийн төгсөлт' : 'Зуны төгсөлт')
+
+type Term = { id?: undefined; name: string; semester: number; start_date: string; end_date: string }
+
+/** Ойрын 5 хичээлийн жилийн өвлийн (намар) ба зуны (хавар) төгсөлт, стандарт огноотой. */
+function upcomingTerms(now = new Date()): Term[] {
+  const first = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1 // хичээлийн жил 9-р сараас
+  return Array.from({ length: 5 }, (_, i) => first + i).flatMap((y) => [
+    { name: `${y}-${y + 1}`, semester: 1, start_date: `${y}-09-01`, end_date: `${y + 1}-01-31` },
+    { name: `${y}-${y + 1}`, semester: 2, start_date: `${y + 1}-02-15`, end_date: `${y + 1}-05-31` },
+  ])
+}
+
 function YearsCard({ years, onSaved }: { years: AcademicYear[]; onSaved: () => void }) {
   const { run, busy, fields } = useAction()
-  const [open, setOpen] = useState(false)
-  const [form, setForm] = useState({ name: '', semester: '1', start_date: '', end_date: '' })
   const [sa, setSa] = useState<{ id: number; sa_min_credits: string; sa_min_gpa: string; sa_min_exam: string; sa_courses: string } | null>(null)
   const active = years.find((y) => y.is_active)
-  async function create() {
-    if (await run('create', () => post('/academic-years', { ...form, semester: Number(form.semester) }), 'Хичээлийн жил нэмэгдлээ.')) {
-      setOpen(false)
-      onSaved()
-    }
-  }
-  async function activate(id: number) {
-    if (await run(`a${id}`, () => post(`/academic-years/${id}/activate`), 'Идэвхтэй улирал солигдлоо.')) window.location.reload() // бүх хуудас улирлаас хамаарна
+  // Бүртгэгдсэн улирал + ойрын 5 жилийн бүртгэгдээгүй төгсөлтүүд (сонгоход үүсгээд идэвхжүүлнэ)
+  const key = (t: { name: string; semester: number }) => `${t.name}:${t.semester}`
+  const known = new Set(years.map(key))
+  const rows: (AcademicYear | Term)[] = [...years, ...upcomingTerms().filter((t) => !known.has(key(t)))].sort((a, b) => a.start_date.localeCompare(b.start_date))
+  async function activate(t: AcademicYear | Term) {
+    const ok = await run(`a${key(t)}`, async () => {
+      const id = t.id !== undefined ? t.id : (await post<{ academic_year: AcademicYear }>('/academic-years', t)).academic_year.id
+      return post(`/academic-years/${id}/activate`)
+    }, 'Идэвхтэй улирал солигдлоо.')
+    if (ok) window.location.reload() // бүх хуудас улирлаас хамаарна
   }
   async function saveSa() {
     if (!sa) return
@@ -410,31 +428,22 @@ function YearsCard({ years, onSaved }: { years: AcademicYear[]; onSaved: () => v
     <Collapse
       icon={<span className="grid size-10 shrink-0 place-items-center rounded-[14px] bg-brand-50 text-brand-700"><CalendarRange className="size-5" aria-hidden="true" /></span>}
       title="Хичээлийн жил, улирал"
-      subtitle={active ? `Идэвхтэй: ${active.name} · ${active.semester === 1 ? 'Намар' : 'Хавар'}` : 'Идэвхтэй улирал алга'}
+      subtitle={active ? `Идэвхтэй: ${active.name} · ${GRAD(active.semester)}` : 'Идэвхтэй улирал алга'}
       defaultOpen={!active}
     >
       <ul className="divide-y divide-line">
-        {years.map((y) => (
-          <li key={y.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+        {rows.map((y) => (
+          <li key={key(y)} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
             <span>
-              <span className="font-medium">{y.name}</span> · {y.semester === 1 ? 'Намар' : 'Хавар'} <span className="text-slate-500">· {formatDate(y.start_date)} – {formatDate(y.end_date)}</span>
+              <span className="font-medium">{y.name}</span> · {GRAD(y.semester)} <span className="text-slate-500">· {formatDate(y.start_date)} – {formatDate(y.end_date)}</span>
             </span>
             <span className="flex items-center gap-2">
-              <Button size="sm" variant="ghost" onClick={() => setSa({ id: y.id, sa_min_credits: String(y.sa_min_credits), sa_min_gpa: String(y.sa_min_gpa), sa_min_exam: String(y.sa_min_exam), sa_courses: y.sa_courses })}>Өөрийн үнэлгээний босго</Button>
-              {y.is_active ? <Badge tone="green"><CheckCircle2 className="size-3" /> Идэвхтэй</Badge> : <Button size="sm" variant="secondary" loading={busy === `a${y.id}`} onClick={() => activate(y.id)}>Идэвхжүүлэх</Button>}
+              {y.id !== undefined && <Button size="sm" variant="ghost" onClick={() => setSa({ id: y.id, sa_min_credits: String(y.sa_min_credits), sa_min_gpa: String(y.sa_min_gpa), sa_min_exam: String(y.sa_min_exam), sa_courses: y.sa_courses })}>Өөрийн үнэлгээний босго</Button>}
+              {y.id !== undefined && y.is_active ? <Badge tone="green"><CheckCircle2 className="size-3" /> Идэвхтэй</Badge> : <Button size="sm" variant="secondary" loading={busy === `a${key(y)}`} onClick={() => activate(y)}>Идэвхжүүлэх</Button>}
             </span>
           </li>
         ))}
       </ul>
-      <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={() => setOpen(true)}>Хичээлийн жил нэмэх</Button>
-      <Dialog open={open} onClose={() => setOpen(false)} title="Хичээлийн жил нэмэх" footer={<Button loading={busy === 'create'} onClick={create}>Хадгалах</Button>}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Хичээлийн жил" required error={fields.name} hint="2025-2026">{(id) => <Input id={id} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />}</Field>
-          <Field label="Улирал" required>{(id) => <Select id={id} value={form.semester} onChange={(e) => setForm({ ...form, semester: e.target.value })}><option value="1">Намар</option><option value="2">Хавар</option></Select>}</Field>
-          <Field label="Эхлэх" required error={fields.start_date}>{(id) => <Input id={id} type="date" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} />}</Field>
-          <Field label="Дуусах" required error={fields.end_date}>{(id) => <Input id={id} type="date" value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} />}</Field>
-        </div>
-      </Dialog>
       <Dialog open={sa !== null} onClose={() => setSa(null)} title="Өөрийн үнэлгээний босго" footer={<Button loading={busy === 'sa'} onClick={saveSa}>Хадгалах</Button>}>
         {sa && (
           <div className="grid gap-4 sm:grid-cols-3">

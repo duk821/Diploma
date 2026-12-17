@@ -1,7 +1,7 @@
 'use client'
 
 // Комисс томилох: нарийн бичиг бүртгэлтэй хэрэглэгчдээс (оюутнаас бусад) үе шат бүрт комисс сонгоно; эрхлэгч харна.
-import { RoleGate, useUser } from '@/components/auth'
+import { isSecretary, RoleGate, useUser } from '@/components/auth'
 import { StageCommittee, type CommitteeTeacher } from '@/components/StageCommittee'
 import { ExternalMembers } from '@/components/ExternalMembers'
 import { Card, CardBody, CardHeader, EmptyState, ErrorState, LoadingState, Notice, PageHeader } from '@/components/ui'
@@ -20,7 +20,7 @@ export default function CommitteePage() {
 
 function Committee() {
   const user = useUser()
-  const canEdit = user.role === 'secretary'
+  const canEdit = isSecretary(user)
   const s = useAsync(async () => {
     const [m, t, u] = await Promise.all([
       get<{ milestones: Milestone[] }>('/milestones'),

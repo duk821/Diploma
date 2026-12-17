@@ -4,7 +4,7 @@
 // протокол .docx (#4, зөвхөн жинхэнэ хамгаалалт), тэнхимийн Excel тайлан (#5).
 import { useState } from 'react'
 import { BellRing, FileSpreadsheet, FileText, Undo2 } from 'lucide-react'
-import { RoleGate, useUser } from '@/components/auth'
+import { isSecretary, RoleGate, useUser } from '@/components/auth'
 import { useToast } from '@/components/toast'
 import { Badge, Button, buttonClass, Card, ConfirmDialog, Dialog, EmptyState, ErrorState, Field, LoadingState, PageHeader, ProgressBar, Table, Tabs, Td, Textarea, Th } from '@/components/ui'
 import { get, post } from '@/lib/api'
@@ -179,7 +179,7 @@ function MilestoneNotebook({ id, final }: { id: number; final: boolean }) {
                           <span className="text-xs text-slate-500">{ROLE[e.role]}</span>
                           <Badge tone={RECORD_STATUS[e.status].tone}>{RECORD_STATUS[e.status].label}</Badge>
                           {e.status === 'submitted' && e.total != null && e.max_total ? <span className="text-xs text-slate-600 tabular">{formatScore(e.total)}/{formatScore(e.max_total)}</span> : null}
-                          {user.role === 'secretary' && e.status === 'submitted' && (
+                          {isSecretary(user) && e.status === 'submitted' && (
                             <button
                               type="button"
                               className="rounded p-0.5 text-slate-400 hover:bg-muted hover:text-red-700"

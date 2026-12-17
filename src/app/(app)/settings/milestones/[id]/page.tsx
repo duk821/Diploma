@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { use, useState } from 'react'
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
-import { RoleGate, useUser } from '@/components/auth'
+import { isSecretary, RoleGate, useUser } from '@/components/auth'
 import { Button, Card, CardBody, CardHeader, Dialog, EmptyState, ErrorState, Field, Input, LoadingState, Notice, PageHeader, Select, Table, Td, Th } from '@/components/ui'
 import { del, get, patch, post, put } from '@/lib/api'
 import { COMMITTEE_ROLE } from '@/lib/labels'
@@ -140,7 +140,7 @@ function RubricDialog({ c, onClose, onSaved }: { c: Criterion; onClose: () => vo
 function CommitteeCard({ m, onSaved }: { m: Milestone; onSaved: (d: MilestonesRes) => void }) {
   const users = useAsync(() => get<{ users: User[] }>('/users?active=true'))
   const { run, busy } = useAction()
-  const canEdit = useUser().role === 'secretary' // комиссыг зөвхөн нарийн бичиг томилно
+  const canEdit = isSecretary(useUser()) // комиссыг зөвхөн нарийн бичиг томилно
   const [members, setMembers] = useState(m.committee.map((c) => ({ user_id: c.user_id, role: c.role })))
   const [pick, setPick] = useState('')
   const pool = (users.data?.users ?? []).filter((u) => u.role !== 'student' && u.role !== 'external')

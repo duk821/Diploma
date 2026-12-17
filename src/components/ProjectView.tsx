@@ -9,7 +9,7 @@ import type { AiEngine, Decision, ProjectDetail, ProjectEvaluation, ProtocolNote
 import { useAction } from '@/lib/useAction'
 import { useAsync } from '@/lib/useAsync'
 import { formatDate, formatDateTime, formatScore } from '@/lib/utils'
-import { useUser } from './auth'
+import { isSecretary, useUser } from './auth'
 import { AiReport } from './AiReport'
 import { DefenseCards } from './DefenseCards'
 import { TopicFields, topicInput, type TopicInput } from './TopicForm'
@@ -482,7 +482,7 @@ export function EvaluationsCard({ projectId }: { projectId: number }) {
                   <span className="font-medium">{e.milestone_name}</span> · {e.evaluator_name} ·{' '}
                   <Badge tone={RECORD_STATUS[e.status].tone}>{RECORD_STATUS[e.status].label}</Badge>
                   {e.total != null && <span className="ml-2 tabular">{formatScore(e.total)} / {formatScore(e.max_total)}</span>}
-                  {user.role === 'secretary' && e.status === 'submitted' && (
+                  {isSecretary(user) && e.status === 'submitted' && (
                     <Button variant="ghost" size="sm" className="ml-2" loading={busy === `re${e.id}`} onClick={() => reopen(e.id)}>Засварт нээх</Button>
                   )}
                 </p>

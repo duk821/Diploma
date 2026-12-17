@@ -6,7 +6,7 @@
 //  · Дүн — үнэлсэн оноо автоматаар → .xlsx
 import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, FileSpreadsheet, FileText, Plus, RotateCcw, Save } from 'lucide-react'
-import { RoleGate, useUser } from '@/components/auth'
+import { isSecretary, RoleGate, useUser } from '@/components/auth'
 import { Badge, Button, buttonClass, Card, CardBody, CardHeader, EmptyState, ErrorState, Field, Input, LoadingState, PageHeader, ProgressBar, Select, Table, Tabs, Td, Th } from '@/components/ui'
 import { get, put } from '@/lib/api'
 import type { User } from '@/lib/types'
@@ -61,7 +61,7 @@ export default function ReportPage() {
 
 function Report() {
   const user = useUser()
-  const canWrite = user.role === 'secretary'
+  const canWrite = isSecretary(user)
   const s = useAsync(() => get<Report>('/final-report'))
   const [tab, setTab] = useState<Tab>('report')
   // ?tab=workload гэх мэт холбоосоор шууд нээнэ

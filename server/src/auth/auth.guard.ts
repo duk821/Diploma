@@ -13,6 +13,8 @@ export interface AuthUser {
   full_name: string
   role: Role
   student_code: string | null
+  /** Эрхлэгч идэвхтэй улиралд өөрийгөө нарийн бичгээр томилсон: нарийн бичгийн бүх эрхтэй. */
+  acting_secretary?: boolean
 }
 
 type AuthedRequest = Request & { user?: AuthUser }
@@ -53,21 +55,24 @@ export class AuthGuard implements CanActivate {
     const token: unknown = req.cookies?.[this.config.cookieName]
     const payload = typeof token === 'string' && token ? verifyToken(this.config.jwtSecret, token) : null
     if (!payload) throw unauthorized()
-    const { rows } = await this.db.read<AuthUser & { is_active: boolean }>(`select id, email, full_name, role, student_code, is_active from users where id = $1`, [
+    const { rows } = await this.db.read<AuthUser & { is_active: boolean }>(`select id, email, full_name, role, student_code, is_active,
+            role = 'head' and id is not distinct from (select secretary_id from academic_years where is_active limit 1) as acting_secretary
+       from users where id = $1`, [
       Number(payload.sub),
     ])
     const u = rows[0]
     if (!u || !u.is_active) throw unauthorized('Таны бүртгэл идэвхгүй эсвэл устгагдсан байна.')
     if (u.role !== payload.role) throw unauthorized('Таны эрх өөрчлөгдсөн тул дахин нэвтэрнэ үү.')
-    req.user = { id: u.id, email: u.email, full_name: u.full_name, role: u.role, student_code: u.student_code }
+    req.user = { id: u.id, email: u.email, full_name: u.full_name, role: u.role, student_code: u.student_code, acting_secretary: !!u.acting_secretary }
 
     const roles = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES, targets)
-    if (roles && !roles.includes(u.role)) throw forbidden()
+    if (roles && !roles.includes(u.role) && !(u.acting_secretary && roles.includes('secretary'))) throw forbidden()
     return true
   }
 }
 
 /** Нэвтэрсэн хэрэглэгчийн нэрээр транзакц (аудит, trigger-ийн эрх: app.user_id / app.role). */
 export function asUser<T>(db: Database, user: AuthUser, fn: (q: Queryable) => Promise<T>): Promise<T> {
-  return db.tx({ userId: user.id, role: user.role }, fn)
+  // DB trigger-үүд зөвхөн 'secretary'-г шалгадаг (эрхлэгчийг биш) тул томилогдсон эрхлэгчийг нарийн бичгээр дамжуулна
+  return db.tx({ userId: user.id, role: user.acting_secretary ? 'secretary' : user.role }, fn)
 }

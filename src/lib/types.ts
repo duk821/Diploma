@@ -25,6 +25,8 @@ export interface User {
   created_at: string
   /** Зөвхөн /auth/me: оюутан идэвхтэй улиралд өөрийн үнэлгээ бөглөөгүй бол /welcome руу */
   needs_self_assessment?: boolean
+  /** Зөвхөн /auth/me: эрхлэгч идэвхтэй улиралд өөрийгөө нарийн бичгээр томилсон */
+  acting_secretary?: boolean
 }
 
 export interface SelfAssessmentData {
