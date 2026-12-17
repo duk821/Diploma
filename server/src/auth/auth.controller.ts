@@ -55,8 +55,8 @@ export class AuthController {
       throw new HttpError(429, 'locked', `Олон удаа буруу оролдсон тул ${Math.ceil(lockedFor / 60)} минутын дараа дахин оролдоно уу.`)
     }
     const { rows } = await this.db.tx(ANONYMOUS, (q) =>
-      q.query<{ id: number; role: Role; is_active: boolean; password_hash: string; verified: boolean }>(
-        `select id, role, is_active, password_hash, email_verified_at is not null as verified from users where lower(email) = $1`,
+      q.query<{ id: number; role: Role; is_active: boolean; password_hash: string }>(
+        `select id, role, is_active, password_hash from users where lower(email) = $1`,
         [email],
       ),
     )
@@ -67,7 +67,6 @@ export class AuthController {
       await this.limiter.fail(email)
       throw new HttpError(401, 'invalid_credentials', 'Имэйл эсвэл нууц үг буруу байна.')
     }
-    if (!u.verified && !this.config.skipEmailVerification) throw new HttpError(403, 'not_verified', 'Имэйл хаягаа баталгаажуулна уу. Баталгаажуулах холбоосыг таны имэйл рүү илгээсэн.')
     if (!u.is_active) throw new HttpError(403, 'inactive', 'Таны бүртгэл идэвхгүй байна. Тэнхимийн нарийн бичигт хандана уу.')
     await this.limiter.reset(email)
     return this.startSession(res, u.id, u.role)
@@ -100,15 +99,13 @@ export class AuthController {
     const id = await this.db.tx(ANONYMOUS, async (q) => {
       const { rows } = await q.query<{ id: number; email: string; full_name: string }>(
         `insert into users (email, password_hash, full_name, role, student_code, email_verified_at)
-         values ($1, $2, $3, 'student', $4, null) returning id, email, full_name`,
+         values ($1, $2, $3, 'student', $4, now()) returning id, email, full_name`,
         [v.email, hash, v.full_name, v.student_code],
       )
-      await issueVerification(q, this.mailer, this.config, rows[0])
       return rows[0].id
     })
-    // Баталгаажуулалт түр унтраалттай бол шууд нэвтэрнэ (→ /welcome); эс бөгөөс имэйлээ баталгаажуулна
-    if (this.config.skipEmailVerification) return this.startSession(res, id, 'student')
-    return { message: `${v.email} хаяг руу баталгаажуулах холбоос илгээлээ.` }
+    // Имэйл баталгаажуулалтгүй: бүртгүүлэнгүүт шууд нэвтэрнэ (→ /welcome) — тэнхимийн шийдвэр, 2026-12
+    return this.startSession(res, id, 'student')
   }
 
   @Public()

@@ -56,34 +56,17 @@ describe('W8 оюутны өөрийн бүртгэл (@ufe.edu.mn + имэйл 
     expect(res.body.error.fields.email).toBe('Оюутны кодтой сургуулийн имэйлээ оруулна уу (жишээ: b21fa0001@ufe.edu.mn).')
   })
 
-  test('бүртгүүлэхэд имэйл илгээгдэж, баталгаажуулахаас өмнө нэвтрэхгүй, дараа нь нэвтэрнэ; токен нэг удаа', async () => {
-    const res = await c.http().post('/api/auth/signup').send(body)
+  test('имэйл баталгаажуулалтгүй: бүртгүүлэнгүүт шууд нэвтэрнэ (cookie + user), имэйл явахгүй; дараа нь нэвтэрнэ', async () => {
+    const before = c.mailer.sent.length
+    const res = await c.http().post('/api/auth/signup').send({ ...body, student_code: 'IGNORED' })
     expect(res.status).toBe(201)
-    const mail = c.mailer.sent.at(-1)!
-    expect(mail.to).toBe('b22fa0100@ufe.edu.mn')
-    const token = /token=([\w-]+)/.exec(mail.text)![1]
-    const early = await c.http().post('/api/auth/login').send({ email: body.email, password: body.password })
-    expect(early.status).toBe(403)
-    expect(early.body.error.code).toBe('not_verified')
-    expect((await c.http().post('/api/auth/verify-email').send({ token })).status).toBe(204)
+    expect(res.body.user).toMatchObject({ email: 'b22fa0100@ufe.edu.mn', role: 'student', student_code: 'B22FA0100' })
+    expect(res.body.user.password_hash).toBeUndefined()
+    expect(String(res.headers['set-cookie'])).toContain(config.cookieName)
+    expect(c.mailer.sent.length).toBe(before)
     const ok = await c.http().post('/api/auth/login').send({ email: body.email, password: body.password })
     expect(ok.status).toBe(200)
     expect(ok.body.user.role).toBe('student')
-    expect(ok.body.user.student_code).toBe('B22FA0100')
-    expect((await c.http().post('/api/auth/verify-email').send({ token })).status).toBe(400)
-  })
-
-  test('SKIP_EMAIL_VERIFICATION үед бүртгүүлэнгүүт шууд нэвтэрнэ (cookie + user)', async () => {
-    config.skipEmailVerification = true
-    try {
-      const res = await c.http().post('/api/auth/signup').send({ ...body, email: 'b22fa0101@ufe.edu.mn', student_code: 'IGNORED' })
-      expect(res.status).toBe(201)
-      expect(res.body.user).toMatchObject({ email: 'b22fa0101@ufe.edu.mn', role: 'student', student_code: 'B22FA0101' })
-      expect(res.body.user.password_hash).toBeUndefined()
-      expect(String(res.headers['set-cookie'])).toContain(config.cookieName)
-    } finally {
-      config.skipEmailVerification = false
-    }
   })
 
   test('давхар бүртгэл → 409; баталгаажсан хаягт дахин имэйл явуулахгүй (204, задруулахгүй)', async () => {
@@ -940,6 +923,7 @@ describe('P8 үзлэг, хамгаалалтын бэлтгэл (logic.docx 4.8
     expect(Array.isArray(r.body.letters)).toBe(true)
     expect(r.body.funnel.approved).toBeGreaterThan(0)
     expect(r.body.funnel.selected).toBeGreaterThanOrEqual(r.body.funnel.approved)
+    expect(r.body.funnel.registered).toBeGreaterThanOrEqual(r.body.funnel.selected)
   })
 
   test('багш нарын үнэлгээний самбар: эрхлэгч/НБ; түвшин 1–5, үе шатаар', async () => {

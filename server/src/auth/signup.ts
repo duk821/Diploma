@@ -1,4 +1,5 @@
 // Оюутны өөрийн бүртгэл: зөвхөн байгууллагын домэйн + имэйлээр баталгаажуулна.
+import { HttpError } from '../common/errors.js'
 import { createHash, randomBytes } from 'node:crypto'
 import { z } from 'zod'
 import type { Config } from '../config.js'
@@ -38,9 +39,15 @@ export async function issueVerification(q: Queryable, mailer: Mailer, config: Co
     [user.id, hashToken(token), VERIFY_TTL_HOURS],
   )
   const link = `${config.appUrl}/verify-email?token=${token}`
-  await mailer.send({
-    to: user.email,
-    subject: 'ДТЯУС — имэйл хаягаа баталгаажуулна уу',
-    text: `Сайн байна уу, ${user.full_name}.\n\nБүртгэлээ идэвхжүүлэхийн тулд ${VERIFY_TTL_HOURS} цагийн дотор дараах холбоосоор орно уу:\n${link}\n\nХэрэв та бүртгүүлээгүй бол энэ имэйлийг үл тооно уу.`,
-  })
+  try {
+    await mailer.send({
+      to: user.email,
+      subject: 'ДТЯУС — имэйл хаягаа баталгаажуулна уу',
+      text: `Сайн байна уу, ${user.full_name}.\n\nБүртгэлээ идэвхжүүлэхийн тулд ${VERIFY_TTL_HOURS} цагийн дотор дараах холбоосоор орно уу:\n${link}\n\nХэрэв та бүртгүүлээгүй бол энэ имэйлийг үл тооно уу.`,
+    })
+  } catch (e) {
+    // Шуудангийн сервер (SMTP нэвтрэлт гэх мэт) алдаа: transaction буцаж хэрэглэгч үүсэхгүй; ерөнхий 500 биш ойлгомжтой 503
+    console.error('verification mail failed', e)
+    throw new HttpError(503, 'mail_failed', 'Баталгаажуулах имэйл илгээж чадсангүй. Түр хүлээгээд дахин оролдоно уу, эсвэл тэнхимд хандана уу.')
+  }
 }

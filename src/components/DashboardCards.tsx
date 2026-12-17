@@ -83,7 +83,7 @@ export function AreaChart({ points, unit = '%', empty }: { points: { label: stri
   if (!points.length) return <p className="py-10 text-center text-sm text-slate-500">{empty}</p>
   const W = 560
   const H = 190
-  const px = 34
+  const px = 34 // захын шошго тасрахгүй: эхнийх зүүн, сүүлийнх баруун тийш тэгшилнэ
   const top = 16
   const bottom = 26
   const ih = H - top - bottom
@@ -131,7 +131,7 @@ export function AreaChart({ points, unit = '%', empty }: { points: { label: stri
         {pts.map((p, i) => (
           <g key={p.label}>
             <circle cx={p.x} cy={p.y} r={active === i ? 5.5 : 4} fill="var(--color-brand-600)" stroke="var(--color-surface)" strokeWidth="2" />
-            <text x={p.x} y={H - 6} textAnchor="middle" fontSize="10.5" className={active === i ? 'fill-heading font-semibold' : 'fill-slate-500'}>{p.label}</text>
+            <text x={p.x} y={H - 6} textAnchor={pts.length > 1 && i === 0 ? 'start' : pts.length > 1 && i === pts.length - 1 ? 'end' : 'middle'} fontSize="10.5" className={active === i ? 'fill-heading font-semibold' : 'fill-slate-500'}>{p.label}</text>
             {/* Цэгээс том hover бүс */}
             <rect x={p.x - Math.max(step, 60) / 2} y={0} width={Math.max(step, 60)} height={H} fill="transparent" onMouseEnter={() => setActive(i)} />
           </g>

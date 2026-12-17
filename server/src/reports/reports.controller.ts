@@ -126,7 +126,9 @@ export class ReportsController {
       ])
       // Хамрагдалт: бүртгүүлсэн → сэдэв сонгосон (хүсэлттэй) → батлагдсан; цуцалсан = устгагдсан батлагдсан төсөл (audit)
       const f = await q.query<{ registered: number; selected: number; approved: number; cancelled: number }>(
-        `select (select count(*)::int from registrations where academic_year_id = $1) as registered,
+        // Бүртгэлгүй ч төсөлтэй (импортоор орсон) оюутныг ч бүртгүүлсэнд тооцно
+        `select (select count(*)::int from (select student_id from registrations where academic_year_id = $1
+                  union select m.student_id from project_members m join projects p on p.id = m.project_id where p.academic_year_id = $1) s) as registered,
                 (select count(distinct m.student_id)::int from project_members m join projects p on p.id = m.project_id
                   where p.academic_year_id = $1 and p.status in ('submitted', 'revision_requested', 'approved')) as selected,
                 (select count(distinct m.student_id)::int from project_members m join projects p on p.id = m.project_id

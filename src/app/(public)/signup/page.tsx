@@ -54,7 +54,7 @@ export default function SignupPage() {
   return (
     <AuthCard
       title="Оюутны бүртгэл"
-      description="Зөвхөн @ufe.edu.mn хаягаар бүртгүүлнэ. Имэйлээр баталгаажуулах холбоос очно."
+      description="Зөвхөн @ufe.edu.mn хаягаар бүртгүүлнэ."
       footer={<>Бүртгэлтэй юу? <Link href="/login" className="font-medium text-brand-700 hover:underline">Нэвтрэх</Link></>}
     >
       <form onSubmit={submit} className="space-y-4" noValidate>

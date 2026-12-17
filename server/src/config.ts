@@ -29,7 +29,6 @@ export interface Config {
   smtp: { host: string; port: number; user: string; pass: string } | null
   /** POST /jobs/* -ийг scheduler (Vercel Cron, QStash) дуудахад шаардах нууц. Байхгүй бол endpoint хаалттай. */
   cronSecret: string | null
-  skipEmailVerification: boolean
   /** Шалгуулах/демо орчин (DEMO_MODE=1): Upstash, Resend, CRON заавал биш — нэвтрэх хязгаар санах ойд, имэйл консолд. */
   demoMode: boolean
   /** off | heuristic (зөвхөн хурдан, локал) | claude (гүнзгий шалгалт: материал Anthropic руу илгээгдэнэ). */
@@ -84,13 +83,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       : null,
     cronSecret: env.CRON_SECRET || null,
     // shortcut: имэйл илгээх тохиргоо (Resend) бэлэн болтол түр; бэлэн болмогц .env-ээс устгана
-    skipEmailVerification: env.SKIP_EMAIL_VERIFICATION === '1',
     demoMode: env.DEMO_MODE === '1',
     aiEngine: parseAiEngine(env.AI_ENGINE),
     aiModel: env.AI_MODEL || 'claude-opus-5-5',
   }
   // Production-д санах ойн fallback ашиглахгүй: serverless instance бүр тусдаа санах ойтой.
-  if (production && config.skipEmailVerification) throw new Error('SKIP_EMAIL_VERIFICATION-ийг production орчинд асааж болохгүй.')
   if (production) {
     const required: [string, unknown][] = [
       ['DATABASE_URL', config.databaseUrl],
