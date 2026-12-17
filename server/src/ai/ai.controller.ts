@@ -144,7 +144,7 @@ async function loadCriteria(q: Queryable, milestoneId: number, thesisType: strin
     `select c.id, c.name, c.max_score::float8 as max_score,
             concat_ws('; ', nullif(c.description, ''), (select string_agg(r.label || ': ' || r.description, '; ' order by r.max_score desc)
                                                       from rubric_levels r where r.criterion_id = c.id)) as rubric
-       from criteria c where c.milestone_id = $1 and c.thesis_type = $2 order by c.sort_order`,
+       from criteria c where c.milestone_id = $1 and c.thesis_type = criteria_type($1, $2) order by c.sort_order`,
     [milestoneId, thesisType],
   )
   return rows

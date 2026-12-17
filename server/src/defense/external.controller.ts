@@ -160,7 +160,7 @@ export class ExternalController {
                                           'rubric', coalesce((select json_agg(json_build_object('label', r.label, 'min_score', r.min_score, 'max_score', r.max_score, 'description', r.description)
                                                                 order by r.max_score desc) from rubric_levels r where r.criterion_id = c.id), '[]'))
                                           order by c.sort_order)
-                          from criteria c where c.milestone_id = $1 and c.thesis_type = t.thesis_type), '[]') as criteria,
+                          from criteria c where c.milestone_id = $1 and c.thesis_type = criteria_type($1, t.thesis_type)), '[]') as criteria,
               (select json_build_object('status', e.status, 'feedback', e.feedback,
                         'scores', coalesce((select json_agg(json_build_object('criterion_id', s.criterion_id, 'score', s.score)) from evaluation_scores s where s.evaluation_id = e.id), '[]'))
                  from evaluations e where e.project_id = p.id and e.milestone_id = $1 and e.evaluator_id = $3) as evaluation

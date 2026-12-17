@@ -168,7 +168,7 @@ export class EvaluationsController {
       q.query<{ id: number }>(
         `select c.id, c.name, c.max_score, c.sort_order,
                 coalesce((select json_agg(r order by r.max_score desc) from rubric_levels r where r.criterion_id = c.id), '[]') as rubric
-           from criteria c where c.milestone_id = $1 and c.thesis_type = $2 order by c.sort_order`,
+           from criteria c where c.milestone_id = $1 and c.thesis_type = criteria_type($1, $2::text) order by c.sort_order`,
         [mid, c.thesis_type],
       ),
       q.query<{ id: number; status: string }>(

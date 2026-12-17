@@ -43,6 +43,10 @@ function CriteriaCard({ m, reload }: { m: Milestone; reload: () => void }) {
   const [rubricFor, setRubricFor] = useState<Criterion | null>(null)
   const list = m.criteria.filter((c) => c.thesis_type === type)
   const sum = list.reduce((a, c) => a + Number(c.max_score), 0)
+  // Сервертэй ижил (criteria_type): шалгуургүй төрөл хамгийн олон шалгууртай төрлийн шалгуураар үнэлэгдэнэ
+  const counts = m.criteria.reduce<Record<string, number>>((a, c) => ({ ...a, [c.thesis_type]: (a[c.thesis_type] ?? 0) + 1 }), {})
+  const base = Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0]
+  const baseName = types.data?.thesis_types.find((t) => t.code === base)?.name
 
   async function add() {
     const ok = await run('add', () => post(`/milestones/${m.id}/criteria`, { thesis_type: type, name: form.name, max_score: Number(form.max_score), sort_order: (list.at(-1)?.sort_order ?? 0) + 1 }), 'Шалгуур нэмэгдлээ.')
@@ -76,6 +80,7 @@ function CriteriaCard({ m, reload }: { m: Milestone; reload: () => void }) {
       />
       {!type ? <CardBody><p className="text-sm text-slate-500">Шалгуур харах, нэмэхийн тулд дипломын төрлөө сонгоно уу.</p></CardBody> : (
         <>
+          {list.length === 0 && baseName && <CardBody><Notice tone="amber">Энэ төрөлд шалгуур тохируулаагүй тул энэ төрлийн төслүүд «{baseName}»-ийн шалгуураар үнэлэгдэнэ. Тусдаа шалгуур хэрэгтэй бол доор нэмнэ үү.</Notice></CardBody>}
           {list.length > 0 && (
             <Table>
               <thead><tr><Th>#</Th><Th>Шалгуур</Th><Th className="text-right">Дээд оноо</Th><Th>Рубрик</Th><Th /></tr></thead>

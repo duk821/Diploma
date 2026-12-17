@@ -3,7 +3,7 @@
 // Төслийн хуудасны P8 хэсгүүд (logic.docx 4.8): ажлын төлөвлөгөө, хамгаалалтын бэлтгэл ба бэлэн байдал.
 import { useState } from 'react'
 import { CheckCircle2, Circle, Save, Send, Undo2 } from 'lucide-react'
-import { useUser } from '@/components/auth'
+import { isSecretary, useUser } from '@/components/auth'
 import { Badge, Button, Card, CardBody, CardHeader, Dialog, ErrorState, Field, Input, LoadingState, Notice, Textarea } from '@/components/ui'
 import { get, post, put } from '@/lib/api'
 import type { Tone } from '@/components/ui'
@@ -23,12 +23,15 @@ const RESULT = { passed: 'Тэнцсэн', failed: 'Тэнцээгүй' } as con
 
 export function DefenseCards({ projectId, isMember, isAdvisor }: { projectId: number; isMember: boolean; isAdvisor: boolean }) {
   const s = useAsync(() => get<Defense>(`/projects/${projectId}/defense`), [projectId])
+  const user = useUser()
+  // «Хамгаалалтын бэлтгэл» зөвхөн нарийн бичиг, эрхлэгчид (шийдвэр, Turnitin, хавтас, түтгэлзүүлэх); багшид харагдахгүй (2026-12)
+  const manager = user.role === 'head' || isSecretary(user)
   if (s.loading) return <LoadingState />
   if (s.error || !s.data) return <ErrorState error={s.error} onRetry={s.reload} />
   return (
     <>
       <PlanCard projectId={projectId} d={s.data} onChange={s.setData} isMember={isMember} isAdvisor={isAdvisor} />
-      <DefenseCard projectId={projectId} d={s.data} onChange={s.setData} isAdvisor={isAdvisor} />
+      {manager && <DefenseCard projectId={projectId} d={s.data} onChange={s.setData} isAdvisor={isAdvisor} />}
     </>
   )
 }

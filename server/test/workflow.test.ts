@@ -308,6 +308,12 @@ describe('W6 үнэлгээ: эрхлэгч + ментор багш + комис
     expect((await as('t3').get(`/api/projects/${pS1}/milestones/${ms.insp1}/evaluation`)).status).toBe(403)
   })
 
+  test('өөрийн төрлийн шалгуургүй төсөл (хөгжүүлэлт) үе шатны үндсэн шалгуураар (судалгаа) үнэлэгдэнэ', async () => {
+    const r = await as('head').get(`/api/projects/${pTeam}/milestones/${ms.insp1}/evaluation`)
+    expect(r.status, JSON.stringify(r.body)).toBe(200)
+    expect(r.body.criteria.map((x: { id: number }) => x.id)).toEqual(critIds)
+  })
+
   test('ментор багш: дутуу илгээхгүй → бүрэн илгээнэ → дахин засахгүй → нарийн бичиг нээнэ', async () => {
     const url = `/api/projects/${pS1}/milestones/${ms.insp1}/evaluation`
     const form = await as('t1').get(url)

@@ -442,7 +442,7 @@ export class DefenseController {
     const c = ctx.rows[0]
     if (!c) throw notFound('Батлагдсан төсөл эсвэл үзлэг олдсонгүй.')
     const [criteria, members] = await Promise.all([
-      q.query<{ id: number }>(`select id, name, max_score, sort_order from criteria where milestone_id = $1 and thesis_type = $2 order by sort_order`, [mid, c.thesis_type]),
+      q.query<{ id: number }>(`select id, name, max_score, sort_order from criteria where milestone_id = $1 and thesis_type = criteria_type($1, $2) order by sort_order`, [mid, c.thesis_type]),
       q.query<{ user_id: number; evaluation: { status: string } | null }>(
         `select u.id as user_id, u.full_name, u.organization,
                 (select json_build_object('id', e.id, 'status', e.status, 'feedback', e.feedback,
