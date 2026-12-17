@@ -81,7 +81,7 @@ const GRADES = 'Дүн ба тохиргоо'
 // Ажлын самбар, шүүмж хасагдсан; нарийн бичгийн хяналт нүүр самбарт (тэнхимийн эрхлэгчийн шийдвэр, 2026-12).
 const HEAD: NavGroup[] = [
   { items: [I.home] },
-  { title: FLOW, items: [I.topics, I.projects, I.evaluations, I.finalReport] },
+  { title: FLOW, items: [I.topics, I.evaluations, I.finalReport] }, // Төслүүд хасагдсан (эрхлэгчийн шийдвэр, 2026-12)
   { title: 'Хяналт', items: [I.surveys] },
   { title: GRADES, items: [I.settings, I.teachers] },
 ]
