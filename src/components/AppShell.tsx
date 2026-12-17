@@ -57,7 +57,7 @@ const I = {
   myProject: { href: '/my-project', label: 'Миний төсөл', icon: FolderKanban },
   topics: { href: '/topics', label: 'Сэдвийн сан', icon: Lightbulb },
   projects: { href: '/projects', label: 'Төслүүд', icon: FolderKanban },
-  evaluations: { href: '/evaluations', label: 'Үзлэг, даалгавар', icon: ClipboardList },
+  evaluations: { href: '/evaluations', label: 'Явцын үзлэг', icon: ClipboardList },
   notebook: { href: '/notebook', label: 'Үнэлгээний тэмдэглэл', icon: NotebookPen },
   protocol: { href: '/protocol', label: 'Хамгаалалтын протокол', icon: ScrollText },
   finalReport: { href: '/final-report', label: 'Тайлан', icon: FileText },
@@ -81,7 +81,7 @@ const GRADES = 'Дүн ба тохиргоо'
 // Ажлын самбар, шүүмж хасагдсан; нарийн бичгийн хяналт нүүр самбарт (тэнхимийн эрхлэгчийн шийдвэр, 2026-12).
 const HEAD: NavGroup[] = [
   { items: [I.home] },
-  { title: FLOW, items: [I.topics, { ...I.evaluations, label: 'Явцын үзлэг' }, I.finalReport] }, // Төслүүд хасагдсан (эрхлэгчийн шийдвэр, 2026-12)
+  { title: FLOW, items: [I.topics, I.evaluations, I.finalReport] }, // Төслүүд хасагдсан (эрхлэгчийн шийдвэр, 2026-12)
   { title: 'Хяналт', items: [I.surveys] },
   { title: GRADES, items: [I.settings, I.teachers] },
 ]
@@ -149,7 +149,7 @@ const DOC_HREFS = DOC_TABS.map((t) => t.href)
 
 /** Хуудасны дээд дэд цэс (сегмент товч) — 2-оос цөөн таб бол харуулахгүй. */
 function SubTabs({ pathname, role }: { pathname: string; role: Role }) {
-  const group = FLOW_HREFS.includes(pathname) ? { label: 'Үзлэг, даалгавар', tabs: FLOW_TABS } : DOC_HREFS.includes(pathname) ? { label: 'Баримт бичиг', tabs: DOC_TABS } : null
+  const group = FLOW_HREFS.includes(pathname) ? { label: 'Явцын үзлэг', tabs: FLOW_TABS } : DOC_HREFS.includes(pathname) ? { label: 'Баримт бичиг', tabs: DOC_TABS } : null
   const tabs = group?.tabs.filter((t) => t.roles.includes(role)) ?? []
   if (!group || tabs.length < 2) return null
   return (

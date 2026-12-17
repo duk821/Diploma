@@ -4,7 +4,7 @@
 import Link from 'next/link'
 import { useState, type ReactNode } from 'react'
 import { CalendarRange, CheckCircle2, ChevronDown, Plus, Save, SlidersHorizontal, Trash2 } from 'lucide-react'
-import { RoleGate, useAuth, useUser } from '@/components/auth'
+import { isSecretary, RoleGate, useAuth, useUser } from '@/components/auth'
 import { Badge, Button, Card, Dialog, ErrorState, Field, Input, LoadingState, Notice, PageHeader, Select, Tabs, Textarea } from '@/components/ui'
 import { del, get, patch, post, put } from '@/lib/api'
 import { MILESTONE_CODES } from '@/lib/labels'
@@ -70,10 +70,10 @@ function Settings() {
   return (
     <div className="space-y-6">
       {user.role === 'head' && year && <GraduationCard key={`g${year.id}`} year={year} teachers={s.data.teachers} canAssign={user.role === 'head'} onSaved={s.reload} />}
-      {manager && year && <GradeCard key={`d${year.id}`} year={year} onSaved={s.reload} />}
+      {isSecretary(user) && year && <GradeCard key={`d${year.id}`} year={year} onSaved={s.reload} />}
       {!year && <Notice tone="amber">Идэвхтэй хичээлийн жил алга. Доорх «Хичээлийн жил, улирал» хэсгээс нэмж идэвхжүүлнэ үү.</Notice>}
       {milestones.length > 0 && s.data.total !== 100 && <Notice tone="amber">Үе шатуудын дээд онооны нийлбэр {formatScore(s.data.total)} байна (100 байх ёстой).</Notice>}
-      {manager && <Notice tone="blue">Комиссын гишүүд, үе шат бүрт суух багш, гадны гишүүдийг <Link href="/committee" className="font-semibold underline">Комисс томилох</Link> хуудаснаас бүртгэнэ.</Notice>}
+      {isSecretary(user) && <Notice tone="blue">Комиссын гишүүд, үе шат бүрт суух багш, гадны гишүүдийг <Link href="/committee" className="font-semibold underline">Комисс томилох</Link> хуудаснаас бүртгэнэ.</Notice>}
       <div className="space-y-3">
         {year && (insp < 2 || !used.has('pre_defense') || !used.has('final_defense')) && (
           <Notice tone="amber">Улиралд 2–4 явцын үзлэг, урьдчилсан хамгаалалт 1, жинхэнэ хамгаалалт 1 заавал байна. Одоо {insp} үзлэгтэй.</Notice>

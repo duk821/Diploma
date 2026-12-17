@@ -40,7 +40,7 @@ export default function AssignmentsPage() {
 
   return (
     <>
-      <PageHeader title="Үзлэгүүд" />
+      <PageHeader title="Явцын үзлэг" />
       {milestones.length === 0 ? (
         <EmptyState title="Үзлэг тохируулаагүй байна" description="Нарийн бичиг Үзлэгийн тохиргооноос үзлэгүүдийг үүсгэнэ." />
       ) : (

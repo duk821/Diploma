@@ -13,7 +13,7 @@ export default function EvaluationPage({ params }: { params: Promise<{ pid: stri
   const url = `/projects/${pid}/milestones/${mid}/evaluation`
   return (
     <RoleGate roles={['head', 'advisor', 'reviewer', 'secretary']}>
-      <Link href="/evaluations" className="mb-4 inline-flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900"><ArrowLeft className="size-4" /> Үзлэг, даалгавар</Link>
+      <Link href="/evaluations" className="mb-4 inline-flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900"><ArrowLeft className="size-4" /> Явцын үзлэг</Link>
       <EvaluationFormView deps={[url]} load={() => get<EvaluationForm>(url)} save={(b) => put<EvaluationForm>(url, b)} />
     </RoleGate>
   )
