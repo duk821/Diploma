@@ -142,7 +142,18 @@ export class ReportsController {
         ),
         q.query<{ letter: string; n: number }>(`select letter, count(*)::int as n from v_student_grades where academic_year_id = $1 and letter is not null group by letter`, [year]),
       ])
-      return { types: types.rows, interests: topInterests(interests.rows.map((r) => r.interests)), stages: stages.rows, letters: letters.rows }
+      // Хамрагдалт: бүртгүүлсэн → сэдэв сонгосон (хүсэлттэй) → батлагдсан; цуцалсан = устгагдсан батлагдсан төсөл (audit)
+      const f = await q.query<{ registered: number; selected: number; approved: number; cancelled: number }>(
+        `select (select count(*)::int from registrations where academic_year_id = $1) as registered,
+                (select count(distinct m.student_id)::int from project_members m join projects p on p.id = m.project_id
+                  where p.academic_year_id = $1 and p.status in ('submitted', 'revision_requested', 'approved')) as selected,
+                (select count(distinct m.student_id)::int from project_members m join projects p on p.id = m.project_id
+                  where p.academic_year_id = $1 and p.status = 'approved') as approved,
+                (select count(*)::int from audit_log where table_name = 'projects' and action = 'DELETE'
+                  and (old_data ->> 'academic_year_id')::bigint = $1 and old_data ->> 'status' = 'approved') as cancelled`,
+        [year],
+      )
+      return { types: types.rows, interests: topInterests(interests.rows.map((r) => r.interests)), stages: stages.rows, letters: letters.rows, funnel: f.rows[0] }
     })
   }
 

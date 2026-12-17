@@ -3,7 +3,7 @@
 // Үзлэг, шалгуур, комисс: эрхлэгч, нарийн бичиг засна; бусад ажилтан зөвхөн харна.
 import Link from 'next/link'
 import { useState, type ReactNode } from 'react'
-import { CalendarRange, CheckCircle2, ChevronDown, Plus, Save, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { CalendarRange, ChevronDown, Plus, Save, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { isSecretary, RoleGate, useAuth, useUser } from '@/components/auth'
 import { Badge, Button, Card, Dialog, ErrorState, Field, Input, LoadingState, Notice, PageHeader, Select, Tabs, Textarea } from '@/components/ui'
 import { del, get, patch, post, put } from '@/lib/api'
@@ -71,7 +71,7 @@ function Settings() {
     <div className="space-y-6">
       {user.role === 'head' && year && <GraduationCard key={`g${year.id}`} year={year} teachers={s.data.teachers} canAssign={user.role === 'head'} onSaved={s.reload} />}
       {isSecretary(user) && year && <GradeCard key={`d${year.id}`} year={year} onSaved={s.reload} />}
-      {!year && <Notice tone="amber">Идэвхтэй хичээлийн жил алга. Доорх «Хичээлийн жил, улирал» хэсгээс нэмж идэвхжүүлнэ үү.</Notice>}
+      {!year && <Notice tone="amber">Идэвхтэй хичээлийн жил алга. Дээд талын улирлын товчийг дарж сонгоно уу.</Notice>}
       {milestones.length > 0 && s.data.total !== 100 && <Notice tone="amber">Үе шатуудын дээд онооны нийлбэр {formatScore(s.data.total)} байна (100 байх ёстой).</Notice>}
       {isSecretary(user) && <Notice tone="blue">Комиссын гишүүд, үе шат бүрт суух багш, гадны гишүүдийг <Link href="/committee" className="font-semibold underline">Комисс томилох</Link> хуудаснаас бүртгэнэ.</Notice>}
       <div className="space-y-3">
@@ -83,7 +83,7 @@ function Settings() {
         ))}
         {manager && year && used.size < MILESTONE_CODES.length && <AddMilestone used={used} onSaved={s.reload} />}
       </div>
-      {manager && <YearsCard years={s.data.years} onSaved={s.reload} />}
+      {manager && year && <SaCard key={`sa${year.id}`} year={year} onSaved={s.reload} />}
     </div>
   )
 }
@@ -387,73 +387,27 @@ function AddMilestone({ used, onSaved }: { used: Set<MilestoneCode>; onSaved: ()
   )
 }
 
-/** Хичээлийн жил нэмэх, идэвхжүүлэх; өөрийн үнэлгээний босго (/welcome). */
-const GRAD = (semester: number) => (semester === 1 ? 'Өвлийн төгсөлт' : 'Зуны төгсөлт')
-
-type Term = { id?: undefined; name: string; semester: number; start_date: string; end_date: string }
-
-/** Ойрын 5 хичээлийн жилийн өвлийн (намар) ба зуны (хавар) төгсөлт, стандарт огноотой. */
-function upcomingTerms(now = new Date()): Term[] {
-  const first = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1 // хичээлийн жил 9-р сараас
-  return Array.from({ length: 5 }, (_, i) => first + i).flatMap((y) => [
-    { name: `${y}-${y + 1}`, semester: 1, start_date: `${y}-09-01`, end_date: `${y + 1}-01-31` },
-    { name: `${y}-${y + 1}`, semester: 2, start_date: `${y + 1}-02-15`, end_date: `${y + 1}-05-31` },
-  ])
-}
-
-function YearsCard({ years, onSaved }: { years: AcademicYear[]; onSaved: () => void }) {
+/** Идэвхтэй улирлын өөрийн үнэлгээний босго (/welcome). Улирал солих нь header-ийн чипээр. */
+function SaCard({ year, onSaved }: { year: AcademicYear; onSaved: () => void }) {
   const { run, busy, fields } = useAction()
-  const [sa, setSa] = useState<{ id: number; sa_min_credits: string; sa_min_gpa: string; sa_min_exam: string; sa_courses: string } | null>(null)
-  const active = years.find((y) => y.is_active)
-  // Бүртгэгдсэн улирал + ойрын 5 жилийн бүртгэгдээгүй төгсөлтүүд (сонгоход үүсгээд идэвхжүүлнэ)
-  const key = (t: { name: string; semester: number }) => `${t.name}:${t.semester}`
-  const known = new Set(years.map(key))
-  const rows: (AcademicYear | Term)[] = [...years, ...upcomingTerms().filter((t) => !known.has(key(t)))].sort((a, b) => a.start_date.localeCompare(b.start_date))
-  async function activate(t: AcademicYear | Term) {
-    const ok = await run(`a${key(t)}`, async () => {
-      const id = t.id !== undefined ? t.id : (await post<{ academic_year: AcademicYear }>('/academic-years', t)).academic_year.id
-      return post(`/academic-years/${id}/activate`)
-    }, 'Идэвхтэй улирал солигдлоо.')
-    if (ok) window.location.reload() // бүх хуудас улирлаас хамаарна
-  }
-  async function saveSa() {
-    if (!sa) return
+  const [sa, setSa] = useState({ sa_min_credits: String(year.sa_min_credits), sa_min_gpa: String(year.sa_min_gpa), sa_min_exam: String(year.sa_min_exam), sa_courses: year.sa_courses })
+  async function save() {
     const body = { sa_min_credits: Number(sa.sa_min_credits), sa_min_gpa: Number(sa.sa_min_gpa), sa_min_exam: Number(sa.sa_min_exam), sa_courses: sa.sa_courses }
-    if (await run('sa', () => patch(`/academic-years/${sa.id}`, body), 'Тохиргоо хадгалагдлаа.')) {
-      setSa(null)
-      onSaved()
-    }
+    if (await run('sa', () => patch(`/academic-years/${year.id}`, body), 'Тохиргоо хадгалагдлаа.')) onSaved()
   }
   return (
     <Collapse
       icon={<span className="grid size-10 shrink-0 place-items-center rounded-[14px] bg-brand-50 text-brand-700"><CalendarRange className="size-5" aria-hidden="true" /></span>}
-      title="Хичээлийн жил, улирал"
-      subtitle={active ? `Идэвхтэй: ${active.name} · ${GRAD(active.semester)}` : 'Идэвхтэй улирал алга'}
-      defaultOpen={!active}
+      title="Өөрийн үнэлгээний босго"
+      subtitle={`Кредит ≥ ${year.sa_min_credits} · ҮГД ≥ ${year.sa_min_gpa} · Нэгдсэн шалгалт ≥ ${year.sa_min_exam}`}
     >
-      <ul className="divide-y divide-line">
-        {rows.map((y) => (
-          <li key={key(y)} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-            <span>
-              <span className="font-medium">{y.name}</span> · {GRAD(y.semester)} <span className="text-slate-500">· {formatDate(y.start_date)} – {formatDate(y.end_date)}</span>
-            </span>
-            <span className="flex items-center gap-2">
-              {y.id !== undefined && <Button size="sm" variant="ghost" onClick={() => setSa({ id: y.id, sa_min_credits: String(y.sa_min_credits), sa_min_gpa: String(y.sa_min_gpa), sa_min_exam: String(y.sa_min_exam), sa_courses: y.sa_courses })}>Өөрийн үнэлгээний босго</Button>}
-              {y.id !== undefined && y.is_active ? <Badge tone="green"><CheckCircle2 className="size-3" /> Идэвхтэй</Badge> : <Button size="sm" variant="secondary" loading={busy === `a${key(y)}`} onClick={() => activate(y)}>Идэвхжүүлэх</Button>}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <Dialog open={sa !== null} onClose={() => setSa(null)} title="Өөрийн үнэлгээний босго" footer={<Button loading={busy === 'sa'} onClick={saveSa}>Хадгалах</Button>}>
-        {sa && (
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Доод кредит" error={fields.sa_min_credits}>{(id) => <Input id={id} type="number" min={0} max={250} value={sa.sa_min_credits} onChange={(e) => setSa({ ...sa, sa_min_credits: e.target.value })} />}</Field>
-            <Field label="Доод ҮГД" error={fields.sa_min_gpa}>{(id) => <Input id={id} type="number" step="0.01" min={0} max={4} value={sa.sa_min_gpa} onChange={(e) => setSa({ ...sa, sa_min_gpa: e.target.value })} />}</Field>
-            <Field label="Нэгдсэн шалгалт" error={fields.sa_min_exam}>{(id) => <Input id={id} type="number" min={0} max={100} value={sa.sa_min_exam} onChange={(e) => setSa({ ...sa, sa_min_exam: e.target.value })} />}</Field>
-            <Field label="Холбоос хичээл" error={fields.sa_courses} hint="Мөр бүрт «КОД Нэр»." className="sm:col-span-3">{(id) => <Textarea id={id} rows={3} maxLength={2000} className="font-mono" value={sa.sa_courses} onChange={(e) => setSa({ ...sa, sa_courses: e.target.value })} />}</Field>
-          </div>
-        )}
-      </Dialog>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Field label="Доод кредит" error={fields.sa_min_credits}>{(id) => <Input id={id} type="number" min={0} max={250} value={sa.sa_min_credits} onChange={(e) => setSa({ ...sa, sa_min_credits: e.target.value })} />}</Field>
+        <Field label="Доод ҮГД" error={fields.sa_min_gpa}>{(id) => <Input id={id} type="number" step="0.01" min={0} max={4} value={sa.sa_min_gpa} onChange={(e) => setSa({ ...sa, sa_min_gpa: e.target.value })} />}</Field>
+        <Field label="Нэгдсэн шалгалт" error={fields.sa_min_exam}>{(id) => <Input id={id} type="number" min={0} max={100} value={sa.sa_min_exam} onChange={(e) => setSa({ ...sa, sa_min_exam: e.target.value })} />}</Field>
+        <Field label="Холбоос хичээл" error={fields.sa_courses} hint="Мөр бүрт «КОД Нэр»." className="sm:col-span-3">{(id) => <Textarea id={id} rows={3} maxLength={2000} className="font-mono" value={sa.sa_courses} onChange={(e) => setSa({ ...sa, sa_courses: e.target.value })} />}</Field>
+      </div>
+      <div className="mt-4 flex justify-end"><Button loading={busy === 'sa'} onClick={save}>Хадгалах</Button></div>
     </Collapse>
   )
 }

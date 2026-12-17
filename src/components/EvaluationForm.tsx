@@ -11,11 +11,13 @@ import { LEVEL_LABEL, LevelPicker, toLevel, toScore, weightedLevel } from './Rub
 import { formatScore } from '@/lib/utils'
 
 /** Шалгуур бүрийн оноо + санал. load/save-ийг дамжуулснаар өөрийн үнэлгээ ба гадны гишүүний (НБ) үнэлгээнд хоёуланд нь ашиглана. */
-export function EvaluationFormView({ load, save: saveFn, deps, onSaved, lockedNote = 'Илгээсэн үнэлгээ. Засах бол нарийн бичигт хандана уу.' }: {
+export function EvaluationFormView({ load, save: saveFn, deps, onSaved, embedded = false, lockedNote = 'Илгээсэн үнэлгээ. Засах бол нарийн бичигт хандана уу.' }: {
   load: () => Promise<EvaluationForm>
   save: (body: { feedback: string; submit: boolean; scores: { criterion_id: number; score: number; comment: string }[] }) => Promise<EvaluationForm>
   deps: unknown[]
   onSaved?: () => void
+  /** Цонх дотор: том гарчиггүй (гарчиг цонхонд бий). */
+  embedded?: boolean
   lockedNote?: string
 }) {
   const s = useAsync(load, deps)
@@ -58,11 +60,18 @@ export function EvaluationFormView({ load, save: saveFn, deps, onSaved, lockedNo
 
   return (
     <>
-      <PageHeader
-        title={`${f.milestone.name}: ${f.project_title}`}
-        description={`Үе шатын дээд оноо ${formatScore(f.milestone.max_score)}. Таны оноо бусад үнэлэгчийн хувьтай дундажлагдана.`}
-        actions={<Badge tone={RECORD_STATUS[f.evaluation?.status ?? 'none'].tone}>{RECORD_STATUS[f.evaluation?.status ?? 'none'].label}</Badge>}
-      />
+      {embedded ? (
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h3 className="font-bold text-heading">Үнэлгээ (рубрикээр)</h3>
+          <Badge tone={RECORD_STATUS[f.evaluation?.status ?? 'none'].tone}>{RECORD_STATUS[f.evaluation?.status ?? 'none'].label}</Badge>
+        </div>
+      ) : (
+        <PageHeader
+          title={`${f.milestone.name}: ${f.project_title}`}
+          description={`Үе шатын дээд оноо ${formatScore(f.milestone.max_score)}. Таны оноо бусад үнэлэгчийн хувьтай дундажлагдана.`}
+          actions={<Badge tone={RECORD_STATUS[f.evaluation?.status ?? 'none'].tone}>{RECORD_STATUS[f.evaluation?.status ?? 'none'].label}</Badge>}
+        />
+      )}
       {f.evaluation?.status === 'submitted' && <div className="mb-4"><Notice tone="green">{lockedNote}</Notice></div>}
       {f.evaluation?.status === 'draft' && f.evaluation.return_reason && <div className="mb-4"><Notice tone="amber" title="Нарийн бичиг буцаасан">{f.evaluation.return_reason}</Notice></div>}
       {!f.milestone.is_open && <div className="mb-4"><Notice tone="amber">Энэ үзлэг хаагдсан.</Notice></div>}

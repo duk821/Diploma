@@ -2,15 +2,19 @@
 
 // Нүүр (logic.docx 4.2, дизайн pg-dashboard): мэндчилгээ + 3 тоо, явцын 4 карт (багш), шийдвэрлэх ажил, хурдан холбоос.
 import Link from 'next/link'
+import { useState } from 'react'
 import { CheckCircle2, FileUp, Send, Users } from 'lucide-react'
 import { useUser } from '@/components/auth'
 import { NAV } from '@/components/AppShell'
 import { Channel } from '@/components/Channel'
 import { HeadDashboard } from '@/components/HeadDashboard'
 import { TestimonialModeration, TestimonialWall } from '@/components/Testimonials'
-import { ErrorState, LoadingState, ProgressBar } from '@/components/ui'
+import { SecretaryOversight } from '@/components/SecretaryOversight'
+import { ErrorState, LoadingState, ProgressBar, Tabs } from '@/components/ui'
 import { get } from '@/lib/api'
 import type { Dashboard } from '@/lib/types'
+
+type DashboardTodo = Dashboard['todo'][number]
 import { useAsync } from '@/lib/useAsync'
 import { cn, formatScore, shortName, TIME_ZONE } from '@/lib/utils'
 
@@ -71,22 +75,10 @@ export default function Home() {
           })}
         </div>
       )}
-      <div className={cn('grid gap-6', user.role !== 'head' && 'lg:grid-cols-2')}>
-        <section className="panel">
-          <div className="mb-4 flex min-h-12 items-center border-b border-line px-5 py-3">
-            <h2 className="text-base font-bold text-heading">Шийдвэрлэх ажил</h2>
-          </div>
-          <div className="space-y-2 px-5 pb-5">
-            {todo.length === 0 && <p className="py-2 text-sm text-slate-500">Одоогоор хүлээгдэж буй ажил алга.</p>}
-            {todo.map((t) => (
-              <Link key={t.text} href={t.href} className="flex items-center gap-3 rounded-xl border border-line px-4 py-3 text-[13.5px] transition hover:bg-paper">
-                <span className={cn('size-2 rounded-full', DOT[t.tone])} aria-hidden="true" />
-                <span className="flex-1 text-slate-800">{t.text}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-        {quick.length > 0 && user.role !== 'head' && (
+      {user.role === 'head' ? <HeadHome todo={todo} /> : (<>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <TodoPanel todo={todo} />
+        {quick.length > 0 && (
           <section className="panel">
             <div className="mb-4 flex min-h-12 items-center border-b border-line px-5 py-3">
               <h2 className="text-base font-bold text-heading">Хурдан холбоос</h2>
@@ -102,10 +94,62 @@ export default function Home() {
           </section>
         )}
       </div>
-      {user.role === 'head' && <HeadDashboard />}
-      {(user.role === 'head' || user.role === 'secretary') && <TestimonialModeration />}
+      {user.role === 'secretary' && <TestimonialModeration />}
       <TestimonialWall />
       {user.role !== 'admin' && user.role !== 'reviewer' && user.role !== 'dept_assistant' && <Channel />}
+      </>)}
     </>
+  )
+}
+
+/** Эрхлэгч: нүүрний хэсгүүд дэд цэсээр (самбар, шийдвэрлэх ажил, нарийн бичгийн ажил, нэгдсэн суваг, сэтгэгдэл). */
+function HeadHome({ todo }: { todo: DashboardTodo[] }) {
+  const [tab, setTab] = useState<'board' | 'todo' | 'secretary' | 'channel' | 'testimonials'>('board')
+  return (
+    <>
+      <div className="mb-6">
+        <Tabs
+          label="Нүүр"
+          value={tab}
+          onChange={setTab}
+          items={[
+            { value: 'board', label: 'Тэнхимийн самбар' },
+            { value: 'todo', label: 'Шийдвэрлэх ажил', count: todo.length },
+            { value: 'secretary', label: 'Нарийн бичгийн ажил' },
+            { value: 'channel', label: 'Тэнхимийн нэгдсэн суваг' },
+            { value: 'testimonials', label: 'Сэтгэгдэл' },
+          ]}
+        />
+      </div>
+      {tab === 'board' && <HeadDashboard />}
+      {tab === 'todo' && <TodoPanel todo={todo} />}
+      {tab === 'secretary' && <SecretaryOversight />}
+      {tab === 'channel' && <Channel />}
+      {tab === 'testimonials' && (
+        <>
+          <TestimonialModeration />
+          <TestimonialWall />
+        </>
+      )}
+    </>
+  )
+}
+
+function TodoPanel({ todo }: { todo: DashboardTodo[] }) {
+  return (
+    <section className="panel">
+      <div className="mb-4 flex min-h-12 items-center border-b border-line px-5 py-3">
+        <h2 className="text-base font-bold text-heading">Шийдвэрлэх ажил</h2>
+      </div>
+      <div className="space-y-2 px-5 pb-5">
+        {todo.length === 0 && <p className="py-2 text-sm text-slate-500">Одоогоор хүлээгдэж буй ажил алга.</p>}
+        {todo.map((t) => (
+          <Link key={t.text} href={t.href} className="flex items-center gap-3 rounded-xl border border-line px-4 py-3 text-[13.5px] transition hover:bg-paper">
+            <span className={cn('size-2 rounded-full', DOT[t.tone])} aria-hidden="true" />
+            <span className="flex-1 text-slate-800">{t.text}</span>
+          </Link>
+        ))}
+      </div>
+    </section>
   )
 }

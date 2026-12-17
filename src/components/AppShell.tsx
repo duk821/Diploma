@@ -5,7 +5,6 @@ import { NotificationBell } from '@/components/NotificationBell'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import {
-  CalendarRange,
   ChevronDown,
   ClipboardList,
   Contact,
@@ -33,10 +32,11 @@ import {
   X,
 } from 'lucide-react'
 import { isSecretary, useAuth } from './auth'
+import { TermSwitcher } from './TermSwitcher'
 import { Avatar, LoadingState } from './ui'
 import { get } from '@/lib/api'
 import { ROLE_LABEL } from '@/lib/labels'
-import type { AcademicYear, Role } from '@/lib/types'
+import type { Role } from '@/lib/types'
 import { cn, shortName } from '@/lib/utils'
 
 interface NavItem {
@@ -82,7 +82,6 @@ const GRADES = 'Дүн ба тохиргоо'
 const HEAD: NavGroup[] = [
   { items: [I.home] },
   { title: FLOW, items: [I.topics, I.evaluations, I.finalReport] }, // Төслүүд хасагдсан (эрхлэгчийн шийдвэр, 2026-12)
-  { title: 'Хяналт', items: [I.surveys] },
   { title: GRADES, items: [I.settings, I.teachers] },
 ]
 
@@ -297,7 +296,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
-  const [year, setYear] = useState<string | null>(null)
   useEffect(() => {
     try {
       setCollapsed(localStorage.getItem(SB_KEY) === '1')
@@ -316,16 +314,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     // Оюутан идэвхтэй улиралд өөрийн үнэлгээ бөглөөгүй бол бусад хуудсыг нээхгүй
     else if (user?.needs_self_assessment) window.location.replace('/welcome')
   }, [loading, user])
-  useEffect(() => {
-    if (!user) return
-    get<{ academic_years: AcademicYear[] }>('/academic-years').then(
-      (r) => {
-        const y = r.academic_years.find((a) => a.is_active)
-        setYear(y ? `${y.name} · ${y.semester === 1 ? 'Өвлийн' : 'Зуны'} төгсөлт` : null)
-      },
-      () => setYear(null), // улирал харуулахгүй байх нь ажиллахад саад биш
-    )
-  }, [user])
   if (loading || !user || user.needs_self_assessment) return <LoadingState />
   const sb = collapsed ? 84 : 268
   return (
@@ -350,12 +338,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button type="button" className="top-chip flex size-10 items-center justify-center rounded-full text-slate-600 lg:hidden" onClick={() => setOpen(true)} aria-label="Цэс нээх">
               <Menu className="size-5" />
             </button>
-            {year && (
-              <span className="top-chip hidden h-10 items-center gap-2 rounded-full px-4 text-[13px] font-medium text-slate-600 sm:inline-flex">
-                <CalendarRange className="size-4 text-brand-600" aria-hidden />
-                {year}
-              </span>
-            )}
+            <TermSwitcher canSwitch={user.role === 'head' || isSecretary(user)} />
             <div className="ml-auto flex items-center gap-2">
               <ThemeToggle />
               <div className="top-chip flex size-10 items-center justify-center rounded-full">

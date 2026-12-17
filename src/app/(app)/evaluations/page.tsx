@@ -4,13 +4,13 @@
 import { useState } from 'react'
 import { Search, X } from 'lucide-react'
 import { isSecretary, useUser } from '@/components/auth'
-import { EvaluationGrid } from '@/components/EvaluationGrid'
+import { EvaluationFormView } from '@/components/EvaluationForm'
 import { ExternalScores } from '@/components/ExternalScores'
 import { SubmissionsCard } from '@/components/ProjectView'
 import { Badge, Dialog, EmptyState, ErrorState, Input, LoadingState, Notice, PageHeader } from '@/components/ui'
-import { get } from '@/lib/api'
+import { get, put } from '@/lib/api'
 import { RECORD_STATUS } from '@/lib/labels'
-import type { AssignmentMilestone, Assignments, Board, BoardRow } from '@/lib/types'
+import type { AssignmentMilestone, Assignments, Board, BoardRow, EvaluationForm } from '@/lib/types'
 import { useAsync } from '@/lib/useAsync'
 import { cn, formatScore, scoreColor, TIME_ZONE } from '@/lib/utils'
 
@@ -58,15 +58,16 @@ export default function AssignmentsPage() {
                 <li key={m.id} className="relative min-w-44 flex-1">
                   {i < milestones.length - 1 && <span className="absolute top-7 left-1/2 h-0.5 w-[calc(100%+0.75rem)] bg-line" aria-hidden="true" />}
                   <button type="button" aria-pressed={expanded} onClick={() => toggle(m.id)}
-                    className={cn('relative flex w-full flex-col items-center gap-2 rounded-xl px-2 py-1 text-center transition', expanded ? 'bg-brand-50' : 'hover:bg-muted')}>
+                    className={cn('relative flex w-full flex-col items-center gap-2 rounded-xl border-2 px-2 py-1 text-center transition', expanded ? 'border-brand-500 bg-brand-50 shadow-card' : 'border-transparent opacity-70 hover:bg-muted hover:opacity-100')}>
                     <span className={cn('relative z-10 flex size-14 shrink-0 flex-col items-center justify-center rounded-full', circle)}>
                       <span className="text-lg leading-none font-bold tabular">{date ? date.getDate() : '—'}</span>
                       {date && <span className="mt-0.5 text-[9.5px] font-semibold">{date.getMonth() + 1}-р сар</span>}
                     </span>
-                    <span className="text-[13.5px] leading-tight font-bold text-heading">{m.name}</span>
+                    <span className={cn('text-[13.5px] leading-tight font-bold', expanded ? 'text-brand-700' : 'text-heading')}>{m.name}</span>
                     <span className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-slate-500">
                       {d !== null && d >= 0 && <DaysChip d={d} />}
                       {!m.is_open && <span>Хаагдсан</span>}
+                      {expanded && <span className="rounded bg-brand-600 px-1.5 py-0.5 text-[11px] font-semibold text-white">Сонгосон</span>}
                     </span>
                   </button>
                 </li>
@@ -178,12 +179,6 @@ function BoardPanel({ milestoneId, secretary, onChange }: { milestoneId: number;
           </table>
         </div>
       )}
-      {rows.some((r) => r.can_evaluate) && (
-        <section className="mt-6">
-          <h3 className="mb-3 font-bold text-heading">Үнэлгээний хүснэгт</h3>
-          <EvaluationGrid rows={rows} milestoneId={milestoneId} onSaved={() => { b.reload(); onChange() }} />
-        </section>
-      )}
       <Dialog
         open={row !== null}
         size="xl"
@@ -199,7 +194,13 @@ function BoardPanel({ milestoneId, secretary, onChange }: { milestoneId: number;
           <div className="space-y-6">
             <SubmissionsCard projectId={row.project_id} canUpload={false} milestone={milestoneId} />
             {row.can_evaluate ? (
-              <Notice tone="blue">Оноог доорх «Үнэлгээний хүснэгт»-ээс бүх оюутанд зэрэг өгнө.</Notice>
+              // Материалаа харж, рубрикийн дагуу оноо өгөөд санал, зөвлөмжтэй илгээнэ
+              <EvaluationFormView
+                embedded
+                deps={[row.project_id, milestoneId]}
+                load={() => get<EvaluationForm>(`/projects/${row.project_id}/milestones/${milestoneId}/evaluation`)}
+                save={(body) => put<EvaluationForm>(`/projects/${row.project_id}/milestones/${milestoneId}/evaluation`, body)}
+              />
             ) : row.locked ? (
               <Notice tone="amber">Өмнөх үзлэгт тэнцээгүй тул энэ үзлэгт үнэлэхгүй.</Notice>
             ) : (

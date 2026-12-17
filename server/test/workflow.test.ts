@@ -938,6 +938,8 @@ describe('P8 үзлэг, хамгаалалтын бэлтгэл (logic.docx 4.8
     expect(r.body.types.reduce((a: number, t: { n: number }) => a + t.n, 0)).toBeGreaterThan(0)
     expect(r.body.stages.find((s: { name: string }) => s.name === 'I үзлэг').pct).toBeGreaterThan(0)
     expect(Array.isArray(r.body.letters)).toBe(true)
+    expect(r.body.funnel.approved).toBeGreaterThan(0)
+    expect(r.body.funnel.selected).toBeGreaterThanOrEqual(r.body.funnel.approved)
   })
 
   test('багш нарын үнэлгээний самбар: эрхлэгч/НБ; түвшин 1–5, үе шатаар', async () => {

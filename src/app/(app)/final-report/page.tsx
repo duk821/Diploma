@@ -1,7 +1,7 @@
 'use client'
 
 // Тайлан (нарийн бичиг бэлтгэнэ, эрхлэгч харж татна): 3 таб
-//  · Хамгаалалтын тайлан — гараар оруулах мэдээлэл + оюутан/сэдэв → тэнхимийн загвартай .docx
+//  · Ерөнхий тайлан — гараар оруулах мэдээлэл + оюутан/сэдэв → тэнхимийн загвартай .docx
 //  · Цагийн тооцоо — систем тооцоолно, нарийн бичиг нүд бүрийг засна → тэнхимийн загвартай .xlsx
 //  · Дүн — үнэлсэн оноо автоматаар → .xlsx
 import { useEffect, useMemo, useState } from 'react'
@@ -12,7 +12,7 @@ import { get, put } from '@/lib/api'
 import type { User } from '@/lib/types'
 import { useAction } from '@/lib/useAction'
 import { useAsync } from '@/lib/useAsync'
-import { TeacherStats } from '@/components/TeacherStats'
+import SurveysPage from '../surveys/page'
 import { cn, shortName } from '@/lib/utils'
 
 type WorkloadKey = 'topic_discussion' | 'insp1' | 'insp2' | 'insp3' | 'pre_defense' | 'final_defense' | 'review' | 'chair' | 'secretary' | 'advisor'
@@ -40,7 +40,7 @@ interface Report {
   workload: WorkloadRow[]
   warnings: string[]
 }
-type Tab = 'report' | 'workload' | 'grades' | 'rubric' | 'teachers'
+type Tab = 'report' | 'rubric' | 'grades' | 'workload' | 'surveys'
 
 // Тэнхимийн загварын баганууд (Diploma_Цагийн-тооцоо.xlsx)
 const WL: [WorkloadKey, string][] = [
@@ -67,7 +67,7 @@ function Report() {
   // ?tab=workload гэх мэт холбоосоор шууд нээнэ
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get('tab')
-    if (t === 'workload' || t === 'grades' || t === 'rubric' || t === 'teachers') setTab(t)
+    if (t === 'workload' || t === 'grades' || t === 'rubric' || t === 'surveys') setTab(t)
   }, [])
   if (s.loading && !s.data) return <LoadingState />
   if (s.error || !s.data) return <ErrorState error={s.error} onRetry={s.reload} />
@@ -77,7 +77,7 @@ function Report() {
     workload: { href: '/api/final-report/workload.xlsx', label: 'Цагийн тооцоо (.xlsx)', icon: <FileSpreadsheet className="size-4" aria-hidden />, tone: 'success' as const },
     grades: { href: '/api/final-report/grades.xlsx', label: 'Дүнгийн тайлан (.xlsx)', icon: <FileSpreadsheet className="size-4" aria-hidden />, tone: 'success' as const },
     rubric: null,
-    teachers: null,
+    surveys: null,
   }[tab]
   return (
     <>
@@ -92,11 +92,12 @@ function Report() {
           value={tab}
           onChange={setTab}
           items={[
-            { value: 'report', label: 'Хамгаалалтын тайлан' },
-            { value: 'workload', label: 'Цагийн тооцоо', count: d.workload.length },
+            { value: 'report', label: 'Ерөнхий тайлан' },
+            { value: 'rubric', label: 'СҮД-ийн шинжилгээ' },
             { value: 'grades', label: 'Дүн', count: d.grades.length },
-            { value: 'rubric', label: 'Рубрикийн шинжилгээ' },
-            { value: 'teachers', label: 'Багш нарын үнэлгээ' },
+            { value: 'workload', label: 'Цагийн тооцоо', count: d.workload.length },
+            // Санал асуулгыг эрхлэгч үүсгэж, үр дүнг харна (бусад нь «Санал асуулга» цэснээс хариулна)
+            ...(user.role === 'head' ? [{ value: 'surveys' as const, label: 'Санал асуулга' }] : []),
           ]}
         />
         <Warnings items={d.warnings} />
@@ -105,7 +106,7 @@ function Report() {
       {tab === 'workload' && <WorkloadTab key={JSON.stringify(d.workload.map((w) => [w.user_id, w.edited, w.cells]))} d={d} canWrite={canWrite} onSaved={s.setData} />}
       {tab === 'grades' && <GradesTab d={d} />}
       {tab === 'rubric' && <RubricTab />}
-      {tab === 'teachers' && <TeacherStats />}
+      {tab === 'surveys' && <SurveysPage />}
     </>
   )
 }
@@ -129,7 +130,7 @@ function Warnings({ items }: { items: string[] }) {
   )
 }
 
-// ---------------------------------------------------------------- Хамгаалалтын тайлан
+// ---------------------------------------------------------------- Ерөнхий тайлан
 function ReportTab({ d, canWrite, onSaved }: { d: Report; canWrite: boolean; onSaved: (r: Report) => void }) {
   const graded = d.grades.filter((g) => g.points != null).length
   return (
@@ -363,7 +364,7 @@ function GradesTab({ d }: { d: Report }) {
   )
 }
 
-// ---------------------------------------------------------------- Рубрикийн шинжилгээ
+// ---------------------------------------------------------------- СҮД (суралцахуйн үр дүн)-ийн шинжилгээ
 type Scope = 'semester' | 'year' | '3y'
 interface RubricRow { source: 'evaluation' | 'review'; stage: string; criterion: string; year: string; semester: number; avg_pct: number; n: number }
 const pctTone = (v: number) => (v >= 80 ? 'text-emerald-700' : v < 60 ? 'text-red-700' : 'text-navy-900')
