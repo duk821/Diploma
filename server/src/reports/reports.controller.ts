@@ -1,12 +1,15 @@
 // Онооны нэгтгэл (эрхлэгч, нарийн бичиг): батлагдсан төсөл бүрийн milestone-ийн оноо, нийт, дутуу.
-import { Controller, Get, Header, Inject, Query } from '@nestjs/common'
+import { Controller, Get, Header, Inject, Query, Res, StreamableFile } from '@nestjs/common'
+import type { Response } from 'express'
 import { z } from 'zod'
 import { DATABASE } from '../di.js'
-import type { Database } from '../db/database.js'
+import type { Database, Queryable } from '../db/database.js'
 import { activeYearId } from '../common/access.js'
 import { toCsv } from '../common/csv.js'
 import { asUser, CurrentUser, Roles, type AuthUser } from '../auth/auth.guard.js'
 import { criteriaFor } from '../reviews/review-sheet.js'
+import { attachment } from '../common/docx.js'
+import { rubricWorkbook } from './rubric-xlsx.js'
 
 const query = z.object({ year_id: z.coerce.number().int().positive().optional() })
 const scopeQuery = z.object({ scope: z.enum(['semester', 'year', '3y']).default('semester') })
@@ -78,40 +81,19 @@ export class ReportsController {
   @Get('rubric')
   async rubric(@CurrentUser() user: AuthUser, @Query() raw: unknown) {
     const { scope } = scopeQuery.parse(raw)
+    return asUser(this.db, user, async (q) => ({ scope, rows: await loadRubric(q, scope) }))
+  }
+
+  /** СҮД-ийн шинжилгээний Excel самбар: KPI, хүчтэй/сайжруулах шалгуур, шалгуур бүрээр (data bar), түүхий өгөгдөл. */
+  @Get('rubric.xlsx')
+  async rubricXlsx(@CurrentUser() user: AuthUser, @Query() raw: unknown, @Res({ passthrough: true }) res: Response) {
+    const { scope } = scopeQuery.parse(raw)
     return asUser(this.db, user, async (q) => {
-      const active = await activeYearId(q)
-      const years = (
-        await q.query<{ id: number }>(
-          scope === 'semester'
-            ? `select id from academic_years where id = $1`
-            : scope === 'year'
-              ? `select id from academic_years where name = (select name from academic_years where id = $1)`
-              : `select id from academic_years where name in (select distinct name from academic_years
-                   where name <= (select name from academic_years where id = $1) order by name desc limit 3)`,
-          [active],
-        )
-      ).rows.map((r) => Number(r.id))
-      const evals = await q.query<RubricRow>(
-        `select 'evaluation' as source, m.name as stage, c.name as criterion, y.name as year, y.semester,
-                round(avg(es.score / c.max_score * 100), 1)::float as avg_pct, count(*)::int as n
-           from evaluation_scores es
-           join evaluations e on e.id = es.evaluation_id and e.status = 'submitted'
-           join criteria c on c.id = es.criterion_id
-           join milestones m on m.id = c.milestone_id
-           join academic_years y on y.id = m.academic_year_id
-          where y.id = any($1::bigint[])
-          group by m.name, m.sort_order, c.name, y.name, y.semester
-          order by m.sort_order, c.name`,
-        [years],
-      )
-      const reviews = await q.query<{ thesis_type: string; criteria: (number | null)[]; year: string; semester: number }>(
-        `select t.thesis_type, r.criteria, y.name as year, y.semester
-           from reviews r join projects p on p.id = r.project_id join topics t on t.id = p.topic_id
-           join academic_years y on y.id = p.academic_year_id
-          where r.status = 'submitted' and y.id = any($1::bigint[])`,
-        [years],
-      )
-      return { scope, rows: [...evals.rows, ...aggregateReviews(reviews.rows)] }
+      const year = await q.query<{ name: string; semester: number }>(`select name, semester from academic_years where id = $1`, [await activeYearId(q)])
+      const buffer = await rubricWorkbook(await loadRubric(q, scope), scope, year.rows[0])
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      res.setHeader('Content-Disposition', attachment(`СҮД-ийн шинжилгээ ${year.rows[0]?.name ?? ''}.xlsx`, 'sud.xlsx'))
+      return new StreamableFile(buffer)
     })
   }
 
@@ -279,4 +261,41 @@ export function topInterests(texts: string[]): { name: string; n: number }[] {
     }
   }
   return [...count.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).slice(0, 10)
+}
+
+/** Шалгуур бүрийн дундаж хувь (үнэлгээ + шүүмж), хамрах хугацаагаар (улирал / хичээлийн жил / 3 жил). */
+export async function loadRubric(q: Queryable, scope: 'semester' | 'year' | '3y'): Promise<RubricRow[]> {
+  const active = await activeYearId(q)
+  const years = (
+    await q.query<{ id: number }>(
+      scope === 'semester'
+        ? `select id from academic_years where id = $1`
+        : scope === 'year'
+          ? `select id from academic_years where name = (select name from academic_years where id = $1)`
+          : `select id from academic_years where name in (select distinct name from academic_years
+               where name <= (select name from academic_years where id = $1) order by name desc limit 3)`,
+      [active],
+    )
+  ).rows.map((r) => Number(r.id))
+  const evals = await q.query<RubricRow>(
+    `select 'evaluation' as source, m.name as stage, c.name as criterion, y.name as year, y.semester,
+            round(avg(es.score / c.max_score * 100), 1)::float as avg_pct, count(*)::int as n
+       from evaluation_scores es
+       join evaluations e on e.id = es.evaluation_id and e.status = 'submitted'
+       join criteria c on c.id = es.criterion_id
+       join milestones m on m.id = c.milestone_id
+       join academic_years y on y.id = m.academic_year_id
+      where y.id = any($1::bigint[])
+      group by m.name, m.sort_order, c.name, y.name, y.semester
+      order by m.sort_order, c.name`,
+    [years],
+  )
+  const reviews = await q.query<{ thesis_type: string; criteria: (number | null)[]; year: string; semester: number }>(
+    `select t.thesis_type, r.criteria, y.name as year, y.semester
+       from reviews r join projects p on p.id = r.project_id join topics t on t.id = p.topic_id
+       join academic_years y on y.id = p.academic_year_id
+      where r.status = 'submitted' and y.id = any($1::bigint[])`,
+    [years],
+  )
+  return [...evals.rows, ...aggregateReviews(reviews.rows)]
 }

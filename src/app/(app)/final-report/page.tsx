@@ -5,7 +5,7 @@
 //  · Цагийн тооцоо — систем тооцоолно, нарийн бичиг нүд бүрийг засна → тэнхимийн загвартай .xlsx
 //  · Дүн — үнэлсэн оноо автоматаар → .xlsx
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, FileSpreadsheet, FileText, Plus, RotateCcw, Save } from 'lucide-react'
+import { AlertTriangle, FileSpreadsheet, FileText, Gauge, ListChecks, Plus, RotateCcw, Save, TrendingDown, TrendingUp } from 'lucide-react'
 import { isSecretary, RoleGate, useUser } from '@/components/auth'
 import { Badge, Button, buttonClass, Card, CardBody, CardHeader, EmptyState, ErrorState, Field, Input, LoadingState, PageHeader, ProgressBar, Select, Table, Tabs, Td, Th } from '@/components/ui'
 import { get, put } from '@/lib/api'
@@ -13,6 +13,7 @@ import type { User } from '@/lib/types'
 import { useAction } from '@/lib/useAction'
 import { useAsync } from '@/lib/useAsync'
 import SurveysPage from '../surveys/page'
+import { Bars, DataCard, SegmentDonut, StatCard } from '@/components/DashboardCards'
 import { cn, shortName } from '@/lib/utils'
 
 type WorkloadKey = 'topic_discussion' | 'insp1' | 'insp2' | 'insp3' | 'pre_defense' | 'final_defense' | 'review' | 'chair' | 'secretary' | 'advisor'
@@ -388,20 +389,46 @@ function RubricTab() {
     const items = [...map.values()].map((x) => ({ ...x, avg: Math.round((x.sum / x.n) * 10) / 10 })).sort((a, b) => b.avg - a.avg)
     return { periods, items }
   }, [s.data])
+  const total = items.reduce((a, x) => a + x.n, 0)
+  const avg = total ? Math.round((items.reduce((a, x) => a + x.avg * x.n, 0) / total) * 10) / 10 : 0
+  const strong = items.filter((x) => x.avg >= 80).length
+  const weak = items.filter((x) => x.avg < 60).length
+  const top = items.slice(0, Math.min(5, Math.ceil(items.length / 2)))
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Tabs<Scope> label="Хугацаа" value={scope} onChange={setScope} items={[{ value: 'semester', label: 'Улирал' }, { value: 'year', label: 'Хичээлийн жил' }, { value: '3y', label: '3 жил' }]} />
-        <p className="text-sm text-slate-500">Онооны дундаж хувь = авсан оноо / шалгуурын дээд оноо. Тийм/үгүй шалгуурт «тийм» гэсэн хувь.</p>
+        <a href={`/api/reports/rubric.xlsx?scope=${scope}`} className={buttonClass('success')}><FileSpreadsheet className="size-4" aria-hidden />СҮД самбар (.xlsx)</a>
       </div>
+      <p className="text-sm text-slate-500">Онооны дундаж хувь = авсан оноо / шалгуурын дээд оноо. Тийм/үгүй шалгуурт «тийм» гэсэн хувь.</p>
       {s.loading && !s.data ? <LoadingState /> : s.error ? <ErrorState error={s.error} onRetry={s.reload} /> : !items.length ? (
         <EmptyState title="Үнэлгээний оноо алга" description="Илгээсэн үнэлгээ, шүүмж гарсны дараа энд шалгуур бүрээр нэгтгэгдэнэ." />
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard label="Нийт дундаж" value={`${avg}%`} hint={`${total} үнэлгээний жигнэсэн дундаж`} icon={Gauge} />
+            <StatCard label="Шалгуур" value={items.length} hint="Үнэлгээ, шүүмжийн шалгуур" icon={ListChecks} tone="navy" />
+            <StatCard label="Хүчтэй" value={strong} hint="Дундаж ≥ 80%" icon={TrendingUp} tone="green" />
+            <StatCard label="Сайжруулах" value={weak} hint="Дундаж < 60%" icon={TrendingDown} tone="red" />
+          </div>
+          <div className="grid gap-6 lg:grid-cols-3">
             {/* Шалгуур цөөн үед нэг шалгуур хоёр картад давхцахгүй: дээд хагас ба доод хагас */}
-            <StrengthCard title="Сайн байгаа (дээд 5)" items={items.slice(0, Math.min(5, Math.ceil(items.length / 2)))} />
-            <StrengthCard title="Сул байгаа (доод 5)" items={items.slice(Math.min(5, Math.ceil(items.length / 2))).slice(-5).reverse()} />
+            <DataCard title="Хүчтэй үр дүн" description="Хамгийн өндөр гүйцэтгэлтэй 5 шалгуур">
+              <Bars rows={top.map(bar)} max={100} unit="%" empty="—" />
+            </DataCard>
+            <DataCard title="Сайжруулах шаардлагатай" description="Хамгийн бага гүйцэтгэлтэй 5 шалгуур">
+              <Bars rows={items.slice(top.length).slice(-5).reverse().map(bar)} max={100} unit="%" empty="Шалгуур цөөн тул бүгд дээд талд орсон." />
+            </DataCard>
+            <DataCard title="Төлөвийн тархалт" description="Шалгуурын тоогоор">
+              <SegmentDonut
+                center={`${items.length} шалгуур`}
+                parts={[
+                  { label: 'Хүчтэй (≥80%)', value: strong, stroke: 'stroke-emerald-600', dot: 'bg-emerald-600' },
+                  { label: 'Дунд (60–80%)', value: items.length - strong - weak, stroke: 'stroke-amber-500', dot: 'bg-amber-500' },
+                  { label: 'Сайжруулах (<60%)', value: weak, stroke: 'stroke-red-600', dot: 'bg-red-600' },
+                ]}
+              />
+            </DataCard>
           </div>
           <Card className="overflow-hidden">
             <CardHeader title="Шалгуур бүрээр" description="Өндрөөс нам руу эрэмбэлсэн" />
@@ -427,19 +454,5 @@ function RubricTab() {
   )
 }
 
-function StrengthCard({ title, items }: { title: string; items: { stage: string; criterion: string; avg: number }[] }) {
-  return (
-    <Card>
-      <CardHeader title={title} />
-      <CardBody className="space-y-2">
-        {items.map((it) => (
-          <div key={`${it.stage}|${it.criterion}`} className="flex items-center justify-between gap-3 text-sm">
-            <span className="min-w-0 truncate" title={`${it.stage} · ${it.criterion}`}>{it.criterion}</span>
-            <span className={cn('font-semibold tabular', pctTone(it.avg))}>{it.avg}%</span>
-          </div>
-        ))}
-      </CardBody>
-    </Card>
-  )
-}
+const bar = (it: { stage: string; criterion: string; avg: number; n: number }) => ({ label: it.criterion, value: it.avg, hint: `${it.stage} · ${it.criterion}: ${it.avg}% (${it.n} үнэлгээ)` })
 

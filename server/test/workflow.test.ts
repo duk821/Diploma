@@ -1288,6 +1288,18 @@ describe('Эцсийн тайлан (нарийн бичиг): тэнхимий�
     expect((await as('t1').get('/api/reports/rubric')).status).toBe(403)
   })
 
+  test('СҮД-ийн шинжилгээ .xlsx: самбар, шалгуур бүрээр, өгөгдөл; багш 403', async () => {
+    const res = await as('head').get('/api/reports/rubric.xlsx?scope=3y').buffer(true).parse(binary)
+    expect(res.status).toBe(200)
+    expect(decodeURIComponent(String(res.headers['content-disposition']))).toContain('СҮД-ийн шинжилгээ')
+    const ExcelJS = (await import('exceljs')).default
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load(res.body)
+    expect(wb.worksheets.map((w) => w.name)).toEqual(['Самбар', 'Шалгуур бүрээр', 'Өгөгдөл'])
+    expect(wb.getWorksheet('Шалгуур бүрээр')!.rowCount).toBeGreaterThan(3)
+    expect((await as('t1').get('/api/reports/rubric.xlsx')).status).toBe(403)
+  })
+
   test('хадгалах: шалгалт; нарийн бичиг «тайлан бэлтгэсэн»; цагийн тооцоо хувиар', async () => {
     expect((await as('sec').put(url, { report_date: '2026-01-15', decree_date: null, topic_discussion_date: null, talk_minutes: 500 })).status).toBe(400)
     await c.db.tx(ANONYMOUS, (q) => q.query(`update academic_years set workload_rates = '{"topic_discussion":0.9,"inspection":0.8,"pre_defense":1.2,"final_committee":1.5,"review":0.2,"chair":1,"secretary":2,"advisor":1}', secretary_id = $1 where is_active`, [c.ids.sec]))
