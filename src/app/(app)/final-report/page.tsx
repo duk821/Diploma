@@ -5,7 +5,7 @@
 //  · Цагийн тооцоо — систем тооцоолно, нарийн бичиг нүд бүрийг засна → тэнхимийн загвартай .xlsx
 //  · Дүн — үнэлсэн оноо автоматаар → .xlsx
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, FileSpreadsheet, FileText, Gauge, ListChecks, Plus, RotateCcw, Save, TrendingDown, TrendingUp } from 'lucide-react'
+import { AlertTriangle, FileSpreadsheet, FileText, Plus, RotateCcw, Save } from 'lucide-react'
 import { isSecretary, RoleGate, useUser } from '@/components/auth'
 import { Badge, Button, buttonClass, Card, CardBody, CardHeader, EmptyState, ErrorState, Field, Input, LoadingState, PageHeader, ProgressBar, Select, Table, Tabs, Td, Th } from '@/components/ui'
 import { get, put } from '@/lib/api'
@@ -13,7 +13,7 @@ import type { User } from '@/lib/types'
 import { useAction } from '@/lib/useAction'
 import { useAsync } from '@/lib/useAsync'
 import SurveysPage from '../surveys/page'
-import { Bars, DataCard, SegmentDonut, StatCard } from '@/components/DashboardCards'
+import { AreaChart, CriteriaTable, DataCard, level, MetricRow, StatusList, STRONG, WEAK } from '@/components/DashboardCards'
 import { cn, shortName } from '@/lib/utils'
 
 type WorkloadKey = 'topic_discussion' | 'insp1' | 'insp2' | 'insp3' | 'pre_defense' | 'final_defense' | 'review' | 'chair' | 'secretary' | 'advisor'
@@ -368,7 +368,6 @@ function GradesTab({ d }: { d: Report }) {
 // ---------------------------------------------------------------- СҮД (суралцахуйн үр дүн)-ийн шинжилгээ
 type Scope = 'semester' | 'year' | '3y'
 interface RubricRow { source: 'evaluation' | 'review'; stage: string; criterion: string; year: string; semester: number; avg_pct: number; n: number }
-const pctTone = (v: number) => (v >= 80 ? 'text-emerald-700' : v < 60 ? 'text-red-700' : 'text-navy-900')
 
 /** Шалгуур бүрээр (UX/UI, системийн шинжилгээ, тийм/үгүй шаардлага…) оюутнуудын авсан онооны дундаж хувь — сайн/сул тал. */
 function RubricTab() {
@@ -391,68 +390,59 @@ function RubricTab() {
   }, [s.data])
   const total = items.reduce((a, x) => a + x.n, 0)
   const avg = total ? Math.round((items.reduce((a, x) => a + x.avg * x.n, 0) / total) * 10) / 10 : 0
-  const strong = items.filter((x) => x.avg >= 80).length
-  const weak = items.filter((x) => x.avg < 60).length
-  const top = items.slice(0, Math.min(5, Math.ceil(items.length / 2)))
+  const count = (l: ReturnType<typeof level>) => items.filter((x) => level(x.avg) === l).length
+  // Үе шат бүрийн жигнэсэн дундаж (графикийн цэгүүд), гарсан дарааллаар
+  const stages = [...items.reduce((m, x) => {
+    const a = m.get(x.stage) ?? { sum: 0, n: 0 }
+    m.set(x.stage, { sum: a.sum + x.avg * x.n, n: a.n + x.n })
+    return m
+  }, new Map<string, { sum: number; n: number }>())].map(([label, a]) => ({ label, value: Math.round((a.sum / a.n) * 10) / 10, hint: `${label} · ${a.n} үнэлгээ` }))
+  const order = [...new Set((s.data?.rows ?? []).map((r) => r.stage))]
+  stages.sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label))
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Tabs<Scope> label="Хугацаа" value={scope} onChange={setScope} items={[{ value: 'semester', label: 'Улирал' }, { value: 'year', label: 'Хичээлийн жил' }, { value: '3y', label: '3 жил' }]} />
         <a href={`/api/reports/rubric.xlsx?scope=${scope}`} className={buttonClass('success')}><FileSpreadsheet className="size-4" aria-hidden />СҮД самбар (.xlsx)</a>
       </div>
-      <p className="text-sm text-slate-500">Онооны дундаж хувь = авсан оноо / шалгуурын дээд оноо. Тийм/үгүй шалгуурт «тийм» гэсэн хувь.</p>
       {s.loading && !s.data ? <LoadingState /> : s.error ? <ErrorState error={s.error} onRetry={s.reload} /> : !items.length ? (
         <EmptyState title="Үнэлгээний оноо алга" description="Илгээсэн үнэлгээ, шүүмж гарсны дараа энд шалгуур бүрээр нэгтгэгдэнэ." />
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label="Нийт дундаж" value={`${avg}%`} hint={`${total} үнэлгээний жигнэсэн дундаж`} icon={Gauge} />
-            <StatCard label="Шалгуур" value={items.length} hint="Үнэлгээ, шүүмжийн шалгуур" icon={ListChecks} tone="navy" />
-            <StatCard label="Хүчтэй" value={strong} hint="Дундаж ≥ 80%" icon={TrendingUp} tone="green" />
-            <StatCard label="Сайжруулах" value={weak} hint="Дундаж < 60%" icon={TrendingDown} tone="red" />
-          </div>
-          <div className="grid gap-6 lg:grid-cols-3">
-            {/* Шалгуур цөөн үед нэг шалгуур хоёр картад давхцахгүй: дээд хагас ба доод хагас */}
-            <DataCard title="Хүчтэй үр дүн" description="Хамгийн өндөр гүйцэтгэлтэй 5 шалгуур">
-              <Bars rows={top.map(bar)} max={100} unit="%" empty="—" />
-            </DataCard>
-            <DataCard title="Сайжруулах шаардлагатай" description="Хамгийн бага гүйцэтгэлтэй 5 шалгуур">
-              <Bars rows={items.slice(top.length).slice(-5).reverse().map(bar)} max={100} unit="%" empty="Шалгуур цөөн тул бүгд дээд талд орсон." />
-            </DataCard>
-            <DataCard title="Төлөвийн тархалт" description="Шалгуурын тоогоор">
-              <SegmentDonut
-                center={`${items.length} шалгуур`}
-                parts={[
-                  { label: 'Хүчтэй (≥80%)', value: strong, stroke: 'stroke-emerald-600', dot: 'bg-emerald-600' },
-                  { label: 'Дунд (60–80%)', value: items.length - strong - weak, stroke: 'stroke-amber-500', dot: 'bg-amber-500' },
-                  { label: 'Сайжруулах (<60%)', value: weak, stroke: 'stroke-red-600', dot: 'bg-red-600' },
+          <div className="grid items-stretch gap-5 lg:grid-cols-12">
+            <DataCard className="lg:col-span-7 xl:col-span-8" title="СҮД-ийн гүйцэтгэл" description="Онооны дундаж хувь = авсан оноо / шалгуурын дээд оноо (тийм/үгүй шалгуурт «тийм»-ийн хувь)">
+              <MetricRow
+                items={[
+                  { label: 'Нийт дундаж', value: `${avg}%`, dot: 'bg-brand-600', hint: `${total} үнэлгээний жигнэсэн дундаж` },
+                  { label: 'Шалгуур', value: items.length, dot: 'bg-slate-400' },
+                  { label: 'Хүчтэй', value: count('strong'), dot: 'bg-emerald-600', hint: `Дундаж ≥ ${STRONG}%` },
+                  { label: 'Дунд', value: count('mid'), dot: 'bg-amber-500', hint: `${WEAK}–${STRONG}%` },
+                  { label: 'Сайжруулах', value: count('weak'), dot: 'bg-red-600', hint: `Дундаж < ${WEAK}%` },
                 ]}
+              />
+              <div className="pt-5"><AreaChart points={stages} empty="Үе шатын оноо алга." /></div>
+            </DataCard>
+            <DataCard className="lg:col-span-5 xl:col-span-4" title="Шалгуур төлөвөөр">
+              <StatusList
+                items={[
+                  { label: 'Хүчтэй', note: `≥ ${STRONG}%`, value: count('strong'), tone: 'green' },
+                  { label: 'Дунд', note: `${WEAK}–${STRONG}%`, value: count('mid'), tone: 'brand' },
+                  { label: 'Сайжруулах', note: `< ${WEAK}%`, value: count('weak'), tone: 'red' },
+                ]}
+                footer={<>Хамгийн өндөр: <b className="text-heading">{items[0].criterion}</b> ({items[0].avg}%) · Хамгийн бага: <b className="text-heading">{items.at(-1)!.criterion}</b> ({items.at(-1)!.avg}%)</>}
               />
             </DataCard>
           </div>
-          <Card className="overflow-hidden">
-            <CardHeader title="Шалгуур бүрээр" description="Өндрөөс нам руу эрэмбэлсэн" />
-            <Table>
-              <thead><tr><Th>Үе шат</Th><Th>Шалгуур</Th>{periods.length > 1 && periods.map((p) => <Th key={p} className="text-right">{p}</Th>)}<Th className="text-right">Дундаж</Th><Th className="w-40" /><Th className="text-right">Тоо</Th></tr></thead>
-              <tbody>
-                {items.map((it) => (
-                  <tr key={`${it.stage}|${it.criterion}`}>
-                    <Td className="text-sm text-slate-500">{it.stage}</Td>
-                    <Td className="font-medium">{it.criterion}</Td>
-                    {periods.length > 1 && periods.map((p) => <Td key={p} className={cn('text-right tabular', it.by[p] != null && pctTone(it.by[p]))}>{it.by[p] != null ? `${it.by[p]}%` : '—'}</Td>)}
-                    <Td className={cn('text-right font-semibold tabular', pctTone(it.avg))}>{it.avg}%</Td>
-                    <Td><ProgressBar value={it.avg} max={100} tone={it.avg >= 80 ? 'green' : it.avg < 60 ? 'red' : 'navy'} /></Td>
-                    <Td className="text-right tabular text-slate-500">{it.n}</Td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-          </Card>
+          <DataCard
+            title={<span className="flex items-center gap-2">Шалгуур бүрээр <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-slate-500 tabular">{items.length}</span></span>}
+            description="Өндрөөс нам руу эрэмбэлсэн"
+          >
+            <CriteriaTable items={items} periods={periods.length > 1 ? periods : []} />
+          </DataCard>
         </>
       )}
     </div>
   )
 }
 
-const bar = (it: { stage: string; criterion: string; avg: number; n: number }) => ({ label: it.criterion, value: it.avg, hint: `${it.stage} · ${it.criterion}: ${it.avg}% (${it.n} үнэлгээ)` })
 

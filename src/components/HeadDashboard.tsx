@@ -1,9 +1,10 @@
 'use client'
 
-// Эрхлэгчийн нүүр самбар: хамрагдалт (бүртгүүлсэн → сэдэв сонгосон → батлагдсан, цуцалсан), сонгосон чиглэл,
-// гүйцэтгэл (үе шат, дүн, шалгуур) — олон төрлийн график. Нэг цуваа тул нэг өнгө (brand), утга шууд бичигдэнэ.
-import { CheckCircle2, ClipboardList, UserMinus, Users } from 'lucide-react'
-import { Bars, Columns, DataCard as Section, Ring, StatCard } from '@/components/DashboardCards'
+// Эрхлэгчийн нүүр самбар (reports dashboard загвар): хамрагдалтын тоо + үе шатын гүйцэтгэлийн шугаман график,
+// оюутнууд төлөвөөр, СҮД-ийн шалгуурын хүснэгт, чиглэл / сонирхол / дүнгийн тархалт.
+import Link from 'next/link'
+import { ArrowUpRight } from 'lucide-react'
+import { AreaChart, Bars, Columns, CriteriaTable, DataCard as Section, MetricRow, StatusList } from '@/components/DashboardCards'
 import { ErrorState, LoadingState } from '@/components/ui'
 import { get } from '@/lib/api'
 import { useAsync } from '@/lib/useAsync'
@@ -25,74 +26,63 @@ export function HeadDashboard() {
   if (o.loading && !o.data) return <LoadingState />
   if (o.error || !o.data) return <ErrorState error={o.error} onRetry={o.reload} />
   const d = o.data
-  const criteria = [...(r.data?.rows ?? [])].sort((a, b) => b.avg_pct - a.avg_pct)
-  const half = Math.min(5, Math.ceil(criteria.length / 2))
-  const crit = (x: RubricRow) => ({ label: x.criterion, value: x.avg_pct, hint: `${x.stage} · ${x.criterion}: ${x.avg_pct}% (${x.n} үнэлгээ)` })
+  const criteria = [...(r.data?.rows ?? [])].map((x) => ({ stage: x.stage, criterion: x.criterion, avg: x.avg_pct, n: x.n })).sort((a, b) => b.avg - a.avg)
   const letters = LETTER_ORDER.map((l) => ({ label: l, value: d.letters.find((x) => x.letter === l)?.n ?? 0 })).filter((x) => x.value > 0)
   const f = d.funnel
   const pctOf = (n: number) => (f.registered > 0 ? Math.round((n / f.registered) * 100) : 0)
+  const pending = Math.max(0, f.selected - f.approved)
+  const none = Math.max(0, f.registered - f.selected)
+  const stages = d.stages.filter((s) => s.pct != null).map((s) => ({ label: s.name, value: s.pct!, hint: `${s.name} · ${s.n} төсөл` }))
 
   return (
-    <div className="space-y-6">
-      {/* Хамрагдалт */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Бүртгүүлсэн" value={f.registered} hint="Энэ улиралд төгсөлтөд бүртгүүлсэн оюутан" icon={Users} />
-        <StatCard label="Сэдэв сонгосон" value={f.selected} hint={`Хүсэлттэй эсвэл батлагдсан · ${pctOf(f.selected)}%`} icon={ClipboardList} tone="navy" />
-        <StatCard label="Хамрагдаж буй" value={f.approved} hint={`Сэдэв нь батлагдсан · ${pctOf(f.approved)}%`} icon={CheckCircle2} tone="green" />
-        <StatCard label="Цуцалсан" value={f.cancelled} hint="Батлагдсаны дараа цуцлагдсан баг" icon={UserMinus} tone="red" />
-      </div>
-      <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
-        <Section title="Хамрагдалтын шат" description="Бүртгүүлсэн оюутнаас хэд нь дараагийн шатанд хүрсэн">
-          <Bars
-            rows={[
-              { label: 'Бүртгүүлсэн', value: f.registered },
-              { label: 'Сэдэв сонгосон', value: f.selected, hint: `Сэдэв сонгосон: ${f.selected} (${pctOf(f.selected)}%)` },
-              { label: 'Хамрагдаж буй', value: f.approved, hint: `Хамрагдаж буй: ${f.approved} (${pctOf(f.approved)}%)` },
-              { label: 'Сэдэвгүй', value: Math.max(0, f.registered - f.selected), hint: 'Бүртгүүлсэн ч сэдэв сонгоогүй' },
+    <div className="space-y-5">
+      <div className="grid items-stretch gap-5 lg:grid-cols-12">
+        <Section className="lg:col-span-7 xl:col-span-8" title="Хамрагдалт ба гүйцэтгэл" description="Энэ улирлын оюутнууд, үе шат бүрийн дундаж оноо (дээд онооны %)">
+          <MetricRow
+            items={[
+              { label: 'Бүртгүүлсэн', value: f.registered, dot: 'bg-slate-400', hint: 'Төгсөлтөд бүртгүүлсэн оюутан' },
+              { label: 'Сэдэв сонгосон', value: f.selected, dot: 'bg-brand-600', hint: `Хүсэлттэй эсвэл батлагдсан · ${pctOf(f.selected)}%` },
+              { label: 'Хамрагдаж буй', value: f.approved, dot: 'bg-emerald-600', hint: `Сэдэв нь батлагдсан · ${pctOf(f.approved)}%` },
+              { label: 'Сэдэвгүй', value: none, dot: 'bg-amber-500', hint: 'Бүртгүүлсэн ч сэдэв сонгоогүй' },
+              { label: 'Цуцалсан', value: f.cancelled, dot: 'bg-red-600', hint: 'Батлагдсаны дараа цуцлагдсан баг' },
             ]}
-            empty="Бүртгэл алга."
+          />
+          <div className="pt-5">
+            <AreaChart points={stages} empty="Үе шатын оноо хараахан гараагүй." />
+          </div>
+        </Section>
+        <Section className="lg:col-span-5 xl:col-span-4" title="Оюутнууд төлөвөөр">
+          <StatusList
+            items={[
+              { label: 'Хамрагдаж буй', note: `${pctOf(f.approved)}%`, value: f.approved, tone: 'green' },
+              { label: 'Хүсэлт хүлээгдэж буй', value: pending, tone: 'brand' },
+              { label: 'Сэдэв сонгоогүй', value: none, tone: 'amber' },
+              { label: 'Цуцалсан', value: f.cancelled, tone: 'red' },
+            ]}
+            footer={`Нийт бүртгүүлсэн: ${f.registered} оюутан`}
           />
         </Section>
-        <Section title="Хамрагдалт">
-          <Ring pct={pctOf(f.approved)} label="Батлагдсан сэдэвтэй" sub={`${f.registered} бүртгүүлснээс ${f.approved} нь хамрагдаж байна`} />
-        </Section>
       </div>
 
-      {/* Оюутнууд юуг сайн / сул хийж байна */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Section title="Хүчтэй үр дүн" description="СҮД-ийн хамгийн өндөр гүйцэтгэлтэй 5 шалгуур (энэ улирал)">
-          {r.error ? <ErrorState error={r.error} onRetry={r.reload} /> : <Bars rows={criteria.slice(0, half).map(crit)} max={100} unit="%" empty="Үнэлгээ хараахан алга." />}
-        </Section>
-        <Section title="Сайжруулах шаардлагатай" description="СҮД-ийн хамгийн бага гүйцэтгэлтэй 5 шалгуур">
-          {r.error ? null : <Bars rows={criteria.slice(half).slice(-5).reverse().map(crit)} max={100} unit="%" empty="Үнэлгээ хараахан алга." />}
-        </Section>
-      </div>
+      <Section
+        title={<span className="flex items-center gap-2">СҮД — шалгуурын гүйцэтгэл <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-slate-500 tabular">{criteria.length} шалгуур</span></span>}
+        description="Энэ улирлын илгээсэн үнэлгээ, шүүмжээр. Өндрөөс нам руу."
+        action={<Link href="/final-report?tab=rubric" className="inline-flex items-center gap-1 text-[13px] font-medium text-brand-600 hover:underline">Дэлгэрэнгүй <ArrowUpRight className="size-3.5" aria-hidden /></Link>}
+      >
+        {r.error ? <ErrorState error={r.error} onRetry={r.reload} /> : !criteria.length ? <p className="py-6 text-center text-sm text-slate-500">Үнэлгээ хараахан алга.</p> : <CriteriaTable items={criteria} />}
+      </Section>
 
-      {/* Сонирхол, чиглэл */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Section title="Сонгосон чиглэл" description="Дипломын төрлөөр (хүсэлт гаргасан ба батлагдсан төсөл)">
+      <div className="grid gap-5 lg:grid-cols-3">
+        <Section title="Сонгосон чиглэл" description="Дипломын төрлөөр (хүсэлттэй ба батлагдсан)">
           <Bars rows={d.types.map((t) => ({ label: t.name, value: t.n }))} empty="Төсөл алга." />
         </Section>
-        <Section title="Оюутны сонирхол" description="Бүртгэлийн «Сонирхол» талбараас хамгийн олон давтагдсан">
+        <Section title="Оюутны сонирхол" description="Бүртгэлийн «Сонирхол» талбараас">
           <Bars rows={d.interests.map((t) => ({ label: t.name, value: t.n, hint: `${t.name}: ${t.n} оюутан` }))} empty="Бүртгэлд сонирхол бичээгүй байна." />
         </Section>
-      </div>
-
-      {/* Онооны нэгтгэл */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Section title="Үе шат бүрийн гүйцэтгэл" description="Батлагдсан төслүүдийн дундаж оноо, дээд онооны хувиар">
-          <Columns
-            rows={d.stages.filter((s) => s.pct != null).map((s) => ({ label: s.name, value: s.pct!, hint: `${s.name}: ${s.pct}% (${s.n} төсөл)` }))}
-            max={100}
-            unit="%"
-            empty="Оноо хараахан гараагүй."
-          />
-        </Section>
-        <Section title="Дүнгийн тархалт" description="Эцсийн үсгэн дүн (бүх үе шат дууссан оюутнууд)">
+        <Section title="Дүнгийн тархалт" description="Эцсийн үсгэн дүн">
           <Columns rows={letters} empty="Эцсийн дүн хараахан гараагүй." />
         </Section>
       </div>
     </div>
   )
 }
-
