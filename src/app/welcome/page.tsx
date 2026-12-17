@@ -105,7 +105,6 @@ function AssessmentWizard({ data, reg, firstName }: { data: SelfAssessmentData; 
 
       <main className="mx-auto max-w-2xl px-4 py-8">
         <h1 className="text-2xl font-bold text-heading">Тавтай морил, {firstName}!</h1>
-        <p className="mt-1 text-sm text-slate-500">Infosys дахь мэдээллээ шалгаад доорх асуултад хариулна уу. Шаардлага хангаагүй байсан ч системийг ашиглах боломжтой — тэнхим анхааруулга харна.</p>
 
         <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
           <Section n={1} done={sections[0]} title="Суралцалтын үзүүлэлт">

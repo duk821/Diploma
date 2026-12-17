@@ -10,7 +10,6 @@ import { HeadDashboard } from '@/components/HeadDashboard'
 import { TestimonialModeration, TestimonialWall } from '@/components/Testimonials'
 import { ErrorState, LoadingState, ProgressBar } from '@/components/ui'
 import { get } from '@/lib/api'
-import { ROLE_LABEL } from '@/lib/labels'
 import type { Dashboard } from '@/lib/types'
 import { useAsync } from '@/lib/useAsync'
 import { cn, formatScore, shortName, TIME_ZONE } from '@/lib/utils'
@@ -23,10 +22,6 @@ function greeting() {
   const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: TIME_ZONE, hour: '2-digit', hourCycle: 'h23' }).format(new Date()))
   return h < 12 ? 'Өглөөний мэнд' : h < 18 ? 'Өдрийн мэнд' : 'Оройн мэнд'
 }
-function today() {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE, year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date()).map((x) => [x.type, x.value]))
-  return `${p.year} оны ${p.month}-р сарын ${p.day}`
-}
 
 export default function Home() {
   const user = useUser()
@@ -35,13 +30,11 @@ export default function Home() {
   const quick = QUICK.map((h) => items.find((i) => i.href === h)).filter((i) => i !== undefined).slice(0, 4)
   if (d.loading) return <LoadingState />
   if (d.error || !d.data) return <ErrorState error={d.error} onRetry={d.reload} />
-  const { year, stats, progress, todo } = d.data
-  const head = [today(), ROLE_LABEL[user.role], year && `${year.name} · ${year.semester === 1 ? 'Өвлийн' : 'Зуны'} төгсөлт`].filter(Boolean).join(' · ')
+  const { stats, progress, todo } = d.data
   return (
     <>
       <section className="mb-6 animate-rise rounded-lg bg-muted px-5 py-6 sm:px-7">
-        <p className="text-[13px] font-medium text-slate-500">{head}</p>
-        <h1 className="mt-2 text-[22px] leading-tight font-bold text-navy-950 sm:text-[26px]">
+        <h1 className="text-[22px] leading-tight font-bold text-navy-950 sm:text-[26px]">
           {greeting()}, <span className="text-brand-700">{shortName(user.full_name)}</span>
         </h1>
         {stats.length > 0 && (
