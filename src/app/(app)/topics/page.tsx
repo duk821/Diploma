@@ -4,7 +4,7 @@
 // Багш нар: бүх төлөв, хэлэлцүүлэг, хүсэлт гаргасан оюутнууд. Оюутан: нээлттэй + өөрийн сэдэв.
 import { useRouter } from 'next/navigation'
 import { use, useEffect, useState } from 'react'
-import { AlertTriangle, LayoutGrid, List, MessageSquare, Plus, Search, Users } from 'lucide-react'
+import { AlertTriangle, ChevronDown, LayoutGrid, List, MessageSquare, Plus, Search, Users } from 'lucide-react'
 import { useUser } from '@/components/auth'
 import { TopicDialog } from '@/components/TopicDialog'
 import { OrgLinksDialog } from '@/components/OrgLinksDialog'
@@ -112,13 +112,17 @@ function Topics({ initialTab }: { initialTab: Tab }) {
       {student && !!types.data?.thesis_types.length && (
         <details open={!hasProject} className="mb-5 rounded-lg border border-line bg-surface">
           <summary className="cursor-pointer px-4 py-3 text-sm font-bold text-navy-950">Сэдвийн ангиллууд юу хийдэг вэ?</summary>
-          <div className="grid gap-3 px-4 pb-4 sm:grid-cols-2">
+          {/* Ангилал бүрийн тайлбар гарчиг дээр дарахад л нээгдэнэ */}
+          <div className="grid items-start gap-3 px-4 pb-4 sm:grid-cols-2">
             {types.data.thesis_types.map((t) => (
-              <div key={t.code} className="rounded-lg bg-paper p-3">
-                <p className="text-sm font-semibold text-navy-950">{t.name}</p>
-                <p className="mt-1 text-sm text-slate-600">{THESIS_TYPE_INFO[t.code]}</p>
-                <p className="mt-2 text-xs text-slate-500">{t.min_members === t.max_members ? `${t.max_members} оюутан` : `${t.min_members}–${t.max_members} оюутан`}</p>
-              </div>
+              <details key={t.code} className="group rounded-lg bg-paper">
+                <summary className="flex cursor-pointer list-none items-center gap-2 p-3 [&::-webkit-details-marker]:hidden">
+                  <ChevronDown className="size-4 shrink-0 -rotate-90 text-slate-400 transition-transform group-open:rotate-0" aria-hidden="true" />
+                  <span className="flex-1 text-sm font-semibold text-navy-950">{t.name}</span>
+                  <span className="text-xs text-slate-500">{t.min_members === t.max_members ? `${t.max_members} оюутан` : `${t.min_members}–${t.max_members} оюутан`}</span>
+                </summary>
+                <p className="px-3 pb-3 pl-9 text-sm text-slate-600">{THESIS_TYPE_INFO[t.code]}</p>
+              </details>
             ))}
           </div>
         </details>
