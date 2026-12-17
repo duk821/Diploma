@@ -24,8 +24,9 @@ const RESULT = { passed: 'Тэнцсэн', failed: 'Тэнцээгүй' } as con
 export function DefenseCards({ projectId, isMember, isAdvisor }: { projectId: number; isMember: boolean; isAdvisor: boolean }) {
   const s = useAsync(() => get<Defense>(`/projects/${projectId}/defense`), [projectId])
   const user = useUser()
-  // «Хамгаалалтын бэлтгэл» зөвхөн нарийн бичиг, эрхлэгчид (шийдвэр, Turnitin, хавтас, түтгэлзүүлэх); багшид харагдахгүй (2026-12)
-  const manager = user.role === 'head' || isSecretary(user)
+  // «Хамгаалалтын бэлтгэл» ментор багшид харагдахгүй — нарийн бичиг/эрхлэгч өөрийн оюутны төсөл дээр ч (ментор байдлаар) харахгүй (2026-12).
+  // Бусад төсөлд нарийн бичиг, эрхлэгч харна: урьдчилсан хамгаалалтын шийдвэр, Turnitin, хавтас, түтгэлзүүлэлт энд бүртгэгдэнэ.
+  const manager = (user.role === 'head' || isSecretary(user)) && !isAdvisor
   if (s.loading) return <LoadingState />
   if (s.error || !s.data) return <ErrorState error={s.error} onRetry={s.reload} />
   return (
