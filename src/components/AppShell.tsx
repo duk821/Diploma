@@ -81,7 +81,7 @@ const GRADES = 'Дүн ба тохиргоо'
 // Ажлын самбар, шүүмж хасагдсан; нарийн бичгийн хяналт нүүр самбарт (тэнхимийн эрхлэгчийн шийдвэр, 2026-12).
 const HEAD: NavGroup[] = [
   { items: [I.home] },
-  { title: FLOW, items: [I.topics, I.evaluations, I.finalReport] }, // Төслүүд хасагдсан (эрхлэгчийн шийдвэр, 2026-12)
+  { title: FLOW, items: [I.topics, { ...I.evaluations, label: 'Явцын үзлэг' }, I.finalReport] }, // Төслүүд хасагдсан (эрхлэгчийн шийдвэр, 2026-12)
   { title: 'Хяналт', items: [I.surveys] },
   { title: GRADES, items: [I.settings, I.teachers] },
 ]
@@ -141,8 +141,8 @@ const FLOW_HREFS = FLOW_TABS.map((t) => t.href)
 
 /** «Баримт бичиг» доторх табууд — тус бүр өөрийн хуудастай. */
 const DOC_TABS: (NavItem & { roles: Role[] })[] = [
-  { ...I.notebook, roles: ['head', 'secretary'] },
-  { ...I.protocol, roles: ['head', 'secretary', 'dept_assistant'] },
+  { ...I.notebook, roles: ['secretary'] }, // эрхлэгчид харагдахгүй (2026-12)
+  { ...I.protocol, roles: ['secretary', 'dept_assistant'] },
   { ...I.finalReport, roles: ['head', 'secretary'] },
 ]
 const DOC_HREFS = DOC_TABS.map((t) => t.href)
@@ -371,7 +371,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
         </header>
-        <main className="mx-auto max-w-[1320px] px-3 pt-4 pb-10 sm:px-6 lg:pt-6">{user && <SubTabs pathname={pathname} role={user.role} />}{children}</main>
+        <main className="mx-auto max-w-[1320px] px-3 pt-4 pb-10 sm:px-6 lg:pt-6">{user && <SubTabs pathname={pathname} role={user.acting_secretary ? 'secretary' : user.role} />}{children}</main>
       </div>
     </div>
   )
