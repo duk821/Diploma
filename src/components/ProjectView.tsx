@@ -86,6 +86,7 @@ export function ProjectView({ detail, onChange, onDeleted }: { detail: ProjectDe
       {info}
 
       <TeamCard detail={detail} onChange={onChange} onDeleted={onDeleted} />
+      {manager && p.cancel_requested_at && <CancelDecisionCard detail={detail} onChange={onChange} onDeleted={onDeleted} />}
       {manager && p.status === 'submitted' && <DecisionCard detail={detail} onChange={changed} />}
       {!student && <DecisionsCard detail={detail} />}
 
@@ -134,7 +135,10 @@ function TeamCard({ detail, onChange, onDeleted }: { detail: ProjectDetail; onCh
   const returned = p.status === 'revision_requested' || p.status === 'rejected'
   const editable = EDITABLE.includes(p.status)
   const canManage = access.is_leader && editable
-  const canCancel = access.is_leader && p.status !== 'approved'
+  const canCancel = access.is_leader
+  // Сэдвийн сангийн сэдэв эзэмшиж байвал шууд биш, тэнхимд цуцлах хүсэлт илгээнэ (өөрийн сэдвийг шууд цуцална)
+  const needsRequest = !ownTopic && ['submitted', 'revision_requested', 'approved'].includes(p.status)
+  const [reason, setReason] = useState<string | null>(null)
   const team = p.members.length > 1 || (canManage && p.max_members > 1)
   const tooFew = p.members.length < p.min_members
 
@@ -169,6 +173,13 @@ function TeamCard({ detail, onChange, onDeleted }: { detail: ProjectDetail; onCh
       onChange(r)
     }
   }
+  async function requestCancel() {
+    const r = await run('cancel', () => post<ProjectDetail>(`/projects/${p.id}/cancel-request`, { reason }), 'Цуцлах хүсэлт тэнхимд илгээгдлээ.')
+    if (r) {
+      setReason(null)
+      onChange(r)
+    }
+  }
   async function remove_project() {
     // 204 хариу undefined тул амжилтыг true-оор тэмдэглэнэ (алдаа гарвал run undefined буцаана).
     const ok = await run('delete', async () => (await del(`/projects/${p.id}`), true), 'Төсөл устгагдлаа.')
@@ -186,9 +197,15 @@ function TeamCard({ detail, onChange, onDeleted }: { detail: ProjectDetail; onCh
         actions={
           canCancel && (
             <>
-              <Button variant="danger" size="sm" icon={<Trash2 className="size-4" />} onClick={() => setConfirm('delete')}>
-                {p.status === 'submitted' ? 'Хүсэлт цуцлах' : 'Устгах'}
-              </Button>
+              {needsRequest ? (
+                <Button variant="danger" size="sm" icon={<XCircle className="size-4" />} disabled={!!p.cancel_requested_at} onClick={() => setReason('')}>
+                  {p.cancel_requested_at ? 'Цуцлах хүсэлт илгээсэн' : 'Сэдэв цуцлах хүсэлт'}
+                </Button>
+              ) : (
+                <Button variant="danger" size="sm" icon={<Trash2 className="size-4" />} onClick={() => setConfirm('delete')}>
+                  {p.status === 'submitted' ? 'Хүсэлт цуцлах' : p.status === 'approved' ? 'Сэдэв цуцлах' : 'Устгах'}
+                </Button>
+              )}
               {canManage && ownTopic && returned && (
                 <Button variant="secondary" size="sm" icon={<Pencil className="size-4" />} loading={busy === 'topic'} onClick={openTopicEdit}>
                   Сэдэв засах
@@ -204,6 +221,7 @@ function TeamCard({ detail, onChange, onDeleted }: { detail: ProjectDetail; onCh
         }
       />
       <CardBody className="space-y-4">
+        {access.is_member && p.cancel_requested_at && <Notice tone="amber" title="Цуцлах хүсэлт тэнхимд очсон">Тэнхим зөвшөөрвөл төсөл цуцлагдаж, сэдэв бусдад нээгдэнэ. Шалтгаан: {p.cancel_reason}</Notice>}
         {access.is_member && p.status === 'submitted' && <Notice tone="blue">Хүсэлт тэнхимд очсон. Шийдвэр гартал багийн бүрэлдэхүүнийг өөрчлөхгүй.</Notice>}
         {access.is_member && p.status === 'revision_requested' && (
           <Notice tone="amber">
@@ -249,14 +267,25 @@ function TeamCard({ detail, onChange, onDeleted }: { detail: ProjectDetail; onCh
       />
       <ConfirmDialog
         open={confirm === 'delete'}
-        title={p.status === 'submitted' ? 'Хүсэлтийг цуцлах уу?' : 'Төслийг устгах уу?'}
-        description={`Хүсэлт${team ? ', баг' : ''}${ownTopic ? ', таны санал болгосон сэдэв' : ''} устгагдана. Дараа нь өөр сэдэв сонгож эсвэл шинээр санал болгож болно.`}
+        title={p.status === 'submitted' ? 'Хүсэлтийг цуцлах уу?' : p.status === 'approved' ? 'Сэдвээ цуцлах уу?' : 'Төслийг устгах уу?'}
+        description={`Хүсэлт${team ? ', баг' : ''}${ownTopic ? ', таны санал болгосон сэдэв' : ''}${p.status === 'approved' ? ', оноо, илгээсэн материал' : ''} устгагдана. Буцаах боломжгүй. Дараа нь өөр сэдэв сонгож эсвэл шинээр санал болгож болно.`}
         confirmLabel={p.status === 'submitted' ? 'Цуцлах' : 'Устгах'}
         confirmVariant="danger"
         loading={busy === 'delete'}
         onConfirm={remove_project}
         onClose={() => setConfirm(null)}
       />
+      <Dialog
+        open={reason !== null}
+        onClose={() => setReason(null)}
+        title="Сэдэв цуцлах хүсэлт"
+        footer={<Button variant="danger" loading={busy === 'cancel'} disabled={!reason?.trim()} onClick={requestCancel}>Хүсэлт илгээх</Button>}
+      >
+        <p className="mb-3 text-sm text-slate-600">Сэдвийн сангаас сонгосон сэдвийг тэнхим зөвшөөрсний дараа цуцлана. Зөвшөөрвөл төсөл{p.status === 'approved' ? ', оноо, материал' : ''} устаж, сэдэв бусдад нээгдэнэ.</p>
+        <Field label="Шалтгаан" required error={fields.reason}>
+          {(id) => <Textarea id={id} rows={3} maxLength={1000} value={reason ?? ''} onChange={(e) => setReason(e.target.value)} />}
+        </Field>
+      </Dialog>
       <Dialog
         open={topicForm !== null}
         onClose={() => setTopicForm(null)}
@@ -273,6 +302,44 @@ function TeamCard({ detail, onChange, onDeleted }: { detail: ProjectDetail; onCh
 /** Тэнхимийн багш нар (ментор багш сонгоход). /users нь эрхлэгч, нарийн бичигт нээлттэй. */
 function useTeachers() {
   return useAsync(() => get<{ users: User[] }>('/users?active=true').then((r) => r.users.filter((u) => TEACHER_ROLES.includes(u.role))))
+}
+
+/** Тэнхим: оюутны сэдэв цуцлах хүсэлтийг шийднэ. */
+function CancelDecisionCard({ detail, onChange, onDeleted }: { detail: ProjectDetail; onChange: (d: ProjectDetail) => void; onDeleted?: () => void }) {
+  const p = detail.project
+  const { run, busy } = useAction()
+  const [confirm, setConfirm] = useState(false)
+  async function decide(approve: boolean) {
+    const r = await run(approve ? 'yes' : 'no', () => post<ProjectDetail | { project: null }>(`/projects/${p.id}/cancel-decision`, { approve }), approve ? 'Төсөл цуцлагдлаа.' : 'Хүсэлт татгалзагдлаа.')
+    setConfirm(false)
+    if (!r) return
+    if ('access' in r) onChange(r)
+    else onDeleted?.()
+  }
+  return (
+    <Card>
+      <CardHeader
+        title="Сэдэв цуцлах хүсэлт"
+        description={`${formatDateTime(p.cancel_requested_at!)} · ${p.cancel_reason ?? ''}`}
+        actions={
+          <>
+            <Button variant="secondary" size="sm" loading={busy === 'no'} onClick={() => decide(false)}>Татгалзах</Button>
+            <Button variant="danger" size="sm" icon={<CheckCircle2 className="size-4" />} onClick={() => setConfirm(true)}>Зөвшөөрөх</Button>
+          </>
+        }
+      />
+      <ConfirmDialog
+        open={confirm}
+        title="Цуцлахыг зөвшөөрөх үү?"
+        description="Төсөл, баг, оноо, илгээсэн материал устаж, сэдэв дахин нээлттэй болно. Буцаах боломжгүй."
+        confirmLabel="Зөвшөөрөх"
+        confirmVariant="danger"
+        loading={busy === 'yes'}
+        onConfirm={() => decide(true)}
+        onClose={() => setConfirm(false)}
+      />
+    </Card>
+  )
 }
 
 function DecisionCard({ detail, onChange }: { detail: ProjectDetail; onChange: (d: WithWarning) => void }) {

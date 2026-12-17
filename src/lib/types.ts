@@ -133,6 +133,9 @@ export interface Project {
   decision_comment: string | null
   submitted_at: string | null
   decided_at: string | null
+  /** Сэдвийн сангийн сэдвийг цуцлах хүсэлт (тэнхим шийднэ) */
+  cancel_requested_at: string | null
+  cancel_reason: string | null
   title: string
   title_en: string | null
   thesis_type: string

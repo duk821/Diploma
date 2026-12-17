@@ -39,6 +39,11 @@ const decisionSchema = z
     advisor_id: z.coerce.number().int().positive().optional(),
   })
   .refine((v) => v.decision === 'approved' || (v.comment ?? '').length > 0, { path: ['comment'], error: 'Засвар хүсэх, татгалзахад тайлбар заавал.' })
+const cancelRequestSchema = z.object({ reason: z.string().trim().min(1, { error: 'Цуцлах шалтгаанаа бичнэ үү.' }).max(1000) })
+const cancelDecisionSchema = z.object({ approve: z.boolean({ error: 'Шийдвэрээ сонгоно уу.' }) })
+/** Сэдвийн сангийн сэдвийг эзэмшиж буй төлөв: эдгээрт цуцлахад тэнхимийн зөвшөөрөл хэрэгтэй. */
+const HOLDING = ['submitted', 'revision_requested', 'approved']
+
 const listQuery = z.object({
   year_id: z.coerce.number().int().positive().optional(),
   status: z.enum(['draft', 'submitted', 'revision_requested', 'rejected', 'approved']).optional(),
@@ -194,6 +199,10 @@ export class ProjectsController {
     return this.detail(user, id)
   }
 
+  /**
+   * Ахлагч цуцална. Оюутны өөрийн санал болгосон сэдэв: шууд (батлагдсан ч), сэдэв нь хамт устгагдана.
+   * Сэдвийн сангийн сэдэв эзэмшиж буй (HOLDING) бол шууд биш — /cancel-request-ээр тэнхимд хүсэлт илгээнэ.
+   */
   @Delete(':id')
   @HttpCode(204)
   async remove(@CurrentUser() user: AuthUser, @Param('id') raw: string) {
@@ -201,16 +210,63 @@ export class ProjectsController {
     await asUser(this.db, user, async (q) => {
       const a = await projectAccess(q, user, id)
       if (!a.isLeader) throw forbidden('Зөвхөн ахлагч төслийг устгана.')
-      // Хянагдаж буй (submitted) хүсэлтийг шийдвэр гарахаас өмнө цуцалж болно; батлагдсаныг үгүй
-      if (a.project.status === 'approved') throw badRequest('Батлагдсан төслийг цуцлахгүй.')
       const { rows } = await q.query<{ topic_id: number; own: boolean }>(
-        `select p.topic_id, (t.proposed_by = $2 and t.status = 'proposed') as own from projects p join topics t on t.id = p.topic_id where p.id = $1`,
-        [id, user.id],
+        `select p.topic_id, u.role = 'student' as own from projects p join topics t on t.id = p.topic_id join users u on u.id = t.proposed_by where p.id = $1`,
+        [id],
       )
+      const own = !!rows[0]?.own
+      if (!own && HOLDING.includes(a.project.status)) throw badRequest('Сэдвийн сангаас сонгосон сэдвийг цуцлахад тэнхимд хүсэлт илгээнэ.')
       await q.query(`delete from projects where id = $1`, [id])
-      // Оюутан өөрийн санал болгосон сэдвээ цуцлахад сэдэв нь хамт устгагдана
-      if (rows[0]?.own) await q.query(`delete from topics where id = $1 and not exists (select 1 from projects where topic_id = $1)`, [rows[0].topic_id])
+      if (own) {
+        await q.query(`delete from topics where id = $1 and not exists (select 1 from projects where topic_id = $1)`, [rows[0].topic_id])
+        if (a.project.status === 'approved') await notify(q, await managerIds(q), { kind: 'topic', title: 'Оюутан өөрийн батлагдсан сэдвээ цуцаллаа', link: '/topics' })
+      }
     })
+  }
+
+  /** Сэдвийн сангийн сэдвийг цуцлах хүсэлт (ахлагч) → тэнхимд мэдэгдэнэ. */
+  @Post(':id/cancel-request')
+  @Roles('student')
+  @HttpCode(200)
+  async requestCancel(@CurrentUser() user: AuthUser, @Param('id') raw: string, @Body() body: unknown) {
+    const id = parseId(raw)
+    const { reason } = cancelRequestSchema.parse(body)
+    await asUser(this.db, user, async (q) => {
+      await this.leaderOnly(q, user, id, HOLDING)
+      const { rows } = await q.query(
+        `update projects p set cancel_requested_at = now(), cancel_reason = $2
+          where p.id = $1 and p.cancel_requested_at is null
+            and exists (select 1 from topics t join users u on u.id = t.proposed_by where t.id = p.topic_id and u.role <> 'student')
+          returning p.id`,
+        [id, reason],
+      )
+      if (!rows[0]) throw badRequest('Цуцлах хүсэлт аль хэдийн илгээгдсэн эсвэл өөрийн сэдвийг шууд цуцална.')
+      await notify(q, await managerIds(q), { kind: 'topic', title: 'Оюутан сэдвээ цуцлах хүсэлт илгээлээ', body: reason, link: `/projects/${id}` })
+    })
+    return this.detail(user, id)
+  }
+
+  /** Тэнхим цуцлах хүсэлтийг шийднэ: зөвшөөрвөл төсөл устаж, сэдэв дахин нээгдэнэ; татгалзвал хүсэлт арилна. */
+  @Post(':id/cancel-decision')
+  @Roles(...MANAGERS)
+  @HttpCode(200)
+  async decideCancel(@CurrentUser() user: AuthUser, @Param('id') raw: string, @Body() body: unknown) {
+    const id = parseId(raw)
+    const { approve } = cancelDecisionSchema.parse(body)
+    await asUser(this.db, user, async (q) => {
+      const { rows } = await q.query<{ topic_id: number; cancel_requested_at: string | null }>(`select topic_id, cancel_requested_at from projects where id = $1`, [id])
+      if (!rows[0]) throw notFound('Төсөл олдсонгүй.')
+      if (!rows[0].cancel_requested_at) throw badRequest('Цуцлах хүсэлт алга.')
+      const members = await memberIds(q, id)
+      if (approve) {
+        await q.query(`delete from projects where id = $1`, [id])
+        await q.query(`update topics set status = 'open' where id = $1 and status = 'taken'`, [rows[0].topic_id])
+      } else {
+        await q.query(`update projects set cancel_requested_at = null, cancel_reason = null where id = $1`, [id])
+      }
+      await notify(q, members, { kind: 'decision', title: approve ? 'Сэдэв цуцлах хүсэлт зөвшөөрөгдлөө' : 'Сэдэв цуцлах хүсэлт татгалзагдлаа', link: approve ? '/topics' : '/my-project' })
+    })
+    return approve ? { project: null } : this.detail(user, id)
   }
 
   @Post(':id/decision')
@@ -277,10 +333,10 @@ export class ProjectsController {
     if (rows[0].n < rows[0].min) throw badRequest(`Энэ төрлийн төсөлд хамгийн багадаа ${rows[0].min} гишүүн байна.`)
   }
 
-  private async leaderOnly(q: Queryable, user: AuthUser, id: number) {
+  private async leaderOnly(q: Queryable, user: AuthUser, id: number, allowed = EDITABLE) {
     const a = await projectAccess(q, user, id)
     if (!a.isLeader) throw forbidden('Зөвхөн багийн ахлагч энэ үйлдлийг хийнэ.')
-    if (!EDITABLE.includes(a.project.status)) throw badRequest('Хянагдаж буй эсвэл батлагдсан төслийг өөрчлөхгүй.')
+    if (!allowed.includes(a.project.status)) throw badRequest('Хянагдаж буй эсвэл батлагдсан төслийг өөрчлөхгүй.')
     return a
   }
 
