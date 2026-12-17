@@ -22,7 +22,7 @@ export default function WelcomePage() {
   const router = useRouter()
   useEffect(() => {
     if (loading) return
-    if (!user) window.location.href = '/login?next=/welcome'
+    if (!user) window.location.href = '/login'
     else if (user.role !== 'student') router.replace('/')
   }, [loading, user, router])
   if (loading || user?.role !== 'student') return <LoadingState />

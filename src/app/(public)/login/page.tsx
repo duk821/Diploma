@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { use, useState } from 'react'
+import { useState } from 'react'
 import { AuthCard, authInputClass } from '@/components/AuthCard'
 import { Eye, EyeOff } from 'lucide-react'
 
@@ -11,11 +11,7 @@ import { ApiError, post } from '@/lib/api'
 import type { User } from '@/lib/types'
 import { cn, errorMessage } from '@/lib/utils'
 
-/** Зөвхөн дотоод зам руу буцаана (open redirect-ээс сэргийлнэ). */
-const safeNext = (n: unknown) => (typeof n === 'string' && n.startsWith('/') && !n.startsWith('//') ? n : '/')
-
-export default function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const next = safeNext(use(searchParams).next)
+export default function LoginPage() {
   const { setUser } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -31,7 +27,8 @@ export default function LoginPage({ searchParams }: { searchParams: Promise<{ ne
     try {
       const { user } = await post<{ user: User }>('/auth/login', { email, password })
       setUser(user)
-      window.location.href = next
+      // Хэн ч нэвтэрсэн өөрийн нүүр хуудсаар эхэлнэ (өмнөх хэрэглэгчийн хуудас руу орохгүй)
+      window.location.href = '/'
     } catch (err) {
       setError(err instanceof ApiError ? { message: err.message, code: err.code, fields: err.fields } : { message: errorMessage(err) })
       setBusy(false)

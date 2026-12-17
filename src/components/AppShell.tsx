@@ -322,7 +322,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     })
   // Cookie байсан ч session хүчингүй (хугацаа дууссан, эрх өөрчлөгдсөн) → нэвтрэх хуудас.
   useEffect(() => {
-    if (!loading && !user) window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`
+    if (!loading && !user) window.location.href = '/login'
     // Оюутан идэвхтэй улиралд өөрийн үнэлгээ бөглөөгүй бол бусад хуудсыг нээхгүй
     else if (user?.needs_self_assessment) window.location.replace('/welcome')
   }, [loading, user])

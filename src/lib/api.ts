@@ -27,7 +27,7 @@ export async function api<T = unknown>(path: string, method: Method = 'GET', bod
     const err = new ApiError(res.status, e?.code ?? 'error', e?.message ?? `Алдаа (${res.status})`, e?.fields)
     // Session дууссан/хүчингүй: нэвтрэх хуудас руу (auth/me өөрөө шийднэ).
     if (res.status === 401 && typeof window !== 'undefined' && !path.startsWith('/auth/')) {
-      window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`
+      window.location.href = '/login'
     }
     throw err
   }

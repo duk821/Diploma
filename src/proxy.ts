@@ -4,12 +4,10 @@ import { NextResponse, type NextRequest } from 'next/server'
 const PUBLIC = ['/login', '/signup', '/verify-email', '/forgot', '/reset', '/org', '/eval']
 
 export function proxy(req: NextRequest) {
-  const { pathname, search } = req.nextUrl
+  const { pathname } = req.nextUrl
   if (PUBLIC.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return NextResponse.next()
   if (!req.cookies.get('dtpms_session')) {
-    const url = new URL('/login', req.url)
-    if (pathname !== '/') url.searchParams.set('next', pathname + search)
-    return NextResponse.redirect(url)
+    return NextResponse.redirect(new URL('/login', req.url))
   }
   return NextResponse.next()
 }
