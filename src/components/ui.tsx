@@ -120,8 +120,10 @@ export function CardHeader({ title, description, actions }: { title: ReactNode; 
   return (
     <div className="flex min-h-12 flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
       <div className="min-w-0">
-        <h2 className="text-base font-bold text-heading">{title}</h2>
-        {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
+        <div className="flex items-center gap-2">
+          <h2 className="text-base font-bold text-heading">{title}</h2>
+          {description && <HelpTip label={typeof title === 'string' ? `${title}: тайлбар` : 'Тайлбар'}>{description}</HelpTip>}
+        </div>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -140,9 +142,15 @@ export function PageHeader({ title, description, help, actions }: { title: strin
       <div>
         <div className="flex items-center gap-2">
           <h1 className="title-gradient text-[26px] leading-tight font-bold tracking-tight sm:text-[30px]">{title}</h1>
-          {help && <HelpTip label={`${title}: тайлбар`}>{help}</HelpTip>}
+          {/* Саарал тайлбар мөрийн оронд «?» тэмдэг (бүх хуудас, бүх эрх) */}
+          {(help || description) && (
+            <HelpTip label={`${title}: тайлбар`}>
+              {description}
+              {description && help && <br />}
+              {help}
+            </HelpTip>
+          )}
         </div>
-        {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
