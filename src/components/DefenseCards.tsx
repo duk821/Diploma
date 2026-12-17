@@ -32,7 +32,8 @@ export function DefenseCards({ projectId, isMember, isAdvisor }: { projectId: nu
   return (
     <>
       <PlanCard projectId={projectId} d={s.data} onChange={s.setData} isMember={isMember} isAdvisor={isAdvisor} />
-      {manager && <DefenseCard projectId={projectId} d={s.data} onChange={s.setData} isAdvisor={isAdvisor} />}
+      {manager && <DefenseCard projectId={projectId} d={s.data} onChange={s.setData} />}
+      {isAdvisor && <ReferenceCard projectId={projectId} d={s.data} onChange={s.setData} />}
     </>
   )
 }
@@ -91,7 +92,28 @@ function PlanCard({ projectId, d, onChange, isMember, isAdvisor }: { projectId: 
   )
 }
 
-function DefenseCard({ projectId, d, onChange, isAdvisor }: { projectId: number; d: Defense; onChange: (d: Defense) => void; isAdvisor: boolean }) {
+// Ментор багш оюутандаа тодорхойлолт бичих тусдаа карт («Хамгаалалтын бэлтгэл» ментор багшид харагдахгүй).
+function ReferenceCard({ projectId, d, onChange }: { projectId: number; d: Defense; onChange: (d: Defense) => void }) {
+  const { run, busy, fields } = useAction()
+  const [reference, setReference] = useState(d.defense?.reference ?? '')
+  async function save() {
+    const r = await run('ref', () => put<Defense>(`/projects/${projectId}/reference`, { reference }), 'Тодорхойлолт хадгалагдлаа.')
+    if (r) onChange(r)
+  }
+  return (
+    <Card>
+      <CardHeader title="Ментор багшийн тодорхойлолт" />
+      <CardBody className="space-y-2 text-sm">
+        <Field label="Тодорхойлолт" error={fields.reference} hint="Хамгийн багадаа 10 тэмдэгт.">
+          {(id) => <Textarea id={id} rows={5} value={reference} onChange={(e) => setReference(e.target.value)} />}
+        </Field>
+        <Button size="sm" icon={<Save className="size-4" />} loading={busy === 'ref'} disabled={reference.trim().length < 10} onClick={save}>Хадгалах</Button>
+      </CardBody>
+    </Card>
+  )
+}
+
+function DefenseCard({ projectId, d, onChange }: { projectId: number; d: Defense; onChange: (d: Defense) => void }) {
   const user = useUser()
   const manager = user.role === 'head' || user.role === 'secretary'
   const { run, busy, fields } = useAction()
@@ -100,7 +122,6 @@ function DefenseCard({ projectId, d, onChange, isAdvisor }: { projectId: number;
   const [decision, setDecision] = useState<'passed' | 'failed' | null>(null)
   const [reason, setReason] = useState('')
   const [pct, setPct] = useState(def?.plagiarism_pct == null ? '' : String(def.plagiarism_pct))
-  const [reference, setReference] = useState(def?.reference ?? '')
   const [suspending, setSuspending] = useState(false)
   const [suspendReason, setSuspendReason] = useState('')
 
@@ -188,14 +209,7 @@ function DefenseCard({ projectId, d, onChange, isAdvisor }: { projectId: number;
 
         <section className="space-y-2 border-t border-line pt-4">
           <h3 className="font-semibold text-heading">Ментор багшийн тодорхойлолт</h3>
-          {isAdvisor ? (
-            <>
-              <Field label="Тодорхойлолт" error={fields.reference} hint="Хамгийн багадаа 10 тэмдэгт.">
-                {(id) => <Textarea id={id} rows={5} value={reference} onChange={(e) => setReference(e.target.value)} />}
-              </Field>
-              <Button size="sm" icon={<Save className="size-4" />} loading={busy === 'ref'} disabled={reference.trim().length < 10} onClick={() => call('ref', `/projects/${projectId}/reference`, { reference }, 'Тодорхойлолт хадгалагдлаа.', 'put')}>Хадгалах</Button>
-            </>
-          ) : def?.reference ? (
+          {def?.reference ? (
             <p className="whitespace-pre-line text-slate-700">{def.reference}</p>
           ) : (
             <p className="text-slate-500">Ментор багш оруулаагүй байна.</p>
