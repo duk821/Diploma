@@ -67,3 +67,25 @@ test('сангийн сэдэв: шууд цуцлахгүй; хүсэлт → �
   expect((await sql(`select 1 from projects where id = $1`, [pid])).rows).toHaveLength(0)
   expect((await sql<{ status: string }>(`select status from topics where id = $1`, [tid])).rows[0].status).toBe('open')
 })
+
+test('тэнхим оюутны сэдвийг сангаас шууд батална: хүсэлтгүй бол төсөл үүснэ, нэг оюутанд нэг төсөл', async () => {
+  const tid = await topic('s1', 'proposed', 'Хүсэлтгүй оюутны сэдэв')
+  const url = '/api/projects/approve-topic'
+  expect((await as('t1').post(url, { topic_id: tid, advisor_id: c.ids.t1 })).status).toBe(403)
+  expect((await as('head').post(url, { topic_id: tid })).status).toBe(400)
+  const r = await as('head').post(url, { topic_id: tid, advisor_id: c.ids.t1 })
+  expect(r.status, JSON.stringify(r.body)).toBe(200)
+  expect(r.body.project).toMatchObject({ status: 'approved', advisor_id: c.ids.t1, topic_id: tid })
+  expect(r.body.project.members.map((m: { student_id: number }) => m.student_id)).toEqual([c.ids.s1])
+  expect((await sql<{ status: string }>(`select status from topics where id = $1`, [tid])).rows[0].status).toBe('taken')
+  expect((await as('head').post(url, { topic_id: tid, advisor_id: c.ids.t1 })).status).toBe(400)
+
+  const second = await topic('s1', 'proposed', 'Хоёр дахь оюутны сэдэв')
+  expect((await as('head').post(url, { topic_id: second, advisor_id: c.ids.t1 })).status).toBe(409)
+
+  const asked = await topic('s2', 'proposed', 'Хүсэлттэй оюутны сэдэв')
+  const pid = (await as('s2').post('/api/projects', { topic_id: asked })).body.project.id
+  await as('head').post(`/api/projects/${pid}/decision`, { decision: 'revision_requested', comment: 'Тодруул' })
+  const again = await as('head').post(url, { topic_id: asked, advisor_id: c.ids.t1 })
+  expect(again.body.project).toMatchObject({ id: pid, status: 'approved' })
+})

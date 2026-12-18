@@ -26,6 +26,7 @@ const createSchema = z
   .refine((v) => !!v.topic_id !== !!v.topic, { path: ['topic_id'], error: 'Сэдвээ сонгох эсвэл өөрийн сэдвээ бичнэ үү.' })
   .refine((v) => new Set(v.member_codes).size === v.member_codes.length, { path: ['member_codes'], error: 'Хамтрагчийн код давхардсан байна.' })
 const advisorSchema = z.object({ advisor_id: z.coerce.number({ error: 'Ментор багшаа сонгоно уу.' }).int().positive() })
+const approveTopicSchema = advisorSchema.extend({ topic_id: z.coerce.number().int().positive() })
 const repoSchema = z.object({
   repo_url: z.string().trim().max(500).refine((v) => v === '' || /^https:\/\/\S+$/.test(v), { error: 'https:// -ээр эхэлсэн холбоос оруулна уу.' }),
 })
@@ -267,6 +268,36 @@ export class ProjectsController {
       await notify(q, members, { kind: 'decision', title: approve ? 'Сэдэв цуцлах хүсэлт зөвшөөрөгдлөө' : 'Сэдэв цуцлах хүсэлт татгалзагдлаа', link: approve ? '/topics' : '/my-project' })
     })
     return approve ? { project: null } : this.detail(user, id)
+  }
+
+  /** Тэнхим оюутны санал болгосон сэдвийг сэдвийн сангаас шууд батална: хүсэлт илгээгээгүй бол санал болгосон оюутны нэр дээр төсөл үүснэ. */
+  @Post('approve-topic')
+  @Roles(...MANAGERS)
+  @HttpCode(200)
+  async approveTopic(@CurrentUser() user: AuthUser, @Body() body: unknown) {
+    const v = approveTopicSchema.parse(body)
+    const { id, warning } = await asUser(this.db, user, async (q) => {
+      const { rows } = await q.query<{ status: string; academic_year_id: number; proposed_by: number; role: string; project_id: number | null }>(
+        `select t.status, t.academic_year_id, t.proposed_by, u.role, (select p.id from projects p where p.topic_id = t.id order by p.id desc limit 1) as project_id
+           from topics t join users u on u.id = t.proposed_by where t.id = $1 for update of t`,
+        [v.topic_id],
+      )
+      const t = rows[0]
+      if (!t) throw notFound('Сэдэв олдсонгүй.')
+      if (t.role !== 'student' || t.status !== 'proposed') throw badRequest('Зөвхөн хэлэлцүүлэгт байгаа, оюутны санал болгосон сэдвийг батална.')
+      let pid = t.project_id
+      if (!pid) {
+        pid = (await q.query<{ id: number }>(`insert into projects (topic_id, academic_year_id) values ($1, $2) returning id`, [v.topic_id, t.academic_year_id])).rows[0].id
+        await q.query(`insert into project_members (project_id, academic_year_id, student_id, is_leader) values ($1, $2, $3, true)`, [pid, t.academic_year_id, t.proposed_by])
+      }
+      await this.assertMinMembers(q, pid)
+      // Засвар хүссэн/татгалзсан хүсэлтийг ч тэнхим батлан дуусгаж болно; decide_project зөвхөн submitted-ийг авна.
+      await q.query(`update projects set status = 'submitted' where id = $1 and status <> 'submitted'`, [pid])
+      await q.query(`select decide_project($1, 'approved', null, $2, $3)`, [pid, user.id, v.advisor_id])
+      await notify(q, await memberIds(q, pid), { kind: 'decision', title: 'Сэдвийн хүсэлт: батлагдлаа', link: '/my-project' })
+      return { id: pid, warning: await this.loadWarning(q, pid) }
+    })
+    return { ...(await this.detail(user, id)), warning }
   }
 
   @Post(':id/decision')

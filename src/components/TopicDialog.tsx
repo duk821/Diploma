@@ -3,7 +3,7 @@
 // Сэдвийн дэлгэрэнгүй: агуулга, хэлэлцүүлэг (зөвхөн багш нар), эрхийн дагуух үйлдэл.
 // Товч харагдах нөхцөл нь API-ийн дүрмийг давтана; эцсийн шалгалтыг API хийнэ.
 import { useState } from 'react'
-import { AlertTriangle, Lock, Pencil, Send, Trash2, Unlock } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Lock, Pencil, Send, Trash2, Unlock } from 'lucide-react'
 import { del, get, patch, post, put } from '@/lib/api'
 import { approvePct, PROJECT_STATUS, TOPIC_STATUS, TOPIC_VOTE, VOTE_PASS_PCT } from '@/lib/labels'
 import type { ProjectDetail, Topic, TopicComment, TopicVote } from '@/lib/types'
@@ -11,11 +11,13 @@ import { useAction } from '@/lib/useAction'
 import { useAsync } from '@/lib/useAsync'
 import { formatDateTime, shortName } from '@/lib/utils'
 import { useUser } from './auth'
+import { useTeachers } from './ProjectView'
 import { cleanCodes, PartnerCodes, TopicFields, topicInput, type TopicInput } from './TopicForm'
+import { useToast } from './toast'
 import { Avatar, Badge, Button, ConfirmDialog, Dialog, ErrorState, Field, InfoRow, LoadingState, Notice, Select, Textarea } from './ui'
 
 type Detail = { topic: Topic; comments?: TopicComment[] }
-type Mode = 'view' | 'edit' | 'choose' | 'delete'
+type Mode = 'view' | 'edit' | 'choose' | 'delete' | 'approve'
 
 export function TopicDialog({
   id,
@@ -55,6 +57,8 @@ export function TopicDialog({
   const canEdit = !!t && unlocked && (student ? !!t.is_own && !t.locked : user.role !== 'reviewer' && (owner || manager))
   const canDelete = canEdit && !activeRequest && !(student && t?.is_mine)
   const canPublish = !!t && manager && t.status === 'proposed' && t.proposed_by_role !== 'student'
+  // Оюутны сэдэв: санал өгөхөөс тусдаа, тэнхим шууд батална
+  const canApprove = !!t && manager && t.status === 'proposed' && t.proposed_by_role === 'student'
   const canClose = canEdit && !student && t?.status === 'open' && !activeRequest
   const canReopen = !!t && manager && t.status === 'closed'
   // Нээлттэй сэдэв эсвэл өөрийн санал болгосон сэдвээр хүсэлт гаргана
@@ -125,7 +129,7 @@ export function TopicDialog({
   return (
     <>
       <Dialog
-        open={id !== null && mode !== 'delete'}
+        open={id !== null && mode !== 'delete' && mode !== 'approve'}
         onClose={close}
         size="lg"
         title={t?.title ?? 'Сэдэв'}
@@ -161,6 +165,7 @@ export function TopicDialog({
                   Нийтлэх
                 </Button>
               )}
+              {canApprove && <Button icon={<CheckCircle2 className="size-4" />} onClick={() => setMode('approve')}>Батлах</Button>}
               {canChoose && mode === 'view' && <Button onClick={() => { setSize(t.min_members); setMode('choose') }}>Сонгох</Button>}
               {mode === 'choose' && <Button loading={busy === 'choose'} onClick={choose}>Хүсэлт илгээх</Button>}
             </>
@@ -243,6 +248,17 @@ export function TopicDialog({
           </div>
         ) : null}
       </Dialog>
+      {mode === 'approve' && t && (
+        <ApproveDialog
+          t={t}
+          onClose={() => setMode('view')}
+          onApproved={() => {
+            setMode('view')
+            d.reload()
+            onChanged()
+          }}
+        />
+      )}
       <ConfirmDialog
         open={mode === 'delete'}
         title="Сэдвийг устгах уу?"
@@ -254,6 +270,47 @@ export function TopicDialog({
         onClose={() => setMode('view')}
       />
     </>
+  )
+}
+
+/** Тэнхим оюутны сэдвийг батална: ментор багш заавал; төсөл үүсэж «Төслүүд» хэсэгт орно. */
+function ApproveDialog({ t, onClose, onApproved }: { t: Topic; onClose: () => void; onApproved: () => void }) {
+  const teachers = useTeachers()
+  const [advisor, setAdvisor] = useState('')
+  const { run, busy, fields } = useAction()
+  const toast = useToast()
+  async function approve() {
+    const r = await run('approve', () => post<ProjectDetail & { warning: string | null }>('/projects/approve-topic', { topic_id: t.id, advisor_id: Number(advisor) }), 'Сэдэв батлагдлаа.')
+    if (!r) return
+    if (r.warning) toast.error(r.warning)
+    onApproved()
+  }
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title="Сэдэв батлах"
+      description={t.title}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={busy === 'approve'}>Болих</Button>
+          <Button loading={busy === 'approve'} disabled={!advisor} onClick={approve}>Батлах</Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <p className="text-sm text-slate-700">Батлагдсан сэдэв <b>{t.students ?? t.proposed_by_name}</b> оюутны төсөл болж «Төслүүд» хэсэгт орно.</p>
+        {teachers.error ? <ErrorState error={teachers.error} onRetry={teachers.reload} /> : null}
+        <Field label="Ментор багш" required error={fields.advisor_id}>
+          {(fid) => (
+            <Select id={fid} value={advisor} onChange={(e) => setAdvisor(e.target.value)}>
+              <option value="">Сонгох…</option>
+              {(teachers.data ?? []).map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
+            </Select>
+          )}
+        </Field>
+      </div>
+    </Dialog>
   )
 }
 

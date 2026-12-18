@@ -43,6 +43,7 @@ function Topics({ initialTab }: { initialTab: Tab }) {
   const [type, setType] = useState('')
   const [q, setQ] = useState('')
   const [view, setView] = useState<View>('list')
+  const [rev, setRev] = useState(0) // сэдвийн цонхноос өөрчлөгдвөл хүсэлтийн самбарыг шинэчилнэ
   const [openId, setOpenId] = useState<number | null>(null)
   const [proposing, setProposing] = useState(false)
   const [orgLinks, setOrgLinks] = useState(false)
@@ -127,7 +128,7 @@ function Topics({ initialTab }: { initialTab: Tab }) {
           </div>
         </details>
       )}
-      {['head', 'secretary'].includes(user.role) && <RequestsPanel onChanged={topics.reload} />}
+      {['head', 'secretary'].includes(user.role) && <RequestsPanel key={rev} onChanged={topics.reload} />}
       {topics.loading ? (
         <LoadingState />
       ) : topics.error ? (
@@ -197,7 +198,10 @@ function Topics({ initialTab }: { initialTab: Tab }) {
         id={openId}
         hasProject={hasProject}
         onClose={() => setOpenId(null)}
-        onChanged={topics.reload}
+        onChanged={() => {
+          topics.reload()
+          setRev((n) => n + 1)
+        }}
         onChosen={() => router.push('/my-project')}
       />
       <ProposeDialog open={proposing} student={student} onClose={() => setProposing(false)} onDone={topics.reload} />

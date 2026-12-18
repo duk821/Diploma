@@ -300,7 +300,7 @@ function TeamCard({ detail, onChange, onDeleted }: { detail: ProjectDetail; onCh
 }
 
 /** Тэнхимийн багш нар (ментор багш сонгоход). /users нь эрхлэгч, нарийн бичигт нээлттэй. */
-function useTeachers() {
+export function useTeachers() {
   return useAsync(() => get<{ users: User[] }>('/users?active=true').then((r) => r.users.filter((u) => TEACHER_ROLES.includes(u.role))))
 }
 
