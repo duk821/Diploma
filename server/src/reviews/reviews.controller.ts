@@ -65,13 +65,15 @@ export class ReviewsController {
   async suggestions(@CurrentUser() user: AuthUser) {
     return asUser(this.db, user, async (q) => {
       const year = await activeYearId(q)
-      const projects = await q.query<{ project_id: number; title: string; advisor_id: number | null; advisor_name: string | null; current: { id: number; reviewer_id: number; full_name: string; status: string; due_date: string | null; score_percent: number | null } | null }>(
+      const projects = await q.query<{ project_id: number; title: string; members: string; advisor_id: number | null; advisor_name: string | null; current: { id: number; reviewer_id: number; full_name: string; status: string; due_date: string | null; score_percent: number | null } | null }>(
         `select p.id as project_id, t.title, p.advisor_id, a.full_name as advisor_name,
+                coalesce((select string_agg(su.full_name, ', ' order by m.is_leader desc) from project_members m join users su on su.id = m.student_id
+                           where m.project_id = p.id), '') as members,
                 (select json_build_object('id', r.id, 'reviewer_id', r.reviewer_id, 'full_name', u.full_name, 'status', r.status, 'due_date', r.due_date, 'score_percent', r.score_percent)
                    from reviews r join users u on u.id = r.reviewer_id where r.project_id = p.id) as current
            from projects p join topics t on t.id = p.topic_id left join users a on a.id = p.advisor_id
           where p.academic_year_id = $1 and p.status = 'approved' and not project_postponed(p.id)
-          order by t.title`,
+          order by t.title, p.id`,
         [year],
       )
       const people = await q.query<{ user_id: number; full_name: string }>(

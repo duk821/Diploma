@@ -997,7 +997,17 @@ describe('P8 үзлэг, хамгаалалтын бэлтгэл (logic.docx 4.8
     expect(list.committee.find((m: { user_id: number }) => m.user_id === ext.user_id)).toMatchObject({ external: true })
 
     expect((await c.http().get('/api/public/eval/aaaaaaaaaaaaaaaaaaaaaaaa')).status).toBe(404)
+    // Ижил нэртэй сэдэвтэй хоёр төсөл: тус тусдаа мөр, оюутны нэрээр ялгагдана; баг нэг мөртэй
+    const retitle = (title: string | null) => c.db.tx(ANONYMOUS, (q) => q.query(`update topics set title = coalesce($2, (select t.title from projects p join topics t on t.id = p.topic_id where p.id = $3)) where id = (select topic_id from projects where id = $1)`, [pTeam, title, pS1]))
+    const { rows: [old] } = await c.db.tx(ANONYMOUS, (q) => q.query<{ title: string }>(`select t.title from projects p join topics t on t.id = p.topic_id where p.id = $1`, [pTeam]))
+    await retitle(null)
     const form = await c.http().get(`/api/public/eval/${ext.token}`)
+    type Row = { id: number; title: string; members: string; evaluation: unknown }
+    const rowOf = (r: { body: { projects: Row[] } }, id: number) => r.body.projects.filter((x) => x.id === id)
+    expect([rowOf(form, pS1).length, rowOf(form, pTeam).length]).toEqual([1, 1])
+    expect(rowOf(form, pTeam)[0].title).toBe(rowOf(form, pS1)[0].title)
+    expect(rowOf(form, pS1)[0].members).toBe('Тест s1')
+    expect(rowOf(form, pTeam)[0].members.split(', ').sort()).toEqual(['Тест s3', 'Тест s4'])
     expect(form.status).toBe(200)
     const p = form.body.projects.find((x: { id: number }) => x.id === pS1) as { criteria: { id: number; max_score: number }[] }
     expect(p.criteria.length, 'final_defense criteria').toBeGreaterThan(1)
@@ -1007,6 +1017,8 @@ describe('P8 үзлэг, хамгаалалтын бэлтгэл (logic.docx 4.8
     const sent = await c.http().put(url).send({ scores, feedback: 'Сайн', submit: true })
     expect(sent.status).toBe(200)
     expect(sent.body.projects.find((x: { id: number }) => x.id === pS1).evaluation.status).toBe('submitted')
+    expect(rowOf(sent, pTeam)[0].evaluation).toBeNull() // нөгөө төслийн үнэлгээнд нөлөөлөхгүй
+    await retitle(old.title)
     expect((await c.http().put(url).send({ scores, submit: true })).status).toBe(403)
     // НБ-ийн нэгтгэлд (комиссын үнэлгээ) орсон
     const g = await as('sec').get(`/api/projects/${pS1}/milestones/${ms.final_defense}/external`)

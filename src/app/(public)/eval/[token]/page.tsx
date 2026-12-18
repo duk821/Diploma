@@ -31,7 +31,7 @@ export default function ExternalEvalPage({ params }: { params: Promise<{ token: 
       {s.loading ? <LoadingState /> : s.error ? <ErrorState error={s.error} onRetry={s.reload} /> : s.data && (
         <>
           <Notice title={`${s.data.member.full_name}${s.data.member.organization ? ` · ${s.data.member.organization}` : ''}`}>
-            {s.data.milestone} — төсөл бүрийг шалгуурын дагуу үнэлж «Илгээх» дарна. Илгээсэн үнэлгээг засах бол нарийн бичигт хандана уу.
+            {s.data.milestone} — төсөл бүрийг шалгуурын дагуу үнэлж Илгээх дарна. Илгээсэн үнэлгээг засах бол нарийн бичигт хандана уу.
           </Notice>
           {s.data.projects.length
             ? s.data.projects.map((p) => <ProjectCard key={p.id} token={token} p={p} onSaved={s.setData} />)
@@ -60,8 +60,14 @@ function ProjectCard({ token, p, onSaved }: { token: string; p: Project; onSaved
   return (
     <Card>
       <CardHeader
-        title={p.title}
-        description={[p.members, p.slot && `${time(p.slot.starts_at)}${p.slot.room ? ` · ${p.slot.room} өрөө` : ''}`].filter(Boolean).join(' · ')}
+        // Ижил нэртэй сэдвийг хоёр оюутан тус тусдаа хийж болно: нэр ил харагдаж байж ялгагдана. Баг нэг үнэлгээтэй.
+        title={
+          <>
+            {p.title}
+            <span className="mt-0.5 block text-sm font-semibold text-brand-700">{p.members.includes(', ') ? 'Баг' : 'Оюутан'}: {p.members}</span>
+          </>
+        }
+        description={p.slot && `${time(p.slot.starts_at)}${p.slot.room ? ` · ${p.slot.room} өрөө` : ''}`}
         actions={submitted ? <Badge tone="green">Илгээсэн · {avg ?? '—'}/5</Badge> : <Button size="sm" variant={open ? 'ghost' : 'secondary'} onClick={() => setOpen(!open)}>{open ? 'Хураах' : p.evaluation ? 'Үргэлжлүүлэх' : 'Үнэлэх'}</Button>}
       />
       {open && !submitted && (
@@ -83,7 +89,7 @@ function ProjectCard({ token, p, onSaved }: { token: string; p: Project; onSaved
               <Field label="Санал, зөвлөмж">{(id) => <Textarea id={id} maxLength={4000} value={feedback} onChange={(e) => setFeedback(e.target.value)} />}</Field>
             </fieldset>
             <div className="flex flex-wrap items-center gap-3">
-              <span className="text-sm font-semibold">Жигнэсэн дундаж: {avg ?? '—'} / 5</span>
+              <span className="text-sm font-semibold">Жинлэсэн дундаж оноо: {avg ?? '—'} / 5</span>
               <Button type="button" variant="secondary" loading={busy === 'draft'} disabled={!!busy} onClick={() => save(false)}>Ноорог хадгалах</Button>
               <Button type="submit" loading={busy === 'submit'} disabled={!!busy || !complete}>Илгээх</Button>
             </div>

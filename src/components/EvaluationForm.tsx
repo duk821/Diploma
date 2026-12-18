@@ -112,7 +112,7 @@ export function EvaluationFormView({ load, save: saveFn, deps, onSaved, embedded
               </Field>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm">
-                  Жигнэсэн дундаж <span className="font-semibold tabular">{avg ?? '—'}</span> / 5 · {filled.length}/{f.criteria.length} шалгуур
+                  Жинлэсэн дундаж оноо <span className="font-semibold tabular">{avg ?? '—'}</span> / 5 · {filled.length}/{f.criteria.length} шалгуур
                 </p>
                 {!locked && (
                   <div className="flex gap-2">

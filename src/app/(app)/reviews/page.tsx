@@ -43,6 +43,7 @@ interface Suggestion {
 interface SugProject {
   project_id: number
   title: string
+  members: string
   advisor_name: string | null
   current: { id: number; reviewer_id: number; full_name: string; status: 'draft' | 'submitted'; due_date: string | null; score_percent: number | null } | null
   suggestions: Suggestion[]
@@ -95,7 +96,7 @@ function Assign() {
               if (p.current && !options.some((o) => o.user_id === p.current!.reviewer_id)) options.unshift({ user_id: p.current.reviewer_id, full_name: p.current.full_name })
               return (
                 <tr key={p.project_id}>
-                  <Td><p className="font-medium text-navy-900">{p.title}</p>{p.advisor_name && <p className="text-xs text-slate-500">Ментор багш: {p.advisor_name}</p>}</Td>
+                  <Td><p className="font-medium text-navy-900">{p.title}</p><p className="text-sm text-slate-700">{p.members}</p>{p.advisor_name && <p className="text-xs text-slate-500">Ментор багш: {p.advisor_name}</p>}</Td>
                   <Td className="text-sm">
                     {p.current ? (
                       <>
@@ -116,7 +117,7 @@ function Assign() {
                   </Td>
                   <Td>
                     <Select
-                      aria-label={`${p.title}: шүүмжлэгч`}
+                      aria-label={`${p.title}, ${p.members}: шүүмжлэгч`}
                       className="h-8 w-full min-w-72 max-w-md"
                       disabled={locked}
                       value={pick[p.project_id] ?? (p.current ? String(p.current.reviewer_id) : '')}

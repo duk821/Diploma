@@ -221,7 +221,7 @@ function ScheduleCard({ m }: { m: Milestone }) {
           {(id) => (
             <Select id={id} value={form.project_id} onChange={(e) => setForm({ ...form, project_id: e.target.value })}>
               <option value="">Сонгох…</option>
-              {(projects.data?.projects ?? []).map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+              {(projects.data?.projects ?? []).map((p) => <option key={p.id} value={p.id}>{p.title} — {p.members.map((x) => x.full_name).join(', ')}</option>)}
             </Select>
           )}
         </Field>

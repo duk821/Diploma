@@ -123,7 +123,7 @@ export class ExternalController {
       if (v.submit) {
         await notify(q, await managerIds(q), {
           kind: 'grade',
-          title: `Гадны гишүүн ${link.full_name} «${p.title}»-д үнэлгээ илгээлээ`,
+          title: `Гадны гишүүн ${link.full_name} «${p.title}» (${p.members})-д үнэлгээ илгээлээ`,
           link: '/gradebook',
         })
       }
@@ -150,7 +150,7 @@ export class ExternalController {
   }
 
   private async loadForm(q: Queryable, link: Link) {
-    const { rows } = await q.query<{ id: number; title: string; criteria: { id: number }[]; evaluation: { status: string } | null }>(
+    const { rows } = await q.query<{ id: number; title: string; members: string; criteria: { id: number }[]; evaluation: { status: string } | null }>(
       `select p.id, t.title, t.thesis_type,
               coalesce((select string_agg(u.full_name, ', ' order by pm.is_leader desc) from project_members pm join users u on u.id = pm.student_id
                          where pm.project_id = p.id), '') as members,
@@ -166,7 +166,7 @@ export class ExternalController {
                  from evaluations e where e.project_id = p.id and e.milestone_id = $1 and e.evaluator_id = $3) as evaluation
          from projects p join topics t on t.id = p.topic_id
         where p.academic_year_id = $2 and p.status = 'approved' and not project_postponed(p.id)
-        order by (select s.starts_at from schedule_slots s where s.milestone_id = $1 and s.project_id = p.id) nulls last, t.title`,
+        order by (select s.starts_at from schedule_slots s where s.milestone_id = $1 and s.project_id = p.id) nulls last, t.title, p.id`,
       [link.milestone_id, link.year_id, link.user_id],
     )
     return { member: { full_name: link.full_name, organization: link.organization }, milestone: link.milestone, projects: rows }
