@@ -1,4 +1,4 @@
-// Шүүмж: эрхлэгч/нарийн бичиг батлагдсан төсөлд шүүмжлэгч ононо (ментор багш өөрөө биш — trigger),
+// Шүүмж: зөвхөн нарийн бичиг батлагдсан төсөлд шүүмжлэгч ононо (ментор багш өөрөө биш — trigger),
 // шүүмжлэгч бичиж хувиар үнэлнэ. Протокол: зөвхөн нарийн бичиг бичнэ.
 import { Body, Controller, Delete, Get, Header, HttpCode, Inject, Param, Post, Put } from '@nestjs/common'
 import { z } from 'zod'
@@ -9,7 +9,6 @@ import { activeYearId, projectAccess } from '../common/access.js'
 import { isoDate, parseId, text } from '../common/validation.js'
 import { notify } from '../notify/notify.js'
 import { returnSchema } from '../evaluations/evaluations.controller.js'
-import { similarity } from '../catalog/similarity.js'
 import { toCsv } from '../common/csv.js'
 import type { Queryable } from '../db/database.js'
 import { asUser, CurrentUser, Roles, type AuthUser } from '../auth/auth.guard.js'
@@ -38,7 +37,7 @@ export class ReviewsController {
 
   /** Шүүмжлэгч оноох/солих. Шүүмж бичигдэж эхэлсэн (илгээсэн) бол солихгүй. */
   @Put('projects/:pid/review')
-  @Roles('head', 'secretary')
+  @Roles('secretary')
   async assign(@CurrentUser() user: AuthUser, @Param('pid') raw: string, @Body() body: unknown) {
     const pid = parseId(raw)
     const v = assignSchema.parse(body)
@@ -47,7 +46,7 @@ export class ReviewsController {
 
   /** Шүүмжлэгчийг болиулах: илгээгээгүй шүүмж устгагдаж, тухайн багшийн «Шүүмж» цэс (өөр шүүмжгүй бол) алга болно. */
   @Delete('projects/:pid/review')
-  @Roles('head', 'secretary')
+  @Roles('secretary')
   @HttpCode(204)
   async unassign(@CurrentUser() user: AuthUser, @Param('pid') raw: string) {
     const pid = parseId(raw)
@@ -60,15 +59,14 @@ export class ReviewsController {
     })
   }
 
-  /** Шүүмжлэгчийн санал (#8): батлагдсан төсөл бүрт судалгааны чиглэлийн нийцэл ба ачааллаар 3 нэр дэвшүүлнэ. */
+  /** Батлагдсан төсөл бүрт шүүмжлэгч болж болох бүх багш, нэрээр эрэмбэлсэн (ментор багш нь орохгүй). */
   @Get('reviews/suggestions')
-  @Roles('head', 'secretary')
+  @Roles('secretary')
   async suggestions(@CurrentUser() user: AuthUser) {
     return asUser(this.db, user, async (q) => {
       const year = await activeYearId(q)
-      const projects = await q.query<{ project_id: number; title: string; topic_text: string; advisor_id: number | null; advisor_name: string | null; member_ids: number[]; current: { id: number; reviewer_id: number; full_name: string; status: string; due_date: string | null; score_percent: number | null } | null }>(
-        `select p.id as project_id, t.title, concat_ws(' ', t.title, t.title_en, t.problem, t.objective) as topic_text, p.advisor_id, a.full_name as advisor_name,
-                coalesce((select json_agg(pm.student_id) from project_members pm where pm.project_id = p.id), '[]') as member_ids,
+      const projects = await q.query<{ project_id: number; title: string; advisor_id: number | null; advisor_name: string | null; current: { id: number; reviewer_id: number; full_name: string; status: string; due_date: string | null; score_percent: number | null } | null }>(
+        `select p.id as project_id, t.title, p.advisor_id, a.full_name as advisor_name,
                 (select json_build_object('id', r.id, 'reviewer_id', r.reviewer_id, 'full_name', u.full_name, 'status', r.status, 'due_date', r.due_date, 'score_percent', r.score_percent)
                    from reviews r join users u on u.id = r.reviewer_id where r.project_id = p.id) as current
            from projects p join topics t on t.id = p.topic_id left join users a on a.id = p.advisor_id
@@ -76,31 +74,16 @@ export class ReviewsController {
           order by t.title`,
         [year],
       )
-      const people = await q.query<{ user_id: number; full_name: string; role: string; organization: string | null; profile: string; load: number }>(
-        `select u.id as user_id, u.full_name, u.role::text as role, u.organization, concat_ws(' ', u.research, u.courses, u.bio) as profile,
-                (select count(*)::int from reviews r join projects p on p.id = r.project_id where r.reviewer_id = u.id and p.academic_year_id = $1) as load
-           from users u where u.is_active and u.role in ('reviewer', 'advisor', 'head') order by u.full_name`,
-        [year],
+      const people = await q.query<{ user_id: number; full_name: string }>(
+        `select id as user_id, full_name from users where is_active and role in ('reviewer', 'advisor', 'head') order by full_name, id`,
       )
-      // Санал бүрт ачааллыг нэмж тооцно: нэг хүнд бүх төсөл очихоос сэргийлнэ.
-      const load = new Map(people.rows.map((x) => [x.user_id, x.load]))
-      const out = projects.rows.map((p) => {
-        const ranked = people.rows
-          .filter((x) => x.user_id !== p.advisor_id && !p.member_ids.includes(x.user_id))
-          .map((x) => ({ user_id: x.user_id, full_name: x.full_name, role: x.role, organization: x.organization, match: x.profile ? similarity(p.topic_text, x.profile) : 0, load: load.get(x.user_id) ?? 0 }))
-          // нийцэл → бага ачаалал → тэнцвэл гадны шүүмжлэгч түрүүлнэ
-          .sort((a, b) => b.match - a.match || a.load - b.load || Number(b.role === 'reviewer') - Number(a.role === 'reviewer'))
-          // Бүх боломжит багш (эхний 3 нь санал) — нарийн бичиг аль ч багшийг шүүмжлэгчээр томилж болно
-        if (!p.current && ranked[0]) load.set(ranked[0].user_id, ranked[0].load + 1)
-        return { project_id: p.project_id, title: p.title, advisor_name: p.advisor_name, current: p.current, suggestions: ranked }
-      })
-      return { projects: out }
+      return { projects: projects.rows.map(({ advisor_id, ...p }) => ({ ...p, suggestions: people.rows.filter((x) => x.user_id !== advisor_id) })) }
     })
   }
 
   /** Бөөнөөр оноох (#8): нэг транзакц — аль нэг нь буруу бол юу ч хадгалахгүй. */
   @Post('reviews/assign')
-  @Roles('head', 'secretary')
+  @Roles('secretary')
   @HttpCode(200)
   async assignMany(@CurrentUser() user: AuthUser, @Body() body: unknown) {
     const v = bulkSchema.parse(body)

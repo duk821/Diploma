@@ -375,7 +375,8 @@ describe('Шүүмж, протокол, хуваарь, тайлан', () => {
     const self = await as('sec').put(`/api/projects/${pS1}/review`, { reviewer_id: c.ids.t1 })
     expect(self.status).toBe(400)
     expect(self.body.error.message).toMatch(/Ментор багш/)
-    const r = await as('head').put(`/api/projects/${pS1}/review`, { reviewer_id: c.ids.rev, due_date: '2026-01-02' })
+    expect((await as('head').put(`/api/projects/${pS1}/review`, { reviewer_id: c.ids.rev })).status).toBe(403) // зөвхөн нарийн бичиг
+    const r = await as('sec').put(`/api/projects/${pS1}/review`, { reviewer_id: c.ids.rev, due_date: '2026-01-02' })
     expect(r.status).toBe(200)
     reviewId = r.body.review.id
     expect((await as('s1').get(`/api/reviews/${reviewId}`)).status).toBe(403)
@@ -552,8 +553,8 @@ describe('Тэмдэглэлийн дэвтэр, буцаалт, тайлан, �
     expect(csv.text).toContain(',Илгээсэн,90')
   })
 
-  test('#8 шүүмжлэгчийн санал: ментор багш/гишүүнгүй, ачаалал тэнцүүлнэ; бөөнөөр оноох нэг транзакц', async () => {
-    expect((await as('t1').get('/api/reviews/suggestions')).status).toBe(403)
+  test('#8 шүүмжлэгч сонгох: зөвхөн нарийн бичиг, ментор багшгүй, зөвхөн нэр; бөөнөөр оноох нэг транзакц', async () => {
+    for (const k of ['t1', 'head']) expect((await as(k).get('/api/reviews/suggestions')).status).toBe(403)
     const s = await as('sec').get('/api/reviews/suggestions')
     expect(s.status).toBe(200)
     type Sug = { project_id: number; current: { reviewer_id: number } | null; suggestions: { user_id: number }[] }
@@ -566,6 +567,7 @@ describe('Тэмдэглэлийн дэвтэр, буцаалт, тайлан, �
     )
     const forbidden = who.map((r) => Number(r.id))
     expect(team.suggestions.length).toBeGreaterThan(0)
+    expect(Object.keys(team.suggestions[0]).sort()).toEqual(['full_name', 'user_id'])
     expect(team.suggestions.some((x) => forbidden.includes(x.user_id))).toBe(false)
     // Ментор багшийг оноох нь trigger-ээр унаж, бүх багц буцна
     const bad = await as('sec').post('/api/reviews/assign', { assignments: [{ project_id: pTeam, reviewer_id: team.suggestions[0].user_id }, { project_id: pS1, reviewer_id: c.ids.t1 }] })

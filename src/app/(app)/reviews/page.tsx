@@ -1,9 +1,9 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
-import { Download, Sparkles, UserMinus } from 'lucide-react'
-import { RoleGate, useUser } from '@/components/auth'
+import { useState } from 'react'
+import { Download, UserMinus, UserPlus } from 'lucide-react'
+import { isSecretary, RoleGate, useUser } from '@/components/auth'
 import { Badge, Button, buttonClass, Card, CardHeader, EmptyState, ErrorState, Field, Input, LoadingState, PageHeader, Select, Table, Td, Th } from '@/components/ui'
 import { del, get, post } from '@/lib/api'
 import { useAction } from '@/lib/useAction'
@@ -27,10 +27,10 @@ function Reviews() {
     <>
       <PageHeader
         title="Шүүмж"
-        description={manager ? 'Шүүмжлэгч хуваарилах, танд оноогдсон шүүмж.' : 'Танд оноогдсон дипломын шүүмж.'}
+        description={isSecretary(user) ? 'Шүүмжлэгч хуваарилах, танд оноогдсон шүүмж.' : 'Танд оноогдсон дипломын шүүмж.'}
         actions={manager && <a href="/api/reviews/export.csv" className={buttonClass('secondary')}><Download className="size-4" aria-hidden="true" />Бүх шүүмж (CSV)</a>}
       />
-      {manager && <Assign />}
+      {isSecretary(user) && <Assign />}
       {user.role !== 'secretary' && <Mine />}
     </>
   )
@@ -39,10 +39,6 @@ function Reviews() {
 interface Suggestion {
   user_id: number
   full_name: string
-  role: string
-  organization: string | null
-  match: number
-  load: number
 }
 interface SugProject {
   project_id: number
@@ -52,15 +48,12 @@ interface SugProject {
   suggestions: Suggestion[]
 }
 
-/** #8: систем санал болгоно, хүн сонгож бөөнөөр ононо. Илгээсэн шүүмжийн шүүмжлэгчийг солихгүй. */
+/** Зөвхөн нарийн бичиг: багшийг нэрээр нь сонгож бөөнөөр ононо. Илгээсэн шүүмжийн шүүмжлэгчийг солихгүй. */
 function Assign() {
   const s = useAsync(() => get<{ projects: SugProject[] }>('/reviews/suggestions'))
   const { run, busy } = useAction()
   const [pick, setPick] = useState<Record<number, string>>({})
   const [due, setDue] = useState('')
-  useEffect(() => {
-    if (s.data) setPick(Object.fromEntries(s.data.projects.filter((p) => !p.current && p.suggestions[0]).map((p) => [p.project_id, String(p.suggestions[0].user_id)])))
-  }, [s.data])
   if (s.loading) return <Card className="mb-6"><LoadingState /></Card>
   if (s.error || !s.data) return <ErrorState error={s.error} onRetry={s.reload} />
   const chosen = Object.entries(pick).filter(([pid, uid]) => uid && s.data!.projects.find((p) => p.project_id === Number(pid))?.current?.reviewer_id !== Number(uid))
@@ -78,13 +71,13 @@ function Assign() {
     <Card className="mb-6">
       <CardHeader
         title="Шүүмжлэгч хуваарилах"
-        description="Урьдчилсан хамгаалалтын дараа оюутан бүрт 1 шүүмжлэгч багш томилно. Эхний 3 нь сэдэв ба судалгааны чиглэлийн нийцэл, ачааллаар санал болгосон багш; бусад багшийг ч сонгож болно. Томилогдсон багшид «Шүүмж» цэс гарч, зөвхөн оноогдсон оюутны материал харагдана."
+        description="Төсөл бүрт 1 шүүмжлэгч багш сонгоно; нэг багш олон төслийн шүүмжлэгч байж болно. Томилогдсон багшид «Шүүмж» цэс гарч, зөвхөн оноогдсон оюутны материал харагдана."
         actions={
           <>
             <Field label="Хугацаа" className="flex items-center gap-2 space-y-0">
               {(id) => <Input id={id} type="date" className="h-8 w-40" value={due} onChange={(e) => setDue(e.target.value)} />}
             </Field>
-            <Button icon={<Sparkles className="size-4" />} disabled={!chosen.length} loading={busy === 'assign'} onClick={assign}>
+            <Button icon={<UserPlus className="size-4" />} disabled={!chosen.length} loading={busy === 'assign'} onClick={assign}>
               {chosen.length ? `${chosen.length} төсөлд оноох` : 'Оноох'}
             </Button>
           </>
@@ -99,7 +92,7 @@ function Assign() {
             {s.data.projects.map((p) => {
               const locked = p.current?.status === 'submitted'
               const options = [...p.suggestions]
-              if (p.current && !options.some((o) => o.user_id === p.current!.reviewer_id)) options.unshift({ user_id: p.current.reviewer_id, full_name: p.current.full_name, role: '', organization: null, match: 0, load: 0 })
+              if (p.current && !options.some((o) => o.user_id === p.current!.reviewer_id)) options.unshift({ user_id: p.current.reviewer_id, full_name: p.current.full_name })
               return (
                 <tr key={p.project_id}>
                   <Td><p className="font-medium text-navy-900">{p.title}</p>{p.advisor_name && <p className="text-xs text-slate-500">Ментор багш: {p.advisor_name}</p>}</Td>
@@ -130,15 +123,7 @@ function Assign() {
                       onChange={(e) => setPick({ ...pick, [p.project_id]: e.target.value })}
                     >
                       <option value="">— Сонгох —</option>
-                      {[{ label: 'Санал болгосон', list: options.slice(0, 3) }, { label: 'Бусад багш', list: options.slice(3) }].filter((g) => g.list.length).map((g) => (
-                        <optgroup key={g.label} label={g.label}>
-                          {g.list.map((o) => (
-                            <option key={o.user_id} value={o.user_id}>
-                              {o.full_name}{o.role ? ` · нийцэл ${Math.round(o.match * 100)}% · ${o.load} шүүмж` : ''}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
+                      {options.map((o) => <option key={o.user_id} value={o.user_id}>{o.full_name}</option>)}
                     </Select>
                   </Td>
                 </tr>

@@ -69,7 +69,7 @@ export function ProjectView({ detail, onChange, onDeleted }: { detail: ProjectDe
       <div className="space-y-6">
         <Tabs label="Миний төсөл" value={tab} onChange={setTab} items={[{ value: 'scores', label: 'Оноо' }, { value: 'review', label: 'Шүүмж' }, { value: 'info', label: 'Ерөнхий мэдээлэл' }]} />
         {tab === 'scores' && <ScoresCard detail={detail} compact />}
-        {tab === 'review' && <ReviewCard detail={detail} onChange={onChange} canAssign={access.is_staff} />}
+        {tab === 'review' && <ReviewCard detail={detail} onChange={onChange} canAssign={isSecretary(user)} />}
         {tab === 'info' && (
           <>
             {info}
@@ -96,7 +96,7 @@ export function ProjectView({ detail, onChange, onDeleted }: { detail: ProjectDe
           {/* Оюутанд: үнэлгээ, зөвлөмж, батлалт «Үнэлгээ, зөвлөмж» цэсэнд; материал «Үзлэг, даалгавар»-т */}
           {!student && <DefenseCards projectId={p.id} isMember={access.is_member} isAdvisor={access.is_advisor} />}
           {!student && <EvaluationsCard projectId={p.id} />}
-          <ReviewCard detail={detail} onChange={onChange} canAssign={access.is_staff} />
+          <ReviewCard detail={detail} onChange={onChange} canAssign={isSecretary(user)} />
           {detail.schedule.length > 0 && <ScheduleCard detail={detail} />}
           {!student && <SubmissionsCard projectId={p.id} canUpload={access.is_member} />}
           {!student && <ProtocolCard projectId={p.id} />}

@@ -145,7 +145,8 @@ function useHasReviews(role: Role) {
 function navFor(role: Role, hasReviews: boolean, actingSecretary: boolean): NavGroup[] {
   // Өөрийгөө нарийн бичгээр томилсон эрхлэгч: нарийн бичгийн бүлэг нэмэгдэнэ (тохиргоо давхардахгүй)
   const base = actingSecretary ? [...NAV[role].map((g) => ({ ...g, items: g.items.filter((i) => !SECRETARY_GROUP.items.includes(i)) })), SECRETARY_GROUP] : NAV[role]
-  if (!hasReviews) return base
+  // Шүүмжлэгчийг зөвхөн нарийн бичиг ононо: томилогдсон эрхлэгчид ч «Шүүмж» цэс хэрэгтэй
+  if (!hasReviews && !actingSecretary) return base
   return base.map((g) => (g.title === FLOW ? { ...g, items: [...g.items.slice(0, 1), I.reviews, ...g.items.slice(1)] } : g))
 }
 const FLOW_HREFS = FLOW_TABS.map((t) => t.href)
