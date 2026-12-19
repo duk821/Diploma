@@ -1,4 +1,4 @@
-// Оюутны өөрийн бүртгэл: зөвхөн байгууллагын домэйн + имэйлээр баталгаажуулна.
+// Оюутан, багшийн өөрийн бүртгэл: зөвхөн байгууллагын домэйн.
 import { HttpError } from '../common/errors.js'
 import { createHash, randomBytes } from 'node:crypto'
 import { z } from 'zod'
@@ -12,18 +12,19 @@ export const RESEND_COOLDOWN_SEC = 60
 
 export const signupSchema = (domain: string) =>
   z.object({
+    role: z.enum(['student', 'advisor'], { error: 'Оюутан эсвэл багш гэдгээ сонгоно уу.' }).default('student'),
     email: z
       .string({ error: 'Имэйл хаягаа оруулна уу.' })
       .trim()
       .toLowerCase()
       .pipe(z.email({ error: 'Имэйл хаяг буруу байна.' }))
-      .refine((v) => v.endsWith(`@${domain}`), { error: `Зөвхөн @${domain} хаягаар бүртгүүлнэ.` })
-      // Сургуулийн имэйлийн @-ийн өмнөх хэсэг нь оюутны код (b21fa0001@ufe.edu.mn → B21FA0001)
-      .refine((v) => /^[a-z0-9]{6,12}$/.test(v.split('@')[0]), { error: 'Оюутны кодтой сургуулийн имэйлээ оруулна уу (жишээ: b21fa0001@ufe.edu.mn).' }),
+      .refine((v) => v.endsWith(`@${domain}`), { error: `Зөвхөн @${domain} хаягаар бүртгүүлнэ.` }),
     full_name: z.string({ error: 'Овог, нэрээ оруулна уу.' }).trim().min(2, { error: 'Овог, нэрээ бүтэн бичнэ үү.' }).max(120),
     password,
   })
-    .transform((v) => ({ ...v, student_code: v.email.split('@')[0].toUpperCase() }))
+    // Сургуулийн имэйлийн @-ийн өмнөх хэсэг нь оюутны код (b21fa0001@ufe.edu.mn → B21FA0001)
+    .refine((v) => v.role !== 'student' || /^[a-z0-9]{6,12}$/.test(v.email.split('@')[0]), { path: ['email'], error: 'Оюутны кодтой сургуулийн имэйлээ оруулна уу (жишээ: b21fa0001@ufe.edu.mn).' })
+    .transform((v) => ({ ...v, student_code: v.role === 'student' ? v.email.split('@')[0].toUpperCase() : null }))
 
 export const tokenSchema = z.object({ token: z.string({ error: 'Холбоос буруу байна.' }).min(20, { error: 'Холбоос буруу байна.' }).max(200) })
 export const emailOnlySchema = z.object({ email: z.string().trim().toLowerCase().max(200) })

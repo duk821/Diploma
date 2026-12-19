@@ -35,7 +35,8 @@ const criterionSchema = z.object({
   thesis_type: z.string().min(1, { error: 'Дипломын төрлийг сонгоно уу.' }),
   name: text(300),
   description: z.string().trim().max(4000).default(''),
-  max_score: score.refine((v) => v > 0, { error: '0-ээс их байна.' }),
+  /** Өгөөгүй бол тогтмол 4; оноо өгсөн хуучин багцад бусад шалгууртай ижил жинтэй. */
+  max_score: score.refine((v) => v > 0, { error: '0-ээс их байна.' }).optional(),
   sort_order: z.coerce.number().int().min(1).max(50).optional(),
 })
 const rubricSchema = z.object({
@@ -175,9 +176,9 @@ export class MilestonesController {
       // Дараалал өгөөгүй бол тухайн төрлийн сүүлийнхийн дараа
       return q.query(
         `insert into criteria (milestone_id, thesis_type, name, description, max_score, sort_order)
-         values ($1, $2, $3, $4, $5, coalesce($6, (select coalesce(max(sort_order), 0) + 1 from criteria where milestone_id = $1 and thesis_type = $2)))
+         values ($1, $2, $3, $4, coalesce($5::numeric, (select max(max_score) from criteria where milestone_id = $1 and thesis_type = $2), 4), coalesce($6, (select coalesce(max(sort_order), 0) + 1 from criteria where milestone_id = $1 and thesis_type = $2)))
          returning *`,
-        [id, v.thesis_type, v.name, v.description, v.max_score, v.sort_order ?? null],
+        [id, v.thesis_type, v.name, v.description, v.max_score ?? null, v.sort_order ?? null],
       )
     })
     return { criterion: rows[0] }

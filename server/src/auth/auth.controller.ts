@@ -15,6 +15,7 @@ import type { LoginLimiter } from './login-limiter.js'
 import { checkPassword, DUMMY_HASH, hashPassword, signToken } from './tokens.js'
 import type { Mailer } from '../mail/mailer.js'
 import { optionalText } from '../common/validation.js'
+import { managerIds, notify } from '../notify/notify.js'
 import { emailOnlySchema, hashToken, issueVerification, RESEND_COOLDOWN_SEC, signupSchema, tokenSchema } from './signup.js'
 
 const profileSchema = z
@@ -98,12 +99,17 @@ export class AuthController {
     const hash = await hashPassword(v.password, this.config.bcryptCost)
     const id = await this.db.tx(ANONYMOUS, async (q) => {
       const { rows } = await q.query<{ id: number; email: string; full_name: string }>(
-        `insert into users (email, password_hash, full_name, role, student_code, email_verified_at)
-         values ($1, $2, $3, 'student', $4, now()) returning id, email, full_name`,
-        [v.email, hash, v.full_name, v.student_code],
+        `insert into users (email, password_hash, full_name, role, student_code, is_active, email_verified_at)
+         values ($1, $2, $3, $4::user_role, $5, $4::user_role = 'student', now()) returning id, email, full_name`,
+        [v.email, hash, v.full_name, v.role, v.student_code],
       )
+      if (v.role === 'advisor') {
+        await notify(q, await managerIds(q), { kind: 'registration', title: `Багшийн бүртгэл идэвхжүүлэх хүсэлт: ${v.full_name}`, body: v.email, link: '/users' })
+      }
       return rows[0].id
     })
+    // Багшийн эрх олон оюутны мэдээлэл нээдэг тул нарийн бичиг/эрхлэгч идэвхжүүлтэл нэвтрэхгүй (хэн ч «багш» гэж сонгож чадна)
+    if (v.role === 'advisor') return { message: 'Бүртгэл хүлээн авлаа' }
     // Имэйл баталгаажуулалтгүй: бүртгүүлэнгүүт шууд нэвтэрнэ (→ /welcome) — тэнхимийн шийдвэр, 2026-12
     return this.startSession(res, id, 'student')
   }

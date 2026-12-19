@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 
 // Зөвхөн UX: cookie-гүй бол нэвтрэх хуудас руу. Жинхэнэ эрхийн шалгалт API-д (cookie хуурамч ч API 401 өгнө).
-const PUBLIC = ['/login', '/signup', '/verify-email', '/forgot', '/reset', '/org', '/eval']
+const PUBLIC = ['/login', '/signup', '/verify-email', '/forgot', '/reset', '/eval']
 
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl

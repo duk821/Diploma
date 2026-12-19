@@ -69,6 +69,25 @@ describe('W8 оюутны өөрийн бүртгэл (@ufe.edu.mn + имэйл 
     expect(ok.body.user.role).toBe('student')
   })
 
+  test('багшаар бүртгүүлэхэд нэвтрэхгүй; нарийн бичиг идэвхжүүлсний дараа нэвтэрнэ', async () => {
+    const t = { email: 'bat.teacher@ufe.edu.mn', full_name: 'Б. Багш', password: 'Signup-Pass-1' }
+    const res = await c.http().post('/api/auth/signup').send({ ...t, role: 'advisor' })
+    expect(res.status, JSON.stringify(res.body)).toBe(201)
+    expect(res.body.user).toBeUndefined()
+    expect(res.headers['set-cookie']).toBeUndefined()
+    const login = () => c.http().post('/api/auth/login').send({ email: t.email, password: t.password })
+    expect((await login()).status).toBe(403)
+    expect((await as('sec').get('/api/notifications')).body.notifications[0]).toMatchObject({ link: '/users', body: t.email })
+    const u = (await as('sec').get('/api/users?q=bat.teacher')).body.users[0]
+    expect(u).toMatchObject({ role: 'advisor', is_active: false, student_code: null })
+    expect((await as('sec').patch(`/api/users/${u.id}`, { is_active: true })).status).toBe(200)
+    expect((await login()).body.user.role).toBe('advisor')
+    await as('sec').patch(`/api/users/${u.id}`, { is_active: false }) // бусад тестийн багшийн жагсаалтад нөлөөлөхгүй
+    for (const role of ['head', 'secretary', 'admin']) {
+      expect((await c.http().post('/api/auth/signup').send({ ...t, email: `x.${role}@ufe.edu.mn`, role })).status).toBe(400)
+    }
+  })
+
   test('давхар бүртгэл → 409; баталгаажсан хаягт дахин имэйл явуулахгүй (204, задруулахгүй)', async () => {
     const dup = await c.http().post('/api/auth/signup').send(body)
     expect(dup.status).toBe(409)
@@ -879,6 +898,13 @@ describe('/settings: төгсөлт, шалгуур, комисс', () => {
     expect(created.status, JSON.stringify(created.body)).toBe(201)
     expect(created.body.criterion).toMatchObject({ description: 'AI шаардлага', sort_order: 1 })
     expect((await as('sec').del(`/api/milestones/criteria/${created.body.criterion.id}`)).status).toBe(204)
+    // Дээд оноо өгөхгүй бол тогтмол 4; рубрик 0–4 түвшнээр
+    const fixed = await as('sec').post(`/api/milestones/${ms.insp3}/criteria`, { thesis_type: 'research', name: 'Тогтмол' })
+    expect(Number(fixed.body.criterion.max_score)).toBe(4)
+    const fixedUrl = `/api/milestones/criteria/${fixed.body.criterion.id}`
+    const five = ['Илгээгээгүй', 'Хангалтгүй', 'Дунд', 'Сайн', 'Маш сайн'].map((label, i) => ({ label, min_score: i, max_score: i }))
+    expect((await as('sec').put(`${fixedUrl}/rubric`, { levels: five })).body.rubric).toHaveLength(5)
+    expect((await as('sec').del(fixedUrl)).status).toBe(204)
 
     const titles = async () => (await as('t3').get('/api/notifications')).body.notifications?.map((n: { title: string }) => n.title) ?? []
     const committee = `/api/milestones/${ms.insp3}/committee`
@@ -1627,31 +1653,6 @@ describe('P10 бүртгэл, өөрийн үнэлгээ, байгууллаг�
     expect(csv.status).toBe(200)
     expect(csv.text).toMatch(/^\uFEFFОюутан,Код,Имэйл/)
     expect(csv.text).toContain('Баталсан')
-  })
-
-  test('байгууллагын холбоос: үүсгэх, нийтийн хуудас (багшийн нэргүй), санал → proposed + холбоо барих (зөвхөн багш), хаавал 404, цагт 10', async () => {
-    expect((await as('t1').post('/api/org-links', { name: 'ХХК' })).status).toBe(403)
-    const l = await as('sec').post('/api/org-links', { name: 'Жишээ ХХК' })
-    const link = l.body.links[0]
-    const pub = await c.http().get(`/api/public/org/${link.token}`)
-    expect(pub.status).toBe(200)
-    expect(pub.body.organization).toBe('Жишээ ХХК')
-    expect(JSON.stringify(pub.body)).not.toMatch(/proposed_by|Тест t/)
-    expect((await c.http().get('/api/public/org/not-a-real-token-xxxxxx')).status).toBe(404)
-    const body = { organization: 'Жишээ ХХК', contact_name: 'Б. Холбоо', email: 'contact@org.mn', title: 'Байгууллагын санал болгосон сэдэв', thesis_type: 'research' }
-    const ipHdr = (n: string) => ({ 'x-forwarded-for': n })
-    expect((await c.http().post(`/api/public/org/${link.token}/topics`).set(ipHdr('1.1.1.1')).send({ ...body, email: 'bad' })).status).toBe(400)
-    expect((await c.http().post(`/api/public/org/${link.token}/topics`).set(ipHdr('1.1.1.1')).send(body)).status).toBe(201)
-    expect((await c.http().post(`/api/public/org/${link.token}/topics`).set(ipHdr('1.1.1.1')).send({ ...body, title: 'Роботын илгээсэн сэдэв', website: 'x' })).status).toBe(201)
-    const staff = (await as('t1').get('/api/topics')).body.topics.filter((t: { org_link_name: string | null }) => t.org_link_name === 'Жишээ ХХК')
-    expect(staff).toHaveLength(1)
-    expect(staff[0]).toMatchObject({ status: 'proposed', proposed_by_name: 'Жишээ ХХК', proposed_by_role: 'organization', org_contact: { email: 'contact@org.mn' } })
-    expect((await as('head').get('/api/notifications')).body.notifications[0].title).toMatch(/Жишээ ХХК/)
-    for (let i = 0; i < 9; i++) await c.http().post(`/api/public/org/${link.token}/topics`).set(ipHdr("2.2.2.2")).send({ ...body, title: `Олон санал ${i} дугаар` })
-    await c.http().post(`/api/public/org/${link.token}/topics`).set(ipHdr('2.2.2.2')).send({ ...body, title: 'Арав дахь санал' })
-    expect((await c.http().post(`/api/public/org/${link.token}/topics`).set(ipHdr('2.2.2.2')).send({ ...body, title: 'Арван нэг дэх санал' })).status).toBe(429)
-    expect((await as('sec').patch(`/api/org-links/${link.id}`, { is_active: false })).body.links[0].is_active).toBe(false)
-    expect((await c.http().get(`/api/public/org/${link.token}`)).status).toBe(404)
   })
 
   test('нүүр: оюутан өөрийн үнэлгээ/бүртгэлийн ажил; тэнхимд бөглөөгүй оюутны тоо', async () => {

@@ -142,7 +142,7 @@ export class ReportsController {
   }
 
   /**
-   * Багш нарын үнэлгээний самбар (идэвхтэй улирал): үнэлэгч бүрийн илгээсэн/ноорог тоо, дундаж түвшин (1–5),
+   * Багш нарын үнэлгээний самбар (идэвхтэй улирал): үнэлэгч бүрийн илгээсэн/ноорог тоо, дундаж түвшин (0–4),
    * зөрүү = тухайн төсөл×үе шатын бусад үнэлэгчийн дундажаас хэр өндөр/нам өгдөг (+ зөөлөн, − хатуу), үе шат бүрийн дундаж.
    */
   @Get('teachers')
@@ -159,8 +159,8 @@ export class ReportsController {
          select e.evaluator_id, u.full_name, u.role::text as role, e.milestone_id,
                 count(*) filter (where e.status = 'submitted')::int as submitted,
                 count(*) filter (where e.status = 'draft')::int as drafts,
-                round(avg(et.r) * 5, 2)::float as level,
-                round(avg(et.r - mean.mr) filter (where mean.n > 1) * 5, 2)::float as bias
+                round(avg(et.r) * 4, 2)::float as level,
+                round(avg(et.r - mean.mr) filter (where mean.n > 1) * 4, 2)::float as bias
            from evaluations e
            join milestones m on m.id = e.milestone_id and m.academic_year_id = $1
            join users u on u.id = e.evaluator_id

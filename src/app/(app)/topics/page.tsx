@@ -7,7 +7,6 @@ import { use, useEffect, useState } from 'react'
 import { AlertTriangle, ChevronDown, LayoutGrid, List, MessageSquare, Plus, Search, Users } from 'lucide-react'
 import { useUser } from '@/components/auth'
 import { TopicDialog } from '@/components/TopicDialog'
-import { OrgLinksDialog } from '@/components/OrgLinksDialog'
 import { EMPTY_TOPIC, TopicFields } from '@/components/TopicForm'
 import { Avatar, Badge, Button, Dialog, EmptyState, ErrorState, Input, LoadingState, PageHeader, Select, Tabs } from '@/components/ui'
 import { get, post } from '@/lib/api'
@@ -46,7 +45,6 @@ function Topics({ initialTab }: { initialTab: Tab }) {
   const [rev, setRev] = useState(0) // сэдвийн цонхноос өөрчлөгдвөл хүсэлтийн самбарыг шинэчилнэ
   const [openId, setOpenId] = useState<number | null>(null)
   const [proposing, setProposing] = useState(false)
-  const [orgLinks, setOrgLinks] = useState(false)
   useEffect(() => {
     if (localStorage.getItem(VIEW_KEY) === 'card') setView('card')
   }, [])
@@ -75,7 +73,6 @@ function Topics({ initialTab }: { initialTab: Tab }) {
         title="Сэдэв боловсруулах, хэлэлцэх"
         actions={
           <>
-          {['head', 'secretary'].includes(user.role) && <Button variant="secondary" onClick={() => setOrgLinks(true)}>Байгууллагад холбоос</Button>}
           {(staff || student) && (
             <Button
               icon={<Plus className="size-4" />}
@@ -193,7 +190,6 @@ function Topics({ initialTab }: { initialTab: Tab }) {
         </div>
       )}
 
-      {orgLinks && <OrgLinksDialog onClose={() => setOrgLinks(false)} />}
       <TopicDialog
         id={openId}
         hasProject={hasProject}

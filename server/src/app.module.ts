@@ -27,7 +27,6 @@ import { HomeController } from './notify/home.controller.js'
 import { CalendarController } from './notify/calendar.controller.js'
 import { ChannelController } from './notify/channel.controller.js'
 import { RegistryController } from './registry/registry.controller.js'
-import { OrgController } from './org/org.controller.js'
 import { SubmissionsController } from './submissions/submissions.controller.js'
 import { NotebookController } from './notebook/notebook.controller.js'
 import { createMemoryStorage, createSupabaseStorage } from './submissions/storage.js'
@@ -70,7 +69,6 @@ class HealthController {
     ChannelController,
     RegistryController,
     NotebookController,
-    OrgController,
     SubmissionsController,
     AiController,
     SurveysController,

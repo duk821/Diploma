@@ -6,8 +6,8 @@ import { Badge, Button, Card, CardBody, CardHeader, EmptyState, ErrorState, Fiel
 import { get, put } from '@/lib/api'
 import { useAction } from '@/lib/useAction'
 import { useAsync } from '@/lib/useAsync'
-import { formatScore } from '@/lib/utils'
-import { LevelPicker, toLevel, toScore, weightedLevel } from '@/components/RubricLevel'
+import { formatScore, toTen } from '@/lib/utils'
+import { levelLabel, LevelPicker, MAX_LEVEL, rubricLevel, toLevel, toScore, weightedLevel } from '@/components/RubricLevel'
 
 type Criterion = { id: number; name: string; description: string | null; max_score: number; rubric: { label: string; min_score: number; max_score: number; description: string | null }[] }
 type Project = {
@@ -45,7 +45,7 @@ export default function ExternalEvalPage({ params }: { params: Promise<{ token: 
 function ProjectCard({ token, p, onSaved }: { token: string; p: Project; onSaved: (f: Form) => void }) {
   const submitted = p.evaluation?.status === 'submitted'
   const [scores, setScores] = useState<Record<number, string>>(() =>
-    Object.fromEntries((p.evaluation?.scores ?? []).map((x) => [x.criterion_id, toLevel(x.score, p.criteria.find((c) => c.id === x.criterion_id)?.max_score ?? 5)])),
+    Object.fromEntries((p.evaluation?.scores ?? []).map((x) => [x.criterion_id, toLevel(x.score, p.criteria.find((c) => c.id === x.criterion_id)?.max_score ?? MAX_LEVEL)])),
   )
   const [feedback, setFeedback] = useState(p.evaluation?.feedback ?? '')
   const [open, setOpen] = useState(false)
@@ -68,7 +68,7 @@ function ProjectCard({ token, p, onSaved }: { token: string; p: Project; onSaved
           </>
         }
         description={p.slot && `${time(p.slot.starts_at)}${p.slot.room ? ` · ${p.slot.room} өрөө` : ''}`}
-        actions={submitted ? <Badge tone="green">Илгээсэн · {avg ?? '—'}/5</Badge> : <Button size="sm" variant={open ? 'ghost' : 'secondary'} onClick={() => setOpen(!open)}>{open ? 'Хураах' : p.evaluation ? 'Үргэлжлүүлэх' : 'Үнэлэх'}</Button>}
+        actions={submitted ? <Badge tone="green">Илгээсэн · {avg ?? '—'}/{MAX_LEVEL}</Badge> : <Button size="sm" variant={open ? 'ghost' : 'secondary'} onClick={() => setOpen(!open)}>{open ? 'Хураах' : p.evaluation ? 'Үргэлжлүүлэх' : 'Үнэлэх'}</Button>}
       />
       {open && !submitted && (
         <CardBody>
@@ -76,12 +76,13 @@ function ProjectCard({ token, p, onSaved }: { token: string; p: Project; onSaved
             <fieldset disabled={!!busy} className="space-y-4">
               {p.criteria.map((c) => (
                 <div key={c.id} className="rounded-lg border border-line p-3">
-                  <p className="mb-1.5 text-sm font-semibold text-heading">{c.name} <span className="font-normal text-slate-500">· 1–5</span></p>
-                  <LevelPicker label={c.name} value={scores[c.id] ?? ''} onChange={(v) => setScores({ ...scores, [c.id]: v })} />
+                  <p className="mb-1.5 text-sm font-semibold text-heading">{c.name} <span className="font-normal text-slate-500">· 0–4</span></p>
+                  <LevelPicker label={c.name} rubric={c.rubric} max={c.max_score} value={scores[c.id] ?? ''} onChange={(v) => setScores({ ...scores, [c.id]: v })} />
+                  {scores[c.id] && <p className="mt-1 text-xs text-slate-500">{levelLabel(Number(scores[c.id]), c.rubric, c.max_score)}</p>}
                   {c.description && <p className="mt-2 text-[13px] text-slate-500">{c.description}</p>}
                   {c.rubric.length > 0 && (
                     <ul className="mt-2 space-y-1 text-[13px] text-slate-600">
-                      {c.rubric.map((r) => <li key={r.label}><span className="font-semibold">{r.label} ({formatScore(r.min_score)}–{formatScore(r.max_score)}):</span> {r.description}</li>)}
+                      {c.rubric.map((r) => <li key={r.label}><span className="font-semibold">{rubricLevel(r, c.max_score)} · {r.label}{r.description && ':'}</span> {r.description}</li>)}
                     </ul>
                   )}
                 </div>
@@ -89,7 +90,7 @@ function ProjectCard({ token, p, onSaved }: { token: string; p: Project; onSaved
               <Field label="Санал, зөвлөмж">{(id) => <Textarea id={id} maxLength={4000} value={feedback} onChange={(e) => setFeedback(e.target.value)} />}</Field>
             </fieldset>
             <div className="flex flex-wrap items-center gap-3">
-              <span className="text-sm font-semibold">Жинлэсэн дундаж оноо: {avg ?? '—'} / 5</span>
+              <span className="text-sm font-semibold">Жинлэсэн дундаж оноо: {avg ?? '—'} / {MAX_LEVEL} (10 онооноос {formatScore(toTen(avg, MAX_LEVEL))})</span>
               <Button type="button" variant="secondary" loading={busy === 'draft'} disabled={!!busy} onClick={() => save(false)}>Ноорог хадгалах</Button>
               <Button type="submit" loading={busy === 'submit'} disabled={!!busy || !complete}>Илгээх</Button>
             </div>

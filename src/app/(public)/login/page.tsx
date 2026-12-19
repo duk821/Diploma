@@ -45,7 +45,7 @@ export default function LoginPage() {
       title="Системд нэвтрэх"
       footer={
         <>
-          Бүртгэлгүй юу? <Link href="/signup" className="font-semibold text-brand-700 hover:underline">Оюутнаар бүртгүүлэх</Link>
+          Бүртгэлгүй юу? <Link href="/signup" className="font-semibold text-brand-700 hover:underline">Бүртгүүлэх</Link>
         </>
       }
     >

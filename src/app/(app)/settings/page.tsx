@@ -292,13 +292,12 @@ function MilestoneCard({ n, m, manager, canDelete, types, onSaved }: { n: number
 function CriteriaSection({ m, manager, types, onSaved }: { m: Milestone; manager: boolean; types: ThesisType[]; onSaved: () => void }) {
   const [type, setType] = useState(types[0]?.code ?? '')
   const { run, busy, fields } = useAction()
-  const [draft, setDraft] = useState({ name: '', max_score: '', description: '' })
+  const [draft, setDraft] = useState({ name: '', description: '' })
   const list = m.criteria.filter((c) => c.thesis_type === type)
-  const sum = list.reduce((a, c) => a + Number(c.max_score), 0)
   async function add() {
-    const ok = await run('add', () => post(`/milestones/${m.id}/criteria`, { thesis_type: type, name: draft.name, max_score: Number(draft.max_score), description: draft.description }), 'Шалгуур нэмэгдлээ.')
+    const ok = await run('add', () => post(`/milestones/${m.id}/criteria`, { thesis_type: type, name: draft.name, description: draft.description }), 'Шалгуур нэмэгдлээ.')
     if (ok) {
-      setDraft({ name: '', max_score: '', description: '' })
+      setDraft({ name: '', description: '' })
       onSaved()
     }
   }
@@ -307,7 +306,7 @@ function CriteriaSection({ m, manager, types, onSaved }: { m: Milestone; manager
       <h3 className={SECTION}>Шалгуур ба AI шаардлага</h3>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <Tabs value={type} onChange={setType} label="Дипломын төрөл" items={types.map((t) => ({ value: t.code, label: t.name, count: m.criteria.filter((c) => c.thesis_type === t.code).length }))} />
-        <span className="text-xs text-slate-500 tabular">Нийт {formatScore(sum)} оноо</span>
+        <span className="text-xs text-slate-500 tabular">Шалгуур бүр 0–4 оноо</span>
       </div>
       {list.length === 0 ? (
         <p className="text-sm text-slate-500">Энэ төрөлд шалгуур алга.</p>
@@ -318,10 +317,9 @@ function CriteriaSection({ m, manager, types, onSaved }: { m: Milestone; manager
       )}
       {manager && type && (
         <div className="mt-3 space-y-3 rounded-[14px] border border-dashed border-control bg-paper p-3">
-          <div className="grid gap-3 sm:grid-cols-[1fr_90px_auto] sm:items-end">
+          <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
             <Field label="Шинэ шалгуурын нэр" error={fields.name}>{(id) => <Input id={id} maxLength={300} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />}</Field>
-            <Field label="Оноо" error={fields.max_score}>{(id) => <Input id={id} type="number" min={0} step={0.5} value={draft.max_score} onChange={(e) => setDraft({ ...draft, max_score: e.target.value })} />}</Field>
-            <Button size="sm" icon={<Plus className="size-4" />} loading={busy === 'add'} disabled={!draft.name.trim() || !(Number(draft.max_score) > 0)} onClick={add}>Нэмэх</Button>
+            <Button size="sm" icon={<Plus className="size-4" />} loading={busy === 'add'} disabled={!draft.name.trim()} onClick={add}>Нэмэх</Button>
           </div>
           <Field label="Тайлбар (AI шалгалтын шаардлага)" error={fields.description}>{(id) => <Textarea id={id} rows={2} maxLength={4000} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />}</Field>
         </div>
@@ -332,20 +330,19 @@ function CriteriaSection({ m, manager, types, onSaved }: { m: Milestone; manager
 
 function CriterionRow({ c, milestoneId, manager, onSaved }: { c: Criterion; milestoneId: number; manager: boolean; onSaved: () => void }) {
   const { run, busy } = useAction()
-  const init = { name: c.name, max_score: String(c.max_score), description: c.description ?? '' }
+  const init = { name: c.name, description: c.description ?? '' }
   const [form, setForm] = useState(init)
   const dirty = JSON.stringify(form) !== JSON.stringify(init)
   async function save() {
-    if (await run('save', () => patch(`/milestones/criteria/${c.id}`, { name: form.name, max_score: Number(form.max_score), description: form.description }), 'Шалгуур хадгалагдлаа.')) onSaved()
+    if (await run('save', () => patch(`/milestones/criteria/${c.id}`, { name: form.name, description: form.description }), 'Шалгуур хадгалагдлаа.')) onSaved()
   }
   async function remove() {
     if (await run('del', () => del(`/milestones/criteria/${c.id}`), 'Шалгуур устгагдлаа.')) onSaved()
   }
   return (
     <li className="space-y-2 rounded-[14px] border border-line p-3">
-      <div className="grid gap-2 sm:grid-cols-[1fr_90px_auto] sm:items-center">
+      <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-center">
         <Input aria-label="Шалгуурын нэр" disabled={!manager} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        <Input aria-label="Дээд оноо" type="number" min={0} step={0.5} className="tabular" disabled={!manager} value={form.max_score} onChange={(e) => setForm({ ...form, max_score: e.target.value })} />
         <span className="flex justify-end gap-1">
           {manager ? (
             <Link href={`/settings/milestones/${milestoneId}`} className="inline-flex h-[30px] items-center rounded-[10px] px-2.5 text-xs font-semibold text-slate-700 hover:bg-muted">Рубрик ({c.rubric.length})</Link>

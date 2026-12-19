@@ -6,6 +6,7 @@ import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
 import { isSecretary, RoleGate, useUser } from '@/components/auth'
 import { Button, Card, CardBody, CardHeader, Dialog, EmptyState, ErrorState, Field, Input, LoadingState, Notice, PageHeader, Select, Table, Td, Th } from '@/components/ui'
 import { del, get, patch, post, put } from '@/lib/api'
+import { LEVEL_LABEL, LEVELS, rubricLevel, toScore } from '@/components/RubricLevel'
 import { COMMITTEE_ROLE } from '@/lib/labels'
 import type { Criterion, Milestone, Project, ThesisType, User } from '@/lib/types'
 import { useAction } from '@/lib/useAction'
@@ -39,19 +40,18 @@ function CriteriaCard({ m, reload }: { m: Milestone; reload: () => void }) {
   const types = useAsync(() => get<{ thesis_types: ThesisType[] }>('/thesis-types'))
   const [type, setType] = useState('')
   const { run, busy, fields } = useAction()
-  const [form, setForm] = useState({ name: '', max_score: '10' })
+  const [form, setForm] = useState({ name: '' })
   const [rubricFor, setRubricFor] = useState<Criterion | null>(null)
   const list = m.criteria.filter((c) => c.thesis_type === type)
-  const sum = list.reduce((a, c) => a + Number(c.max_score), 0)
   // Сервертэй ижил (criteria_type): шалгуургүй төрөл хамгийн олон шалгууртай төрлийн шалгуураар үнэлэгдэнэ
   const counts = m.criteria.reduce<Record<string, number>>((a, c) => ({ ...a, [c.thesis_type]: (a[c.thesis_type] ?? 0) + 1 }), {})
   const base = Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0]
   const baseName = types.data?.thesis_types.find((t) => t.code === base)?.name
 
   async function add() {
-    const ok = await run('add', () => post(`/milestones/${m.id}/criteria`, { thesis_type: type, name: form.name, max_score: Number(form.max_score), sort_order: (list.at(-1)?.sort_order ?? 0) + 1 }), 'Шалгуур нэмэгдлээ.')
+    const ok = await run('add', () => post(`/milestones/${m.id}/criteria`, { thesis_type: type, name: form.name, sort_order: (list.at(-1)?.sort_order ?? 0) + 1 }), 'Шалгуур нэмэгдлээ.')
     if (ok) {
-      setForm({ name: '', max_score: form.max_score })
+      setForm({ name: '' })
       reload()
     }
   }
@@ -70,7 +70,7 @@ function CriteriaCard({ m, reload }: { m: Milestone; reload: () => void }) {
     <Card>
       <CardHeader
         title="Шалгуур (дипломын төрөл тус бүр)"
-        description="Үнэлэгч төслийн төрлийн шалгуураар үнэлнэ. Оноо = үнэлэгчдийн хувийн дундаж × үе шатын дээд оноо."
+        description="Шалгуур бүрийг 0–4 оноогоор үнэлнэ (тогтмол). Дундаж нь оюутанд 10 оноонд хөрвөж харагдана."
         actions={
           <Select value={type} onChange={(e) => setType(e.target.value)} className="w-64" aria-label="Дипломын төрөл">
             <option value="">Төрөл сонгох…</option>
@@ -83,13 +83,13 @@ function CriteriaCard({ m, reload }: { m: Milestone; reload: () => void }) {
           {list.length === 0 && baseName && <CardBody><Notice tone="amber">Энэ төрөлд шалгуур тохируулаагүй тул энэ төрлийн төслүүд «{baseName}»-ийн шалгуураар үнэлэгдэнэ. Тусдаа шалгуур хэрэгтэй бол доор нэмнэ үү.</Notice></CardBody>}
           {list.length > 0 && (
             <Table>
-              <thead><tr><Th>#</Th><Th>Шалгуур</Th><Th className="text-right">Дээд оноо</Th><Th>Рубрик</Th><Th /></tr></thead>
+              <thead><tr><Th>#</Th><Th>Шалгуур</Th><Th className="text-right">Оноо</Th><Th>Рубрик</Th><Th /></tr></thead>
               <tbody>
                 {list.map((c) => (
                   <tr key={c.id}>
                     <Td className="tabular">{c.sort_order}</Td>
                     <Td><Input defaultValue={c.name} onBlur={(e) => rename(c, e.target.value)} aria-label="Шалгуурын нэр" /></Td>
-                    <Td className="text-right tabular">{formatScore(c.max_score)}</Td>
+                    <Td className="text-right tabular">0–4</Td>
                     <Td><Button variant="ghost" size="sm" onClick={() => setRubricFor(c)}>{c.rubric.length ? `${c.rubric.length} түвшин` : 'Нэмэх'}</Button></Td>
                     <Td className="text-right"><Button variant="ghost" size="sm" loading={busy === `d${c.id}`} icon={<Trash2 className="size-4" />} onClick={() => remove(c)} aria-label="Устгах" /></Td>
                   </tr>
@@ -99,9 +99,7 @@ function CriteriaCard({ m, reload }: { m: Milestone; reload: () => void }) {
           )}
           <CardBody className="flex flex-wrap items-end gap-2">
             <Field label="Шинэ шалгуур" error={fields.name} className="min-w-64 flex-1">{(id) => <Input id={id} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />}</Field>
-            <Field label="Дээд оноо" error={fields.max_score} className="w-28">{(id) => <Input id={id} type="number" value={form.max_score} onChange={(e) => setForm({ ...form, max_score: e.target.value })} />}</Field>
             <Button variant="secondary" icon={<Plus className="size-4" />} loading={busy === 'add'} disabled={!form.name.trim()} onClick={add}>Нэмэх</Button>
-            <p className="w-full text-xs text-slate-500">Энэ төрлийн шалгуурын нийт дээд оноо: {formatScore(sum)}</p>
           </CardBody>
         </>
       )}
@@ -112,31 +110,29 @@ function CriteriaCard({ m, reload }: { m: Milestone; reload: () => void }) {
 
 function RubricDialog({ c, onClose, onSaved }: { c: Criterion; onClose: () => void; onSaved: () => void }) {
   const { run, busy } = useAction()
-  const [levels, setLevels] = useState(c.rubric.length ? c.rubric.map((r) => ({ label: r.label, min_score: String(r.min_score), max_score: String(r.max_score), description: r.description })) : [
-    { label: 'Маш сайн', min_score: '', max_score: '', description: '' },
-    { label: 'Сайн', min_score: '', max_score: '', description: '' },
-    { label: 'Дунд', min_score: '', max_score: '', description: '' },
-    { label: 'Хангалтгүй', min_score: '', max_score: '', description: '' },
-  ])
-  const setL = (i: number, k: keyof (typeof levels)[number], v: string) => setLevels(levels.map((l, j) => (j === i ? { ...l, [k]: v } : l)))
+  const [levels, setLevels] = useState(() =>
+    LEVELS.map((level) => {
+      const rows = c.rubric.filter((r) => rubricLevel(r, c.max_score) === level)
+      // Хуучин рубрикийн хоёр муж нэг оноонд таарвал тайлбарыг нь нийлүүлнэ
+      return { level, label: rows[0]?.label ?? LEVEL_LABEL[level], description: rows.map((r) => r.description).filter(Boolean).join('; ') }
+    }),
+  )
+  const setL = (level: number, k: 'label' | 'description', v: string) => setLevels(levels.map((l) => (l.level === level ? { ...l, [k]: v } : l)))
   async function save() {
-    const body = { levels: levels.filter((l) => l.label.trim()).map((l) => ({ ...l, min_score: Number(l.min_score), max_score: Number(l.max_score) })) }
+    const body = { levels: levels.map((l) => ({ label: l.label, description: l.description, min_score: toScore(l.level, c.max_score), max_score: toScore(l.level, c.max_score) })) }
     const ok = await run('rubric', () => put(`/milestones/criteria/${c.id}/rubric`, body), 'Рубрик хадгалагдлаа.')
     if (ok) onSaved()
   }
   return (
-    <Dialog open onClose={onClose} size="lg" title={`Рубрик: ${c.name}`} description={`Дээд оноо ${formatScore(c.max_score)}. Хоосон нэртэй мөр хадгалагдахгүй.`} footer={<Button loading={busy === 'rubric'} onClick={save}>Хадгалах</Button>}>
+    <Dialog open onClose={onClose} size="lg" title={`Рубрик: ${c.name}`} description="Оноо 0–4 тогтмол. Оноо бүрийн нэр, шаардлагыг тохируулна; үнэлэгчид ингэж харагдана." footer={<Button loading={busy === 'rubric'} disabled={levels.some((l) => !l.label.trim())} onClick={save}>Хадгалах</Button>}>
       <div className="space-y-3">
-        {levels.map((l, i) => (
-          <div key={i} className="grid gap-2 sm:grid-cols-[1fr_80px_80px_2fr_auto]">
-            <Input value={l.label} onChange={(e) => setL(i, 'label', e.target.value)} aria-label="Түвшин" />
-            <Input type="number" value={l.min_score} onChange={(e) => setL(i, 'min_score', e.target.value)} aria-label="Доод" placeholder="доод" />
-            <Input type="number" value={l.max_score} onChange={(e) => setL(i, 'max_score', e.target.value)} aria-label="Дээд" placeholder="дээд" />
-            <Input value={l.description} onChange={(e) => setL(i, 'description', e.target.value)} aria-label="Тайлбар" placeholder="тайлбар" />
-            <Button variant="ghost" size="sm" icon={<Trash2 className="size-4" />} onClick={() => setLevels(levels.filter((_, j) => j !== i))} aria-label="Хасах" />
+        {levels.map((l) => (
+          <div key={l.level} className="grid items-center gap-2 sm:grid-cols-[32px_1fr_2fr]">
+            <span className="text-center font-semibold tabular">{l.level}</span>
+            <Input value={l.label} maxLength={50} onChange={(e) => setL(l.level, 'label', e.target.value)} aria-label={`${l.level} онооны нэр`} />
+            <Input value={l.description} maxLength={1000} onChange={(e) => setL(l.level, 'description', e.target.value)} aria-label={`${l.level} онооны шаардлага`} placeholder="шаардлага" />
           </div>
         ))}
-        <Button variant="secondary" size="sm" icon={<Plus className="size-4" />} onClick={() => setLevels([...levels, { label: '', min_score: '', max_score: '', description: '' }])}>Түвшин нэмэх</Button>
       </div>
     </Dialog>
   )

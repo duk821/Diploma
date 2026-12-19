@@ -55,6 +55,11 @@ export function shortName(full: string): string {
   return `${initial}.${last}`
 }
 
+/** Оюутанд харагдах 10 онооны дүн: 0–4 онооны дундажийг 10 руу хөрвүүлнэ. Оноогүй бол null. */
+export function toTen(points: number | string | null | undefined, max: number | string | null | undefined) {
+  return points == null || points === '' || !Number(max) ? null : Math.round((Number(points) / Number(max)) * 1000) / 100
+}
+
 /** Онооны өнгө: ≥80% ногоон, 60–80% шар, <60% улаан. */
 export function scoreColor(points: number | string | null | undefined, max: number | string | null | undefined) {
   if (points == null || points === '' || !Number(max)) return ''

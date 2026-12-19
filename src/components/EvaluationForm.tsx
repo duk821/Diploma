@@ -7,8 +7,8 @@ import { RECORD_STATUS } from '@/lib/labels'
 import type { EvaluationForm } from '@/lib/types'
 import { useAction } from '@/lib/useAction'
 import { useAsync } from '@/lib/useAsync'
-import { LEVEL_LABEL, LevelPicker, toLevel, toScore, weightedLevel } from './RubricLevel'
-import { formatScore } from '@/lib/utils'
+import { levelLabel, LevelPicker, MAX_LEVEL, rubricLevel, toLevel, toScore, weightedLevel } from './RubricLevel'
+import { formatScore, toTen } from '@/lib/utils'
 
 /** Шалгуур бүрийн оноо + санал. load/save-ийг дамжуулснаар өөрийн үнэлгээ ба гадны гишүүний (НБ) үнэлгээнд хоёуланд нь ашиглана. */
 export function EvaluationFormView({ load, save: saveFn, deps, onSaved, embedded = false, lockedNote = 'Илгээсэн үнэлгээ. Засах бол нарийн бичигт хандана уу.' }: {
@@ -81,19 +81,19 @@ export function EvaluationFormView({ load, save: saveFn, deps, onSaved, embedded
         <div className="space-y-4">
           {f.criteria.map((c, i) => (
             <Card key={c.id}>
-              <CardHeader title={`${i + 1}. ${c.name}`} description={`Жин ${formatScore(c.max_score)} · 1–5 түвшнээр үнэлнэ`} />
+              <CardHeader title={`${i + 1}. ${c.name}`} description="0–4 оноогоор үнэлнэ" />
               <CardBody className="grid gap-4 md:grid-cols-[220px_1fr]">
                 <div>
-                  <p className="mb-1.5 text-sm font-semibold text-heading">Түвшин</p>
-                  <LevelPicker label={c.name} disabled={locked} value={scores[c.id]?.score ?? ''} onChange={(v) => setScores({ ...scores, [c.id]: { ...scores[c.id], score: v } })} />
-                  {scores[c.id]?.score && <p className="mt-1 text-xs text-slate-500">{LEVEL_LABEL[Number(scores[c.id].score)]}</p>}
+                  <p className="mb-1.5 text-sm font-semibold text-heading">Оноо</p>
+                  <LevelPicker label={c.name} rubric={c.rubric} max={c.max_score} disabled={locked} value={scores[c.id]?.score ?? ''} onChange={(v) => setScores({ ...scores, [c.id]: { ...scores[c.id], score: v } })} />
+                  {scores[c.id]?.score && <p className="mt-1 text-xs text-slate-500">{levelLabel(Number(scores[c.id].score), c.rubric, c.max_score)}</p>}
                 </div>
                 <div className="space-y-3">
                   {c.rubric.length > 0 && (
                     <ul className="grid gap-2 text-xs sm:grid-cols-2">
                       {c.rubric.map((r) => (
                         <li key={r.id} className="rounded border border-slate-200 px-2 py-1.5">
-                          <span className="font-medium">{r.label}</span> ({formatScore(r.min_score)}–{formatScore(r.max_score)}){r.description && `: ${r.description}`}
+                          <span className="font-medium">{rubricLevel(r, c.max_score)} · {r.label}</span>{r.description && `: ${r.description}`}
                         </li>
                       ))}
                     </ul>
@@ -112,7 +112,7 @@ export function EvaluationFormView({ load, save: saveFn, deps, onSaved, embedded
               </Field>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm">
-                  Жинлэсэн дундаж оноо <span className="font-semibold tabular">{avg ?? '—'}</span> / 5 · {filled.length}/{f.criteria.length} шалгуур
+                  Жинлэсэн дундаж оноо <span className="font-semibold tabular">{avg ?? '—'}</span> / {MAX_LEVEL} (10 онооноос {formatScore(toTen(avg, MAX_LEVEL))}) · {filled.length}/{f.criteria.length} шалгуур
                 </p>
                 {!locked && (
                   <div className="flex gap-2">

@@ -12,7 +12,7 @@ import { get, put } from '@/lib/api'
 import { RECORD_STATUS } from '@/lib/labels'
 import type { AssignmentMilestone, Assignments, Board, BoardRow, EvaluationForm } from '@/lib/types'
 import { useAsync } from '@/lib/useAsync'
-import { cn, formatScore, scoreColor, TIME_ZONE } from '@/lib/utils'
+import { cn, formatScore, scoreColor, TIME_ZONE, toTen } from '@/lib/utils'
 
 /** УБ цагаар өнөөдрөөс хугацаа хүртэлх хоног (R1). Сөрөг = хэтэрсэн. */
 function daysLeft(due: string | null) {
@@ -79,10 +79,10 @@ export default function AssignmentsPage() {
               <section key={m.id} className="panel shadow-lift">
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-line px-5 py-4">
                   <p className="min-w-0 flex-1 text-[15px] font-bold text-heading">{m.name}</p>
-                  <div className="w-14 text-right leading-tight" title={`Дээд оноо ${formatScore(m.max_score)}`}>
+                  <div className="w-14 text-right leading-tight" title={student ? '10 онооноос' : `Дээд оноо ${formatScore(m.max_score)}`}>
                     <p className={cn('text-base font-bold text-navy-900 tabular', student && scoreColor(m.points, m.max_score))}>
-                      {student && m.points != null ? formatScore(m.points) : '—'}
-                      <span className="text-xs font-normal text-slate-400">/{formatScore(m.max_score)}</span>
+                      {student ? formatScore(toTen(m.points, m.max_score)) : '—'}
+                      <span className="text-xs font-normal text-slate-400">/{student ? 10 : formatScore(m.max_score)}</span>
                     </p>
                     <p className="text-[10px] text-slate-500">оноо</p>
                   </div>

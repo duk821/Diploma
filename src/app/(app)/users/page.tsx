@@ -64,7 +64,7 @@ function Users() {
 
   return (
     <>
-      <PageHeader title="Хэрэглэгчид" description="Багш, ажилтны бүртгэл. Оюутан @ufe.edu.mn хаягаар өөрөө бүртгүүлнэ." actions={<><ImportButton onDone={s.reload} /><Button icon={<Plus className="size-4" />} onClick={() => open('new')}>Хэрэглэгч нэмэх</Button></>} />
+      <PageHeader title="Хэрэглэгчид" description="Багш, ажилтны бүртгэл. Оюутан, багш @ufe.edu.mn хаягаар өөрөө бүртгүүлнэ; багшийн бүртгэлийг «Нээх» дарж идэвхжүүлнэ." actions={<><ImportButton onDone={s.reload} /><Button icon={<Plus className="size-4" />} onClick={() => open('new')}>Хэрэглэгч нэмэх</Button></>} />
       <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_220px]">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-3 size-4 text-slate-400" />

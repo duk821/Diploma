@@ -8,7 +8,7 @@ import { DECISION_LABEL, PROJECT_STATUS, RECORD_STATUS } from '@/lib/labels'
 import type { AiEngine, Decision, ProjectDetail, ProjectEvaluation, ProtocolNote, Submission, SubmissionComment, User } from '@/lib/types'
 import { useAction } from '@/lib/useAction'
 import { useAsync } from '@/lib/useAsync'
-import { formatDate, formatDateTime, formatScore } from '@/lib/utils'
+import { formatDate, formatDateTime, formatScore, toTen } from '@/lib/utils'
 import { isSecretary, useUser } from './auth'
 import { AiReport } from './AiReport'
 import { DefenseCards } from './DefenseCards'
@@ -486,9 +486,9 @@ function ScoresCard({ detail, compact }: { detail: ProjectDetail; compact?: bool
       <CardBody className="space-y-3">
         {detail.milestone_scores.map((m) => (
           <div key={m.milestone_id} className="flex items-center gap-4 text-sm">
-            <span className="w-48 shrink-0">{m.name}</span>
+            <span className="w-48 shrink-0">{m.name}<span className="block text-xs text-slate-500">дүнд {m.points == null ? '—' : formatScore(m.points)} / {formatScore(m.max_score)}</span></span>
             <ProgressBar className="h-2" value={Number(m.points ?? 0)} max={Number(m.max_score)} tone="green" />
-            <span className="w-24 shrink-0 text-right tabular"><b>{m.points == null ? '—' : formatScore(m.points)}</b> / {formatScore(m.max_score)}</span>
+            <span className="w-24 shrink-0 text-right tabular"><b>{formatScore(toTen(m.points, m.max_score))}</b> / 10</span>
           </div>
         ))}
         <div className="flex items-center justify-between border-t border-line pt-3">
@@ -548,7 +548,7 @@ export function EvaluationsCard({ projectId }: { projectId: number }) {
                 <p>
                   <span className="font-medium">{e.milestone_name}</span> · {e.evaluator_name} ·{' '}
                   <Badge tone={RECORD_STATUS[e.status].tone}>{RECORD_STATUS[e.status].label}</Badge>
-                  {e.total != null && <span className="ml-2 tabular">{formatScore(e.total)} / {formatScore(e.max_total)}</span>}
+                  {e.total != null && <span className="ml-2 tabular">{formatScore(toTen(e.total, e.max_total))} / 10</span>}
                   {isSecretary(user) && e.status === 'submitted' && (
                     <Button variant="ghost" size="sm" className="ml-2" loading={busy === `re${e.id}`} onClick={() => reopen(e.id)}>Засварт нээх</Button>
                   )}
