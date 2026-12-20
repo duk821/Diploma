@@ -168,7 +168,7 @@ function SubTabs({ pathname, role }: { pathname: string; role: Role }) {
     <nav aria-label={group.label} className="mb-6 inline-flex max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1.5 shadow-[0_1px_3px_rgb(0_0_0/0.08)]">
       {tabs.map((t) => (
         <Link key={t.href} href={t.href} aria-current={pathname === t.href ? 'page' : undefined}
-          className={cn('inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-all', pathname === t.href ? 'bg-navy-950 text-white shadow-sm' : 'text-slate-500 hover:text-navy-950')}>
+          className={cn('inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-all', pathname === t.href ? 'btn-primary text-white' : 'text-slate-500 hover:text-navy-950')}>
           <t.icon className="size-4" />{t.label}
         </Link>
       ))}

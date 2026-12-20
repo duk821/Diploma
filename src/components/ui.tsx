@@ -230,10 +230,10 @@ export function Tabs<T extends string>({ value, onChange, items, label }: { valu
             type="button"
             aria-selected={on}
             onClick={() => onChange(it.value)}
-            className={cn('inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-all', on ? 'bg-navy-950 text-white shadow-sm' : 'text-slate-500 hover:text-navy-950')}
+            className={cn('inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-all', on ? 'btn-primary text-white' : 'text-slate-500 hover:text-navy-950')}
           >
             {it.label}
-            {it.count !== undefined && <span className={cn('rounded-full px-1.5 text-[11px] tabular', on ? 'bg-brand-50 text-brand-700' : 'bg-slate-900/[0.06]')}>{it.count}</span>}
+            {it.count !== undefined && <span className={cn('rounded-full px-1.5 text-[11px] tabular', on ? 'bg-white/20 text-white' : 'bg-slate-900/[0.06]')}>{it.count}</span>}
           </button>
         )
       })}
