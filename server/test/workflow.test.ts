@@ -1112,6 +1112,27 @@ describe('P8 үзлэг, хамгаалалтын бэлтгэл (logic.docx 4.8
     expect(back.body).toMatchObject({ postponed: false, defense: { suspended_at: null } })
   })
 
+  test('үзлэгийн хаалт: I үзлэгт босгоос (60%) доош авбал дараагийн бүх шат түгжигдэнэ; босгод хүрвэл нээгдэнэ', async () => {
+    const rollback = new Error('rollback')
+    const run = c.db.tx({ userId: c.ids.sec, role: 'secretary' }, async (q) => {
+      await q.query(`update project_defense set pre_defense_result = null where project_id = $1`, [pS1])
+      await q.query(`delete from evaluations where project_id = $1 and milestone_id <> $2`, [pS1, ms.insp1])
+      const setPct = (pct: number) => q.query(
+        `update evaluation_scores s set score = cr.max_score * $2::numeric from criteria cr, evaluations e
+          where cr.id = s.criterion_id and e.id = s.evaluation_id and e.project_id = $1`, [pS1, pct])
+      const locked = async () => (await q.query<{ code: string }>(
+        `select code::text from milestones m where id = any($2::bigint[]) and project_stage_locked($1, id) order by sort_order`,
+        [pS1, [ms.insp1, ms.insp2, ms.insp3, ms.pre_defense, ms.final_defense]])).rows.map((r) => r.code)
+      await setPct(0.6)
+      expect(await locked()).toEqual([])
+      await setPct(0.5)
+      expect(await locked()).toEqual(['insp2', 'insp3', 'pre_defense', 'final_defense'])
+      await expect(q.query(`insert into evaluations (project_id, milestone_id, evaluator_id) values ($1, $2, $3)`, [pS1, ms.insp3, c.ids.head])).rejects.toThrow(/Өмнөх үзлэгт тэнцээгүй/)
+      throw rollback
+    })
+    await expect(run).rejects.toBe(rollback)
+  })
+
   test('хуваарь: нэг өрөөнд цаг давхцахыг хориглоно (409)', async () => {
     const base = { project_id: pTeam, starts_at: '2025-11-07T09:10:00+08:00', ends_at: '2025-11-07T09:30:00+08:00' }
     const clash = await as('sec').put(`/api/milestones/${ms.insp1}/schedule`, { ...base, room: ' 301 ' })
