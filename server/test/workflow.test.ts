@@ -998,6 +998,7 @@ describe('P8 үзлэг, хамгаалалтын бэлтгэл (logic.docx 4.8
     expect(other.find((r) => r.project_id === pS1)).toMatchObject({ as_advisor: false, can_evaluate: true })
     expect((await as('t3').get(`/api/projects/${pS1}/milestones/${ms.insp1}/evaluation`)).status).toBe(200)
     expect((await as('t3').put(`/api/projects/${pS1}/milestones/${ms.insp1}/evaluation`, { feedback: '', scores: [] })).status).toBe(200) // trigger зөвшөөрнө
+    expect((await as('sec').put(`/api/projects/${pS1}/milestones/${ms.insp1}/evaluation`, { feedback: '', scores: [] })).status).toBe(200) // нарийн бичиг ч багш
   })
 
   test('илгээлтийн сэтгэгдэл: гишүүн ба багш; хамааралгүй оюутан 403', async () => {

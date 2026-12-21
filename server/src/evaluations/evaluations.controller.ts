@@ -30,7 +30,7 @@ const ELIGIBLE = `
     or exists (select 1 from committee_members c where c.milestone_id = m.id and c.user_id = $uid))`
 const eligible = (uid: string, role: string) => ELIGIBLE.replaceAll('$uid', uid).replaceAll('$role', role)
 /** Тухайн үзлэгт материал илгээсэн төслийг ямар ч багш үнэлж болно (trigger-тэй ижил). Миний ажлын жагсаалтад орохгүй. */
-export const OPEN_EVAL = `($role in ('advisor', 'reviewer') and exists (select 1 from submissions s where s.project_id = p.id and s.milestone_id = m.id))`
+export const OPEN_EVAL = `($role in ('advisor', 'reviewer', 'secretary') and exists (select 1 from submissions s where s.project_id = p.id and s.milestone_id = m.id))`
 
 @Controller()
 export class EvaluationsController {
