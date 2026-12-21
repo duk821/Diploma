@@ -1,6 +1,7 @@
 // Дүнгийн нэгтгэл (logic.docx 4.12, 5.3, 5.4). Тооцоо v_student_grades-д, түгжээ DB trigger-т (assert_grades_open).
 // Алхам: open → checked (нарийн бичиг «Тулгаж шалгасан») → approved (эрхлэгч «Батлах») → reopen (эрхлэгч, шалтгаантай) → open.
-import { Body, Controller, Get, Header, HttpCode, Inject, Post, Put, Query, StreamableFile } from '@nestjs/common'
+import { Body, Controller, Get, Header, HttpCode, Inject, Post, Put, Query, Res, StreamableFile } from '@nestjs/common'
+import type { Response } from 'express'
 import ExcelJS from 'exceljs'
 import { z } from 'zod'
 import { DATABASE } from '../di.js'
@@ -8,6 +9,8 @@ import type { Database, Queryable } from '../db/database.js'
 import { badRequest } from '../common/errors.js'
 import { activeYearId } from '../common/access.js'
 import { toCsv } from '../common/csv.js'
+import { attachment } from '../common/docx.js'
+import { progressWorkbook } from '../reports/grades-xlsx.js'
 import { notify } from '../notify/notify.js'
 import { asUser, CurrentUser, Roles, type AuthUser } from '../auth/auth.guard.js'
 
@@ -83,12 +86,14 @@ export class GradebookController {
 
   @Get('progress.xlsx')
   @Roles('head', 'secretary', 'advisor', 'reviewer')
-  @Header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-  @Header('Content-Disposition', 'attachment; filename="progress.xlsx"')
-  async progressXlsx(@CurrentUser() user: AuthUser, @Query() raw: unknown) {
-    const wb = new ExcelJS.Workbook()
-    addSheet(wb, 'Явцын үнэлгээ', progressTable(await this.get(user, raw)))
-    return new StreamableFile(Buffer.from(await wb.xlsx.writeBuffer()))
+  async progressXlsx(@CurrentUser() user: AuthUser, @Query() raw: unknown, @Res({ passthrough: true }) res: Response) {
+    const f = yearQuery.parse(raw)
+    return asUser(this.db, user, async (q) => {
+      const { name, buffer } = await progressWorkbook(q, f.year_id ?? (await activeYearId(q)))
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      res.setHeader('Content-Disposition', attachment(`МСМТ Дипломын явцын үнэлгээ ${name}.xlsx`, 'progress.xlsx'))
+      return new StreamableFile(buffer)
+    })
   }
 
   /** Үнэлэгч тус бүрийн нийт оноо (зөвхөн илгээсэн үнэлгээ). */

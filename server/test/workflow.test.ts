@@ -785,7 +785,18 @@ describe('P7 дүнгийн нэгтгэл (logic.docx 4.12, 5.3, 5.4): тулг
     const pr = await as('t1').get('/api/gradebook/progress')
     expect(pr.status).toBe(200)
     expect(pr.body.table[0].some((h: string) => h.startsWith('Эцсийн'))).toBe(false)
-    expect((await as('t1').get('/api/gradebook/progress.xlsx')).status).toBe(200)
+    const px = await as('t1').get('/api/gradebook/progress.xlsx').buffer(true).parse((res, cb) => {
+      const chunks: Buffer[] = []
+      res.on('data', (c: Buffer) => chunks.push(c))
+      res.on('end', () => cb(null, Buffer.concat(chunks)))
+    })
+    expect(px.status).toBe(200)
+    const ExcelJS = (await import('exceljs')).default
+    const pwb = new ExcelJS.Workbook()
+    await pwb.xlsx.load(px.body)
+    const pws = pwb.getWorksheet('Явцын үнэлгээ')!
+    expect(String(pws.getCell(1, 1).value)).toContain('явцын үнэлгээ')
+    expect((pws.getRow(3).values as unknown[]).slice(1, 3)).toEqual(['№', 'Код'])
     const g = await as('head').get('/api/gradebook')
     expect(g.status).toBe(200)
     expect(g.body.year.grade_status).toBe('open')
