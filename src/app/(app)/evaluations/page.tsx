@@ -2,12 +2,12 @@
 
 // Үзлэг, даалгавар (design.html pg-assignments; logic.docx 4.9): үзлэгүүдийн timeline, дэлгэхэд хуудаснаас гаралгүй ажиллана.
 import { useState } from 'react'
-import { Search, X } from 'lucide-react'
+import { FileSpreadsheet, Search, X } from 'lucide-react'
 import { isSecretary, useUser } from '@/components/auth'
 import { EvaluationFormView } from '@/components/EvaluationForm'
 import { ExternalScores } from '@/components/ExternalScores'
 import { SubmissionsCard } from '@/components/ProjectView'
-import { Badge, Dialog, EmptyState, ErrorState, Input, LoadingState, Notice, PageHeader } from '@/components/ui'
+import { Badge, buttonClass, Dialog, EmptyState, ErrorState, Input, LoadingState, Notice, PageHeader } from '@/components/ui'
 import { get, put } from '@/lib/api'
 import { RECORD_STATUS } from '@/lib/labels'
 import type { AssignmentMilestone, Assignments, Board, BoardRow, EvaluationForm } from '@/lib/types'
@@ -40,7 +40,10 @@ export default function AssignmentsPage() {
 
   return (
     <>
-      <PageHeader title="Явцын үзлэг" />
+      <PageHeader
+        title="Явцын үзлэг"
+        actions={!student && <a href="/api/gradebook/progress.xlsx" className={buttonClass('success')}><FileSpreadsheet className="size-4" aria-hidden />Явцын үнэлгээ (.xlsx)</a>}
+      />
       {milestones.length === 0 ? (
         <EmptyState title="Үзлэг тохируулаагүй байна" description="Нарийн бичиг Үзлэгийн тохиргооноос үзлэгүүдийг үүсгэнэ." />
       ) : (

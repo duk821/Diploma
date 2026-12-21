@@ -74,6 +74,23 @@ export class GradebookController {
     return asUser(this.db, user, async (q) => this.load(q, f.year_id ?? (await activeYearId(q))))
   }
 
+  /** Явцын үнэлгээний тайлан: эцсийн хамгаалалтаас бусад үе шатын оноо. Багш нар ч харж, татна. */
+  @Get('progress')
+  @Roles('head', 'secretary', 'advisor', 'reviewer')
+  async progress(@CurrentUser() user: AuthUser, @Query() raw: unknown) {
+    return { table: progressTable(await this.get(user, raw)) }
+  }
+
+  @Get('progress.xlsx')
+  @Roles('head', 'secretary', 'advisor', 'reviewer')
+  @Header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+  @Header('Content-Disposition', 'attachment; filename="progress.xlsx"')
+  async progressXlsx(@CurrentUser() user: AuthUser, @Query() raw: unknown) {
+    const wb = new ExcelJS.Workbook()
+    addSheet(wb, 'Явцын үнэлгээ', progressTable(await this.get(user, raw)))
+    return new StreamableFile(Buffer.from(await wb.xlsx.writeBuffer()))
+  }
+
   /** Үнэлэгч тус бүрийн нийт оноо (зөвхөн илгээсэн үнэлгээ). */
   @Get('detail')
   async detail(@CurrentUser() user: AuthUser, @Query() raw: unknown) {
@@ -383,6 +400,18 @@ export function summaryTable(g: Gradebook): unknown[][] {
       r.letter,
       gradeNote(r),
     ]),
+  ]
+}
+
+export function progressTable(g: Gradebook): unknown[][] {
+  const ms = g.milestones.filter((m) => m.code !== 'final_defense')
+  const max = ms.reduce((a, m) => a + Number(m.max_score), 0)
+  return [
+    ['Код', 'Оюутан', 'Сэдэв', 'Ментор багш', ...ms.map((m) => `${m.name} (${m.max_score})`), `Нийт (${max})`],
+    ...g.rows.map((r) => {
+      const pts = ms.map((m) => r.scores.find((s) => s.milestone_id === m.id)?.points ?? null)
+      return [r.student_code, r.full_name, r.title, r.advisor_name, ...pts, Math.round(pts.reduce<number>((a, p) => a + Number(p ?? 0), 0) * 100) / 100]
+    }),
   ]
 }
 

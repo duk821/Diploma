@@ -13,8 +13,8 @@ const BORDER: Partial<ExcelJS.Borders> = {
 
 export async function gradesWorkbook(q: Queryable, yearId: number) {
   const g = await loadGradebook(q, yearId)
-  // Шүүмжийн оноо (review) ч нийт дүнд ордог тул бүх үе шат багана болно
-  const cols = g
+  // Эцсийн тайлан: зөвхөн эцсийн хамгаалалтын оноо + эцсийн дүн; бусад үе шат «Явцын үнэлгээ» тайланд
+  const cols = { ...g, milestones: g.milestones.filter((m) => m.code === 'final_defense') }
   const [header, ...rows] = summaryTable(cols)
   const wb = new ExcelJS.Workbook()
   wb.creator = 'ДТЯУС'

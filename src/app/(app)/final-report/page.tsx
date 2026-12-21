@@ -40,7 +40,7 @@ interface Report {
   workload: WorkloadRow[]
   warnings: string[]
 }
-type Tab = 'report' | 'rubric' | 'grades' | 'workload'
+type Tab = 'report' | 'rubric' | 'progress' | 'grades' | 'workload'
 
 // Тэнхимийн загварын баганууд (Diploma_Цагийн-тооцоо.xlsx)
 const WL: [WorkloadKey, string][] = [
@@ -67,7 +67,7 @@ function Report() {
   // ?tab=workload гэх мэт холбоосоор шууд нээнэ
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get('tab')
-    if (t === 'workload' || t === 'grades' || t === 'rubric') setTab(t)
+    if (t === 'workload' || t === 'grades' || t === 'rubric' || t === 'progress') setTab(t)
   }, [])
   if (s.loading && !s.data) return <LoadingState />
   if (s.error || !s.data) return <ErrorState error={s.error} onRetry={s.reload} />
@@ -75,7 +75,8 @@ function Report() {
   const download = {
     report: { href: '/api/final-report/report.docx', label: 'Тайлан (.docx)', icon: <FileText className="size-4" aria-hidden />, tone: 'secondary' as const },
     workload: { href: '/api/final-report/workload.xlsx', label: 'Цагийн тооцоо (.xlsx)', icon: <FileSpreadsheet className="size-4" aria-hidden />, tone: 'success' as const },
-    grades: { href: '/api/final-report/grades.xlsx', label: 'Дүнгийн тайлан (.xlsx)', icon: <FileSpreadsheet className="size-4" aria-hidden />, tone: 'success' as const },
+    progress: { href: '/api/gradebook/progress.xlsx', label: 'Явцын үнэлгээ (.xlsx)', icon: <FileSpreadsheet className="size-4" aria-hidden />, tone: 'success' as const },
+    grades: { href: '/api/final-report/grades.xlsx', label: 'Эцсийн дүн (.xlsx)', icon: <FileSpreadsheet className="size-4" aria-hidden />, tone: 'success' as const },
     rubric: null,
   }[tab]
   return (
@@ -93,7 +94,8 @@ function Report() {
           items={[
             { value: 'report', label: 'Ерөнхий тайлан' },
             { value: 'rubric', label: 'СҮД-ийн шинжилгээ' },
-            { value: 'grades', label: 'Дүн', count: d.grades.length },
+            { value: 'progress', label: 'Явцын үнэлгээ' },
+            { value: 'grades', label: 'Эцсийн дүн', count: d.grades.length },
             { value: 'workload', label: 'Цагийн тооцоо', count: d.workload.length },
           ]}
         />
@@ -101,6 +103,7 @@ function Report() {
       </div>
       {tab === 'report' && <ReportTab d={d} canWrite={canWrite} onSaved={s.setData} />}
       {tab === 'workload' && <WorkloadTab key={JSON.stringify(d.workload.map((w) => [w.user_id, w.edited, w.cells]))} d={d} canWrite={canWrite} onSaved={s.setData} />}
+      {tab === 'progress' && <ProgressTab />}
       {tab === 'grades' && <GradesTab d={d} />}
       {tab === 'rubric' && <RubricTab />}
     </>
@@ -327,6 +330,32 @@ function WorkloadTab({ d, canWrite, onSaved }: { d: Report; canWrite: boolean; o
   )
 }
 
+// ---------------------------------------------------------------- Явцын үнэлгээ (эцсийн хамгаалалтаас бусад үе шат)
+function ProgressTab() {
+  const s = useAsync(() => get<{ table: (string | number | null)[][] }>('/gradebook/progress'))
+  if (s.loading && !s.data) return <LoadingState />
+  if (s.error || !s.data) return <ErrorState error={s.error} onRetry={s.reload} />
+  const [head, ...rows] = s.data.table
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader title="Явцын үнэлгээ" description="Үзлэг, урьдчилсан хамгаалалт, шүүмжийн оноо (үнэлэгчдийн дундаж)" />
+      {!rows.length ? <EmptyState title="Оюутан алга" /> : (
+        <Table>
+          <thead><tr><Th className="w-10">№</Th>{head.map((h, i) => <Th key={i} className={cn(i > 3 && 'text-right')}>{h}</Th>)}</tr></thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={i}>
+                <Td className="tabular text-slate-500">{i + 1}</Td>
+                {r.map((c, j) => <Td key={j} className={cn(j > 3 && 'text-right tabular', j === r.length - 1 && 'font-semibold')}>{c ?? '—'}</Td>)}
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
+    </Card>
+  )
+}
+
 // ---------------------------------------------------------------- Дүн
 function GradesTab({ d }: { d: Report }) {
   const graded = d.grades.filter((g) => g.points != null)
@@ -340,7 +369,7 @@ function GradesTab({ d }: { d: Report }) {
         <Metric label="Тархалт" value={<span className="text-lg">{letters.map(([l, c]) => `${l} ${c}`).join(' · ')}</span>} />
       </div>
       <Card className="overflow-hidden">
-        <CardHeader title="Эцсийн дүн" description="Үзлэг, шүүмж, хамгаалалтын үнэлгээнээс автоматаар" />
+        <CardHeader title="Эцсийн дүн" description="Бүх үе шатын жинлэсэн нийлбэр; эцсийн хамгаалалт үнэлэгдсэний дараа гарна" />
         {!d.grades.length ? <EmptyState title="Дүн алга" /> : (
           <Table>
             <thead><tr><Th className="w-10">№</Th><Th>Код</Th><Th>Овог</Th><Th>Нэр</Th><Th className="text-right">Оноо</Th><Th className="text-right">Үнэлгээ</Th></tr></thead>

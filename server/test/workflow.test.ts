@@ -780,6 +780,12 @@ describe('P7 дүнгийн нэгтгэл (logic.docx 4.12, 5.3, 5.4): тулг
 
   test('зөвхөн эрхлэгч, нарийн бичиг; оюутан тус бүр мөр, дутуу үе шаттай бол эцсийн дүн гарахгүй', async () => {
     for (const k of ['t1', 's1', 'rev']) expect((await as(k).get('/api/gradebook')).status).toBe(403)
+    // Явцын үнэлгээ: багш нар ч харна (эцсийн хамгаалалтгүй), оюутан 403
+    expect((await as('s1').get('/api/gradebook/progress')).status).toBe(403)
+    const pr = await as('t1').get('/api/gradebook/progress')
+    expect(pr.status).toBe(200)
+    expect(pr.body.table[0].some((h: string) => h.startsWith('Эцсийн'))).toBe(false)
+    expect((await as('t1').get('/api/gradebook/progress.xlsx')).status).toBe(200)
     const g = await as('head').get('/api/gradebook')
     expect(g.status).toBe(200)
     expect(g.body.year.grade_status).toBe('open')
@@ -1425,7 +1431,7 @@ describe('Эцсийн тайлан (нарийн бичиг): тэнхимий�
     const head = (ws.getRow(3).values as unknown[]).slice(1)
     expect(head.slice(0, 3)).toEqual(['№', 'Код', 'Оюутан'])
     expect(head).toEqual(expect.arrayContaining(['Нийт', 'Эцсийн оноо', 'Үсэг']))
-    expect(head.filter((h) => /\(\d+\)$/.test(String(h)))).toHaveLength(6) // 6 үе шат, шүүмж оролцоно
+    expect(head.filter((h) => /\(\d+\)$/.test(String(h)))).toEqual(['Эцсийн хамгаалалт (40)']) // эцсийн тайланд зөвхөн эцсийн хамгаалалт
     expect(ws.rowCount).toBeGreaterThan(3)
     expect((await as('t1').get(`${url}/grades.xlsx`)).status).toBe(403)
   })
