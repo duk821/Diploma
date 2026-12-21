@@ -10,12 +10,13 @@ import { badRequest } from '../common/errors.js'
 import { activeYearId } from '../common/access.js'
 import { toCsv } from '../common/csv.js'
 import { attachment } from '../common/docx.js'
-import { progressWorkbook } from '../reports/grades-xlsx.js'
+import { milestoneWorkbook } from '../reports/grades-xlsx.js'
 import { notify } from '../notify/notify.js'
 import { asUser, CurrentUser, Roles, type AuthUser } from '../auth/auth.guard.js'
 
 type GradeStatus = 'open' | 'checked' | 'approved'
 const yearQuery = z.object({ year_id: z.coerce.number().int().positive().optional() })
+const milestoneQuery = z.object({ milestone_id: z.coerce.number({ error: 'Үзлэгээ сонгоно уу.' }).int().positive() })
 const criteriaQuery = yearQuery.extend({ milestone_id: z.coerce.number().int().positive().optional() })
 const reopenSchema = z.object({ reason: z.string({ error: 'Шалтгаанаа бичнэ үү.' }).trim().min(3, { error: 'Шалтгаанаа бичнэ үү (≥3 тэмдэгт).' }).max(1000) })
 const adjustSchema = z.object({
@@ -77,7 +78,7 @@ export class GradebookController {
     return asUser(this.db, user, async (q) => this.load(q, f.year_id ?? (await activeYearId(q))))
   }
 
-  /** Явцын үнэлгээний тайлан: эцсийн хамгаалалтаас бусад үе шатын оноо. Багш нар ч харж, татна. */
+  /** Явцын үнэлгээний тайлан: эцсийн хамгаалалтаас бусад үе шатын оноо. Багш нар ч харж, татна (.xlsx нь үзлэг тус бүрээр, тэнхимийн загвар). */
   @Get('progress')
   @Roles('head', 'secretary', 'advisor', 'reviewer')
   async progress(@CurrentUser() user: AuthUser, @Query() raw: unknown) {
@@ -87,11 +88,11 @@ export class GradebookController {
   @Get('progress.xlsx')
   @Roles('head', 'secretary', 'advisor', 'reviewer')
   async progressXlsx(@CurrentUser() user: AuthUser, @Query() raw: unknown, @Res({ passthrough: true }) res: Response) {
-    const f = yearQuery.parse(raw)
+    const { milestone_id } = milestoneQuery.parse(raw)
     return asUser(this.db, user, async (q) => {
-      const { name, buffer } = await progressWorkbook(q, f.year_id ?? (await activeYearId(q)))
+      const { name, buffer } = await milestoneWorkbook(q, milestone_id)
       res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-      res.setHeader('Content-Disposition', attachment(`МСМТ Дипломын явцын үнэлгээ ${name}.xlsx`, 'progress.xlsx'))
+      res.setHeader('Content-Disposition', attachment(`Дипломын ${name}.xlsx`, 'progress.xlsx'))
       return new StreamableFile(buffer)
     })
   }

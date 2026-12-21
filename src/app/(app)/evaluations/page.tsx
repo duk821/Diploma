@@ -40,10 +40,7 @@ export default function AssignmentsPage() {
 
   return (
     <>
-      <PageHeader
-        title="Явцын үзлэг"
-        actions={!student && <a href="/api/gradebook/progress.xlsx" className={buttonClass('success')}><FileSpreadsheet className="size-4" aria-hidden />Явцын үнэлгээ (.xlsx)</a>}
-      />
+      <PageHeader title="Явцын үзлэг" />
       {milestones.length === 0 ? (
         <EmptyState title="Үзлэг тохируулаагүй байна" description="Нарийн бичиг Үзлэгийн тохиргооноос үзлэгүүдийг үүсгэнэ." />
       ) : (
@@ -82,6 +79,7 @@ export default function AssignmentsPage() {
               <section key={m.id} className="panel shadow-lift">
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-line px-5 py-4">
                   <p className="min-w-0 flex-1 text-[15px] font-bold text-heading">{m.name}</p>
+                  {!student && <a href={`/api/gradebook/progress.xlsx?milestone_id=${m.id}`} className={buttonClass('success', 'sm')}><FileSpreadsheet className="size-4" aria-hidden />Дүн (.xlsx)</a>}
                   <div className="w-14 text-right leading-tight" title={student ? '10 онооноос' : `Дээд оноо ${formatScore(m.max_score)}`}>
                     <p className={cn('text-base font-bold text-navy-900 tabular', student && scoreColor(m.points, m.max_score))}>
                       {student ? formatScore(toTen(m.points, m.max_score)) : '—'}

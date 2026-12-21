@@ -75,7 +75,7 @@ function Report() {
   const download = {
     report: { href: '/api/final-report/report.docx', label: 'Тайлан (.docx)', icon: <FileText className="size-4" aria-hidden />, tone: 'secondary' as const },
     workload: { href: '/api/final-report/workload.xlsx', label: 'Цагийн тооцоо (.xlsx)', icon: <FileSpreadsheet className="size-4" aria-hidden />, tone: 'success' as const },
-    progress: { href: '/api/gradebook/progress.xlsx', label: 'Явцын үнэлгээ (.xlsx)', icon: <FileSpreadsheet className="size-4" aria-hidden />, tone: 'success' as const },
+    progress: null, // үзлэг тус бүрийн товч хүснэгтийн дээр
     grades: { href: '/api/final-report/grades.xlsx', label: 'Эцсийн дүн (.xlsx)', icon: <FileSpreadsheet className="size-4" aria-hidden />, tone: 'success' as const },
     rubric: null,
   }[tab]
@@ -333,12 +333,23 @@ function WorkloadTab({ d, canWrite, onSaved }: { d: Report; canWrite: boolean; o
 // ---------------------------------------------------------------- Явцын үнэлгээ (эцсийн хамгаалалтаас бусад үе шат)
 function ProgressTab() {
   const s = useAsync(() => get<{ table: (string | number | null)[][] }>('/gradebook/progress'))
+  const ms = useAsync(() => get<{ milestones: { id: number; code: string; name: string }[] }>('/milestones'))
   if (s.loading && !s.data) return <LoadingState />
   if (s.error || !s.data) return <ErrorState error={s.error} onRetry={s.reload} />
   const [head, ...rows] = s.data.table
   return (
     <Card className="overflow-hidden">
-      <CardHeader title="Явцын үнэлгээ" description="Үзлэг, урьдчилсан хамгаалалт, шүүмжийн оноо (үнэлэгчдийн дундаж)" />
+      <CardHeader
+        title="Явцын үнэлгээ"
+        description="Үзлэг, урьдчилсан хамгаалалт, шүүмжийн оноо (үнэлэгчдийн дундаж). Excel: үзлэг тус бүрээр, тэнхимийн загвар."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            {(ms.data?.milestones ?? []).filter((m) => m.code !== 'review' && m.code !== 'final_defense').map((m) => (
+              <a key={m.id} href={`/api/gradebook/progress.xlsx?milestone_id=${m.id}`} className={buttonClass('success', 'sm')}><FileSpreadsheet className="size-4" aria-hidden />{m.name}</a>
+            ))}
+          </div>
+        }
+      />
       {!rows.length ? <EmptyState title="Оюутан алга" /> : (
         <Table>
           <thead><tr><Th className="w-10">№</Th>{head.map((h, i) => <Th key={i} className={cn(i > 3 && 'text-right')}>{h}</Th>)}</tr></thead>

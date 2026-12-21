@@ -1,165 +1,295 @@
-// Дүнгийн тайлангууд (.xlsx), тэнхимийн «Нэгтгэсэн дүн» загвараар: эцсийн тайлан (эцсийн хамгаалалт) ба явцын үнэлгээ.
+// Үзлэг/хамгаалалтын дүнгийн Excel: тэнхимийн «Дипломын үзлэг … sem.xlsx» загвар.
+//  · Багш бүрийн хуудас: төрөл бүрийн рубрик (шалгуур × түвшний тайлбар), оюутан бүр нэг багана, SUM.
+//  · «Дипломын сэдвүүд»: анги бүрээр хуваарь (эхлэх, дуусах).
+//  · «Нэгтгэсэн дүн»: анги бүрээр, багшийн хуудсуудын нийлбэр рүү томьёо, «Авсан оноо», «10 оноо авахаас».
+// Явцын үнэлгээ: үзлэг тус бүр нэг файл; эцсийн тайлан: эцсийн хамгаалалтын файл.
 import ExcelJS from 'exceljs'
 import type { Queryable } from '../db/database.js'
-import { loadGradebook, progressTable, statsTable, type Gradebook } from '../gradebook/gradebook.controller.js'
+import { notFound } from '../common/errors.js'
 
-const BORDER: Partial<ExcelJS.Borders> = {
-  top: { style: 'thin' },
-  left: { style: 'thin' },
-  bottom: { style: 'thin' },
-  right: { style: 'thin' },
-}
+type Fill = ExcelJS.Fill
+const THIN: Partial<ExcelJS.Borders> = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } }
+const fill = (theme: number, tint?: number): Fill => ({ type: 'pattern', pattern: 'solid', fgColor: tint ? { theme, tint } : { theme } } as Fill)
+const arial = (size = 11, bold = false): Partial<ExcelJS.Font> => ({ name: 'Arial', family: 2, size, bold, color: { theme: 1 } })
+const calibri = (bold = false): Partial<ExcelJS.Font> => ({ name: 'Calibri', family: 2, scheme: 'minor', size: 11, bold, color: { theme: 1 } })
 
-export async function gradesWorkbook(q: Queryable, yearId: number) {
-  const g = await loadGradebook(q, yearId)
-  const wb = new ExcelJS.Workbook()
-  wb.creator = 'ДТЯУС'
-  // Эцсийн тайлан: зөвхөн эцсийн хамгаалалт (тэнхимийн «Нэгтгэсэн дүн» загвар) + эцсийн дүн; бусад үе шат «Явцын үнэлгээ»-нд
-  const rows = (await loadSheetRows(q, yearId)).filter((r) => r.code === 'final_defense')
-  templateSheet(wb, 'Дүнгийн тайлан', `МСМТ · Дипломын ажлын дүнгийн тайлан · ${term(g)}`, rows, true)
-
-  const cols = { ...g, milestones: g.milestones.filter((m) => m.code === 'final_defense') }
-  const st = wb.addWorksheet('Статистик')
-  st.addRows(statsTable(cols))
-  st.getRow(1).font = { bold: true }
-  st.columns.forEach((c) => (c.width = 26))
-
-  return { name: g.year.name, buffer: Buffer.from(await wb.xlsx.writeBuffer()) }
-}
-
-/** Явцын үнэлгээ: үзлэг, урьдчилсан хамгаалалт тус бүр нэг хуудас (тэнхимийн загвар) + бүх үе шатын нэгтгэл. */
-export async function progressWorkbook(q: Queryable, yearId: number) {
-  const g = await loadGradebook(q, yearId)
-  const rows = await loadSheetRows(q, yearId)
-  const wb = new ExcelJS.Workbook()
-  wb.creator = 'ДТЯУС'
-  for (const m of g.milestones.filter((x) => x.code !== 'final_defense' && x.code !== 'review')) {
-    templateSheet(wb, m.name, `МСМТ · Дипломын ${m.name} · ${term(g)}`, rows.filter((r) => r.milestone_id === m.id), false)
-  }
-  const table = progressTable(g)
-  styledSheet(wb, 'Нэгтгэл', `МСМТ · Дипломын ажлын явцын үнэлгээ · ${term(g)}`, table, [5, 12, 24, 40, 20, ...table[0].slice(4).map(() => 12)])
-  return { name: g.year.name, buffer: Buffer.from(await wb.xlsx.writeBuffer()) }
-}
-
-interface SheetRow {
-  milestone_id: number
-  code: string
-  name: string
-  max_score: number
-  room: string
-  student_code: string
-  full_name: string
+interface Project {
+  id: number
   title: string
+  thesis_type: string
   type_name: string
   advisor: string | null
-  points: number | null
-  evals: { name: string; total: number }[]
-  final_points: number | null
-  letter: string | null
-  missing_count: number
+  room: string
+  starts_at: string | null
+  ends_at: string | null
   postponed: boolean
+  members: { code: string; name: string }[]
+}
+interface Criterion {
+  id: number
+  thesis_type: string
+  name: string
+  max_score: number
+  levels: { label: string; min_score: number; max_score: number; description: string }[]
+}
+interface Evaluation {
+  project_id: number
+  evaluator_id: number
+  evaluator: string
+  scores: Record<string, number>
 }
 
-/** Оюутан бүрээр (баг бол гишүүн тус бүр) үе шат × анги, үнэлэгч бүрийн нийт оноо (зөвхөн илгээсэн). */
-async function loadSheetRows(q: Queryable, yearId: number): Promise<SheetRow[]> {
-  const { rows } = await q.query<SheetRow>(
-    `select m.id as milestone_id, m.code, m.name, m.max_score::float as max_score,
-            coalesce(nullif(btrim(ss.room), ''), nullif(btrim(m.room), ''), '') as room,
-            u.student_code, u.full_name, t.title, tt.name as type_name, a.full_name as advisor, ms.points::float as points,
-            coalesce((select json_agg(json_build_object('name', ev.full_name, 'total', et.total::float) order by ev.full_name)
-                        from v_evaluator_totals et join users ev on ev.id = et.evaluator_id
-                       where et.project_id = p.id and et.milestone_id = m.id), '[]') as evals,
-            g.final_points::float as final_points, g.letter, coalesce(g.missing_count, 0) as missing_count, coalesce(g.postponed, false) as postponed
-       from milestones m
-       join projects p on p.academic_year_id = m.academic_year_id and p.status = 'approved'
-       join project_members pm on pm.project_id = p.id
-       join users u on u.id = pm.student_id
-       join topics t on t.id = p.topic_id
-       join thesis_types tt on tt.code = t.thesis_type
-       left join users a on a.id = p.advisor_id
-       left join schedule_slots ss on ss.milestone_id = m.id and ss.project_id = p.id
-       left join v_milestone_scores ms on ms.project_id = p.id and ms.milestone_id = m.id
-       left join v_student_grades g on g.student_id = u.id and g.project_id = p.id
-      where m.academic_year_id = $1 and m.code <> 'review'
-      order by m.sort_order, 5, ss.starts_at nulls last, u.full_name`,
-    [yearId],
+/** Ганц үзлэг/хамгаалалтын загвартай файл. */
+export async function milestoneWorkbook(q: Queryable, milestoneId: number) {
+  const ms = await q.query<{ id: number; name: string; year: string }>(
+    `select m.id, m.name, y.name as year from milestones m join academic_years y on y.id = m.academic_year_id where m.id = $1`,
+    [milestoneId],
   )
-  return rows
-}
+  const m = ms.rows[0]
+  if (!m) throw notFound('Үзлэг олдсонгүй.')
+  const [projects, criteria, evaluations] = await Promise.all([
+    q.query<Project>(
+      `select p.id, t.title, criteria_type(m.id, t.thesis_type) as thesis_type, tt.name as type_name, a.full_name as advisor,
+              coalesce(nullif(btrim(ss.room), ''), nullif(btrim(m.room), ''), '') as room, ss.starts_at, ss.ends_at,
+              project_postponed(p.id) as postponed,
+              (select json_agg(json_build_object('code', u.student_code, 'name', u.full_name) order by pm.is_leader desc, u.full_name)
+                 from project_members pm join users u on u.id = pm.student_id where pm.project_id = p.id) as members
+         from milestones m
+         join projects p on p.academic_year_id = m.academic_year_id and p.status = 'approved'
+         join topics t on t.id = p.topic_id
+         join thesis_types tt on tt.code = t.thesis_type
+         left join users a on a.id = p.advisor_id
+         left join schedule_slots ss on ss.milestone_id = m.id and ss.project_id = p.id
+        where m.id = $1
+        order by 6, ss.starts_at nulls last, t.title`,
+      [milestoneId],
+    ),
+    q.query<Criterion>(
+      `select c.id, c.thesis_type, c.name, c.max_score::float as max_score,
+              coalesce((select json_agg(json_build_object('label', r.label, 'min_score', r.min_score::float, 'max_score', r.max_score::float,
+                                                          'description', r.description) order by r.max_score desc)
+                          from rubric_levels r where r.criterion_id = c.id), '[]') as levels
+         from criteria c where c.milestone_id = $1 order by c.thesis_type, c.sort_order`,
+      [milestoneId],
+    ),
+    q.query<Evaluation>(
+      `select e.project_id, e.evaluator_id, u.full_name as evaluator,
+              coalesce((select json_object_agg(s.criterion_id, s.score::float) from evaluation_scores s where s.evaluation_id = e.id), '{}') as scores
+         from evaluations e join users u on u.id = e.evaluator_id
+        where e.milestone_id = $1 and e.status = 'submitted'
+        order by u.full_name`,
+      [milestoneId],
+    ),
+  ])
 
-/**
- * Тэнхимийн «Нэгтгэсэн дүн» загвар: анги бүр тусдаа хүснэгт (гарчиг мөр + толгой), багана бүр нэг үнэлэгч,
- * «Нийт оноо» = үнэлэгчдийн нийлбэр, «10 онооноос» = системийн үе шатын оноо (үнэлэгчдийн дундаж хувь) × 10.
- */
-function templateSheet(wb: ExcelJS.Workbook, name: string, title: string, rows: SheetRow[], final: boolean) {
-  const ws = wb.addWorksheet(name.replace(/[:\\/?*[\]]/g, ' ').slice(0, 31), { pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } })
-  const rooms = [...new Set(rows.map((r) => r.room))]
-  const evaluators = rooms.map((room) => [...new Set(rows.filter((r) => r.room === room).flatMap((r) => r.evals.map((e) => e.name)))].sort())
-  const extra = final ? ['Эцсийн оноо', 'Үсэг', 'Тайлбар'] : []
-  const width = 6 + Math.max(0, ...evaluators.map((e) => e.length)) + 2 + extra.length
-  ws.mergeCells(1, 1, 1, width)
-  ws.getCell(1, 1).value = title
-  ws.getCell(1, 1).font = { bold: true, size: 13 }
-  ws.getCell(1, 1).alignment = { horizontal: 'center' }
-  if (!rows.length) ws.addRow([]).getCell(1).value = 'Оюутан алга'
-  rooms.forEach((room, gi) => {
-    const evs = evaluators[gi]
-    ws.addRow([])
-    const caption = ws.addRow([])
-    ws.mergeCells(caption.number, 1, caption.number, 6 + evs.length + 2 + extra.length)
-    caption.getCell(1).value = `${name}${room ? ` · ${room} анги` : ''}`
-    caption.getCell(1).font = { bold: true }
-    caption.getCell(1).alignment = { horizontal: 'center' }
-    const head = ws.addRow(['№', 'Оюутны код', 'Оюутны нэр', 'Дипломын сэдэв', 'Дипломын төслийн төрөл', 'Удирдагч багш', ...evs, 'Нийт оноо', '10 онооноос', ...extra])
-    head.height = 32
-    head.eachCell((c) => {
-      c.font = { bold: true }
-      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE7EEF8' } }
-      c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }
-      c.border = BORDER
-    })
-    rows.filter((r) => r.room === room).forEach((r, i) => {
-      const scores = evs.map((n) => r.evals.find((e) => e.name === n)?.total ?? null)
-      const sum = r.evals.length ? round(r.evals.reduce((a, e) => a + e.total, 0)) : null
-      const ten = r.points == null ? null : round((r.points / r.max_score) * 10, 1)
-      const note = r.postponed ? 'Хойшилсон' : r.final_points == null ? `${r.missing_count} үе шат дутуу` : ''
-      const row = ws.addRow([i + 1, r.student_code, r.full_name, r.title, r.type_name, r.advisor, ...scores, sum, ten, ...(final ? [r.final_points, r.letter, note] : [])])
-      row.eachCell({ includeEmpty: true }, (c) => {
-        c.border = BORDER
-        c.alignment = { vertical: 'top', wrapText: true }
+  const wb = new ExcelJS.Workbook()
+  wb.creator = 'ДТЯУС'
+  const title = (room: string) => `  Диплом ${m.name}${room ? ` ${room} тоот` : ''}`
+  const rooms = [...new Set(projects.rows.map((p) => p.room))]
+  const byType = new Map<string, Criterion[]>()
+  for (const c of criteria.rows) byType.set(c.thesis_type, [...(byType.get(c.thesis_type) ?? []), c])
+  const maxTotal = (p: Project) => (byType.get(p.thesis_type) ?? []).reduce((a, c) => a + c.max_score, 0)
+  const typeName = new Map(projects.rows.map((p) => [p.thesis_type, p.type_name]))
+
+  // 1. Багш бүрийн хуудас; нийлбэрийн нүдийг «Нэгтгэсэн дүн»-д томьёогоор холбоно
+  const sumCell = new Map<string, { ref: string; value: number }>() // `${evaluator_id}:${project_id}`
+  const sheetNames = new Set<string>()
+  const evaluators = [...new Map(evaluations.rows.map((e) => [e.evaluator_id, e.evaluator])).entries()]
+  for (const [evaluatorId, evaluator] of evaluators) {
+    const ws = wb.addWorksheet(uniqueName(sheetNames, shortName(evaluator)), { pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } })
+    const mine = evaluations.rows.filter((e) => e.evaluator_id === evaluatorId)
+    const types = [...new Set(projects.rows.filter((p) => mine.some((e) => e.project_id === p.id)).map((p) => p.thesis_type))]
+    let r = 1
+    let levelCols = 4
+    for (const type of types) {
+      const crit = byType.get(type) ?? []
+      const levels = crit[0]?.levels.length ? crit[0].levels : DEFAULT_LEVELS
+      levelCols = Math.max(levelCols, levels.length)
+      const list = projects.rows.filter((p) => p.thesis_type === type && mine.some((e) => e.project_id === p.id))
+      const first = 3 + levels.length // эхний оюутны багана
+      ws.mergeCells(r, 2, r, 2 + levels.length)
+      const t = ws.getCell(r, 2)
+      t.value = `${typeName.get(type) ?? type}: Диплом ${genitive(m.name)} үнэлгээний рубрик`
+      t.font = arial(14, true)
+      t.alignment = { horizontal: 'center', vertical: 'middle' }
+      ws.getRow(r).height = 17.65
+      ws.getCell(r + 2, 2).value = `Багш: ${evaluator}`
+      ws.getCell(r + 2, 2).font = arial(10)
+      const h = ws.getRow(r + 3)
+      h.values = ['№', 'Шалгуур', ...levels.map((l) => `${l.label} (${l.min_score === l.max_score ? fmt(l.max_score) : `${fmt(l.min_score)}–${fmt(l.max_score)}`})`), ...list.map(studentLabel)]
+      h.height = 37.5
+      h.eachCell((c, i) => {
+        c.font = i >= first ? { ...arial(11, true), color: { argb: 'FF000000' } } : arial(11, true)
+        c.fill = fill(i >= first ? 9 : 7)
+        c.alignment = i === 1 ? { vertical: 'middle' } : { horizontal: i >= first ? 'left' : 'center', vertical: 'middle', wrapText: true }
+        c.border = THIN
       })
+      crit.forEach((c, k) => {
+        const row = ws.getRow(r + 4 + k)
+        row.values = [k + 1, c.name, ...levels.map((l) => c.levels.find((x) => x.label === l.label)?.description ?? ''), ...list.map((p) => mine.find((e) => e.project_id === p.id)?.scores[c.id] ?? null)]
+        row.height = 60
+        for (let i = 1; i < first + list.length; i++) {
+          const cell = row.getCell(i)
+          cell.border = THIN
+          if (i <= 2) {
+            cell.font = arial(11, i === 2)
+            cell.fill = fill(5, 0.7999816888943144)
+            cell.alignment = { horizontal: 'left', vertical: 'top', wrapText: true }
+          } else if (i < first) {
+            cell.font = arial(11)
+            cell.alignment = { horizontal: 'left', vertical: 'top', wrapText: true }
+          } else {
+            cell.font = arial(12)
+            cell.fill = fill(9, 0.7999816888943144)
+          }
+        }
+      })
+      const sumRow = r + 4 + crit.length
+      list.forEach((p, j) => {
+        const col = first + j
+        const letter = ws.getColumn(col).letter
+        const value = round(crit.reduce((a, c) => a + (mine.find((e) => e.project_id === p.id)?.scores[c.id] ?? 0), 0))
+        const cell = ws.getCell(sumRow, col)
+        cell.value = { formula: `SUM(${letter}${r + 4}:${letter}${sumRow - 1})`, result: value }
+        cell.font = arial(11)
+        sumCell.set(`${evaluatorId}:${p.id}`, { ref: `${quote(ws.name)}!${letter}${sumRow}`, value })
+      })
+      r = sumRow + 2
+    }
+    ws.columns.forEach((c, i) => (c.width = i === 0 ? 3 : i === 1 ? 24.27 : i < 2 + levelCols ? 30 : 16.13))
+  }
+
+  // 2. Дипломын сэдвүүд: анги бүрээр хуваарь
+  const topics = wb.addWorksheet('Дипломын сэдвүүд')
+  let tr = 1
+  for (const room of rooms) {
+    caption(topics.getCell(tr, 4), title(room))
+    topics.getRow(tr).height = 20.65
+    const h = topics.getRow(tr + 1)
+    h.values = ['№', 'Оюутны код', 'Оюутны нэр', 'Дипломын сэдэв', 'Дипломын төслийн төрөл', 'Удирдагч багш', 'Эхлэх', 'Дуусах']
+    h.height = 29.25
+    h.eachCell((c, i) => {
+      c.font = { ...arial(11, true), color: { argb: 'FF000000' } }
+      c.fill = fill(9)
+      c.alignment = { horizontal: i === 1 ? 'center' : 'left', vertical: 'middle', wrapText: true }
+      c.border = THIN
     })
-  })
-  ws.columns.forEach((c, i) => (c.width = [5, 12, 24, 44, 22, 18][i] ?? 12))
+    tr += 2
+    let n = 0
+    for (const p of projects.rows.filter((x) => x.room === room)) {
+      for (const s of p.members) {
+        const row = topics.getRow(tr++)
+        row.values = [++n, s.code, s.name, p.title, p.type_name, p.advisor, time(p.starts_at), time(p.ends_at), p.postponed ? 'хойшилсон' : null]
+        row.height = 27
+        for (let i = 1; i <= 8; i++) {
+          const c = row.getCell(i)
+          c.border = THIN
+          c.font = arial(11, i >= 7)
+          if (i >= 7) c.numFmt = 'h:mm'
+          else c.alignment = { horizontal: i === 1 ? 'center' : 'left', vertical: 'middle', wrapText: true }
+        }
+      }
+    }
+    tr++
+  }
+  ;[6.27, 14, 17.27, 58.73, 27.86, 17.73, 10.73, 10.73].forEach((w, i) => (topics.getColumn(i + 1).width = w))
+
+  // 3. Нэгтгэсэн дүн: анги бүрээр, үнэлэгч бүр нэг багана (багшийн хуудас руу томьёо)
+  const sum = wb.addWorksheet('Нэгтгэсэн дүн', { pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } })
+  let sr = 1
+  let widest = 0
+  for (const room of rooms) {
+    const list = projects.rows.filter((x) => x.room === room)
+    const evs = evaluators.filter(([id]) => list.some((p) => sumCell.has(`${id}:${p.id}`)))
+    widest = Math.max(widest, evs.length)
+    caption(sum.getCell(sr, 4), title(room))
+    sum.getRow(sr).height = 17.65
+    const h = sum.getRow(sr + 1)
+    const total = 7 + evs.length // «Авсан оноо» багана
+    h.values = ['№', 'Оюутны код', 'Оюутны нэр', 'Дипломын сэдэв', 'Дипломын төслийн төрөл', 'Удирдагч багш', ...evs.map(([, n]) => lastName(n)), 'Авсан оноо', '10 оноо авахаас']
+    h.height = 28.5
+    h.eachCell((c, i) => {
+      c.border = THIN
+      if (i <= 6) {
+        c.font = { ...arial(11, true), color: { argb: 'FF000000' } }
+        c.fill = fill(4, 0.7999816888943144)
+        c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }
+      } else if (i < total) {
+        c.font = calibri(true)
+        c.fill = fill(4, 0.7999816888943144)
+        c.alignment = { horizontal: 'center', vertical: 'middle' }
+      } else {
+        c.font = calibri(true)
+        c.alignment = { horizontal: 'center', wrapText: true }
+      }
+    })
+    sr += 2
+    let n = 0
+    for (const p of list) {
+      const links = evs.map(([id]) => sumCell.get(`${id}:${p.id}`))
+      for (const s of p.members) {
+        const row = sum.getRow(sr)
+        const first = sum.getColumn(7).letter
+        const last = sum.getColumn(total - 1).letter
+        const got = links.filter((l) => l).map((l) => l!.value)
+        const k = round(got.reduce((a, v) => a + v, 0))
+        const range = `${first}${sr}:${last}${sr}`
+        const kRef = `${sum.getColumn(total).letter}${sr}`
+        row.values = [
+          ++n, s.code, s.name, p.title, p.type_name, p.advisor,
+          ...links.map((l) => (l ? { formula: l.ref, result: l.value } : null)),
+          evs.length ? { formula: `SUM(${range})`, result: k } : null,
+          evs.length && got.length ? { formula: `10*${kRef}/(${maxTotal(p)}*COUNT(${range}))`, result: (10 * k) / (maxTotal(p) * got.length) } : null,
+        ]
+        row.height = 27
+        for (let i = 1; i <= total + 1; i++) {
+          const c = row.getCell(i)
+          c.border = THIN
+          if (i <= 6) {
+            c.font = i === 1 || i === 4 ? { ...arial(11), color: { argb: 'FF000000' } } : arial(11)
+            c.alignment = { horizontal: i === 1 ? 'center' : 'left', vertical: 'middle', wrapText: true }
+          } else c.font = calibri()
+        }
+        row.getCell(total + 1).numFmt = '0.0'
+        sr++
+      }
+    }
+  }
+  ;[6.27, 14, 17.27, 59.73, 26.27, 15.6, ...Array(widest).fill(12.46), 11.33, 10.6].forEach((w, i) => (sum.getColumn(i + 1).width = w))
+
+  return { name: `${m.name} - ${m.year}`, buffer: Buffer.from(await wb.xlsx.writeBuffer()) }
 }
 
-const round = (v: number, d = 2) => Math.round(v * 10 ** d) / 10 ** d
+/** Нарийн бичиг рубрикийн түвшин тохируулаагүй үед (0–4 оноо, src/components/RubricLevel.tsx-ийн нэр). */
+const DEFAULT_LEVELS: Criterion['levels'] = [
+  { label: 'Маш сайн', min_score: 4, max_score: 4, description: '' },
+  { label: 'Сайн', min_score: 3, max_score: 3, description: '' },
+  { label: 'Дунд', min_score: 2, max_score: 2, description: '' },
+  { label: 'Хангалтгүй', min_score: 0, max_score: 1, description: '' },
+]
 
-const term = (g: Gradebook) => `${g.year.name} оны ${g.year.semester === 1 ? 'өвлийн' : 'зуны'} төгсөлт`
-
-function styledSheet(wb: ExcelJS.Workbook, name: string, title: string, [header, ...rows]: unknown[][], widths: number[]) {
-  const ws = wb.addWorksheet(name, { pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } })
-  const width = header.length + 1
-  ws.mergeCells(1, 1, 1, width)
-  ws.getCell(1, 1).value = title
-  ws.getCell(1, 1).font = { bold: true, size: 13 }
-  ws.getCell(1, 1).alignment = { horizontal: 'center' }
-  ws.addRow([])
-  const head = ws.addRow(['№', ...header])
-  head.eachCell((c) => {
-    c.font = { bold: true }
-    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE7EEF8' } }
-    c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }
-    c.border = BORDER
-  })
-  head.height = 32
-  rows.forEach((r, i) => {
-    const row = ws.addRow([i + 1, ...r])
-    row.eachCell({ includeEmpty: true }, (c) => {
-      c.border = BORDER
-      c.alignment = { vertical: 'top', wrapText: true }
-    })
-  })
-  ws.views = [{ state: 'frozen', ySplit: 3 }]
-  ws.columns.forEach((c, i) => (c.width = widths[i] ?? 12))
+function caption(c: ExcelJS.Cell, text: string) {
+  c.value = text
+  c.font = arial(14, true)
+}
+/** «Д.Хулан» → «Хулан», «Амарбаясгалан Ууганбаяр» → «Ууганбаяр» (загварын багшийн нэр). */
+const lastName = (n: string) => n.split(/[.\s]+/).filter(Boolean).at(-1) ?? n
+const shortName = (n: string) => lastName(n).replace(/[:\\/?*[\]]/g, ' ').slice(0, 31)
+function uniqueName(used: Set<string>, base: string) {
+  let name = base
+  for (let i = 2; used.has(name.toLowerCase()) || name === 'Дипломын сэдвүүд' || name === 'Нэгтгэсэн дүн'; i++) name = `${base.slice(0, 28)} ${i}`
+  used.add(name.toLowerCase())
+  return name
+}
+const quote = (sheet: string) => (/^[\p{L}\d_]+$/u.test(sheet) ? sheet : `'${sheet.replace(/'/g, "''")}'`)
+const studentLabel = (p: Project) => p.members.map((s) => `${s.code} ${s.name}`).join('\n')
+/** «I үзлэг» → «I үзлэгийн», «Урьдчилсан хамгаалалт» → «Урьдчилсан хамгаалалтын». */
+const genitive = (n: string) => (n.endsWith('т') ? `${n}ын` : n.endsWith('г') ? `${n}ийн` : `${n}-ийн`)
+const fmt = (v: number) => String(Math.round(v * 100) / 100)
+const round = (v: number) => Math.round(v * 100) / 100
+/** Хуваарийн цаг УБ-аар, Excel-ийн өдрийн хэсэг (h:mm). */
+function time(ts: string | null) {
+  if (!ts) return null
+  const [h, mi] = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ulaanbaatar', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ts)).split(':').map(Number)
+  return (h * 60 + mi) / 1440
 }

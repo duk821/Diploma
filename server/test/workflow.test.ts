@@ -785,7 +785,8 @@ describe('P7 дүнгийн нэгтгэл (logic.docx 4.12, 5.3, 5.4): тулг
     const pr = await as('t1').get('/api/gradebook/progress')
     expect(pr.status).toBe(200)
     expect(pr.body.table[0].some((h: string) => h.startsWith('Эцсийн'))).toBe(false)
-    const px = await as('t1').get('/api/gradebook/progress.xlsx').buffer(true).parse((res, cb) => {
+    expect((await as('t1').get('/api/gradebook/progress.xlsx')).status).toBe(400) // үзлэгээ сонгоно
+    const px = await as('t1').get(`/api/gradebook/progress.xlsx?milestone_id=${ms.insp1}`).buffer(true).parse((res, cb) => {
       const chunks: Buffer[] = []
       res.on('data', (c: Buffer) => chunks.push(c))
       res.on('end', () => cb(null, Buffer.concat(chunks)))
@@ -794,14 +795,28 @@ describe('P7 дүнгийн нэгтгэл (logic.docx 4.12, 5.3, 5.4): тулг
     const ExcelJS = (await import('exceljs')).default
     const pwb = new ExcelJS.Workbook()
     await pwb.xlsx.load(px.body)
-    // Үзлэг бүр тэнхимийн загвартай хуудас (эцсийн хамгаалалт, шүүмжгүй) + нэгтгэл
-    expect(pwb.worksheets.map((w) => w.name)).toEqual(['I үзлэг', 'II үзлэг', 'III үзлэг', 'Урьдчилсан хамгаалалт', 'Нэгтгэл'])
-    const pws = pwb.getWorksheet('I үзлэг')!
-    const phead: unknown[][] = []
-    pws.eachRow((row) => { if (row.getCell(1).value === '№') phead.push((row.values as unknown[]).slice(1)) })
-    expect(phead.length).toBeGreaterThan(0)
-    expect(phead[0].slice(0, 6)).toEqual(['№', 'Оюутны код', 'Оюутны нэр', 'Дипломын сэдэв', 'Дипломын төслийн төрөл', 'Удирдагч багш'])
-    expect(phead[0].slice(-2)).toEqual(['Нийт оноо', '10 онооноос'])
+    // Тэнхимийн загвар: үнэлэгч бүрийн рубрикийн хуудас + «Дипломын сэдвүүд» + «Нэгтгэсэн дүн» (багшийн хуудас руу томьёо)
+    const names = pwb.worksheets.map((w) => w.name)
+    expect(names.slice(-2)).toEqual(['Дипломын сэдвүүд', 'Нэгтгэсэн дүн'])
+    expect(names.length).toBeGreaterThan(2)
+    const teacher = pwb.worksheets[0]
+    expect(String(teacher.getCell(1, 2).value)).toContain('Диплом I үзлэгийн үнэлгээний рубрик')
+    expect(String(teacher.getCell(3, 2).value)).toMatch(/^Багш: /)
+    expect((teacher.getRow(4).values as unknown[]).slice(1, 3)).toEqual(['№', 'Шалгуур'])
+    const sum = pwb.getWorksheet('Нэгтгэсэн дүн')!
+    const shead = (sum.getRow(2).values as unknown[]).slice(1)
+    expect(shead.slice(0, 6)).toEqual(['№', 'Оюутны код', 'Оюутны нэр', 'Дипломын сэдэв', 'Дипломын төслийн төрөл', 'Удирдагч багш'])
+    expect(shead.slice(-2)).toEqual(['Авсан оноо', '10 оноо авахаас'])
+    const scored: { formula: string; result: number }[] = []
+    let tenCol = 0 // анги бүр өөр тооны үнэлэгчтэй тул толгой мөр бүрээс
+    sum.eachRow((row) => {
+      const vals = row.values as unknown[]
+      if (row.getCell(1).value === '№') return void (tenCol = vals.indexOf('10 оноо авахаас'))
+      const v = tenCol ? (row.getCell(tenCol).value as { formula?: string; result?: number } | null) : null
+      if (v?.formula && v.result != null) scored.push(v as never)
+    })
+    expect(scored.length).toBeGreaterThan(0)
+    expect(scored[0].formula).toMatch(/^10\*/)
     const g = await as('head').get('/api/gradebook')
     expect(g.status).toBe(200)
     expect(g.body.year.grade_status).toBe('open')
@@ -1438,20 +1453,16 @@ describe('Эцсийн тайлан (нарийн бичиг): тэнхимий�
   test('.xlsx дүнгийн тайлан: оюутан бүрийн үе шатын оноо, нийт, үсэг; статистик хуудас', async () => {
     const res = await as('sec').get(`${url}/grades.xlsx`).buffer(true).parse(binary)
     expect(res.status).toBe(200)
-    expect(decodeURIComponent(String(res.headers['content-disposition']))).toContain('МСМТ Дипломын дүнгийн тайлан 2025-2026.xlsx')
+    expect(decodeURIComponent(String(res.headers['content-disposition']))).toContain('Дипломын Эцсийн хамгаалалт - 2025-2026.xlsx')
     const ExcelJS = (await import('exceljs')).default
     const wb = new ExcelJS.Workbook()
     await wb.xlsx.load(res.body)
-    expect(wb.worksheets.map((w) => w.name)).toEqual(['Дүнгийн тайлан', 'Статистик'])
-    const ws = wb.getWorksheet('Дүнгийн тайлан')!
-    // Тэнхимийн загвар: анги бүрт гарчиг + толгой мөр; зөвхөн эцсийн хамгаалалт
-    const heads: unknown[][] = []
-    ws.eachRow((row) => { if (row.getCell(1).value === '№') heads.push((row.values as unknown[]).slice(1)) })
-    expect(heads.length).toBeGreaterThan(0)
-    expect(heads[0].slice(0, 3)).toEqual(['№', 'Оюутны код', 'Оюутны нэр'])
-    expect(heads[0].slice(-5)).toEqual(['Нийт оноо', '10 онооноос', 'Эцсийн оноо', 'Үсэг', 'Тайлбар'])
-    expect(String(ws.getCell(1, 1).value)).toContain('дүнгийн тайлан')
-    expect(ws.rowCount).toBeGreaterThan(3)
+    // Эцсийн хамгаалалтын тэнхимийн загвартай файл
+    expect(wb.worksheets.map((w) => w.name).slice(-2)).toEqual(['Дипломын сэдвүүд', 'Нэгтгэсэн дүн'])
+    const ws = wb.getWorksheet('Нэгтгэсэн дүн')!
+    expect(String(ws.getCell(1, 4).value)).toContain('Диплом Эцсийн хамгаалалт')
+    expect((ws.getRow(2).values as unknown[]).slice(1).slice(-2)).toEqual(['Авсан оноо', '10 оноо авахаас'])
+    expect(ws.rowCount).toBeGreaterThan(2)
     expect((await as('t1').get(`${url}/grades.xlsx`)).status).toBe(403)
   })
 

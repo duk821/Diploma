@@ -12,7 +12,7 @@ import { asUser, CurrentUser, Roles, type AuthUser } from '../auth/auth.guard.js
 import { finalReportDocx, loadFinalReport, WORKLOAD_KEYS } from './final-report.js'
 import { workloadWorkbook } from './workload-xlsx.js'
 import { badRequest } from '../common/errors.js'
-import { gradesWorkbook } from './grades-xlsx.js'
+import { milestoneWorkbook } from './grades-xlsx.js'
 
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 const yearQuery = z.object({ year_id: z.coerce.number().int().positive().optional() })
@@ -64,14 +64,17 @@ export class FinalReportController {
     })
   }
 
-  /** Дүнгийн тайлан (.xlsx): үнэлсэн оноо → үе шат бүрийн дүн, нийт, үсгэн үнэлгээ, статистик. */
+  /** Эцсийн хамгаалалтын дүнгийн тайлан (.xlsx, тэнхимийн загвар): үнэлсэн оноо → үе шат бүрийн дүн, нийт, үсгэн үнэлгээ, статистик. */
   @Get('grades.xlsx')
   async xlsx(@CurrentUser() user: AuthUser, @Query() raw: unknown, @Res({ passthrough: true }) res: Response) {
     const f = yearQuery.parse(raw)
     return asUser(this.db, user, async (q) => {
-      const { name, buffer } = await gradesWorkbook(q, f.year_id ?? (await activeYearId(q)))
+      const year = f.year_id ?? (await activeYearId(q))
+      const fd = await q.query<{ id: number }>(`select id from milestones where academic_year_id = $1 and code = 'final_defense'`, [year])
+      if (!fd.rows[0]) throw badRequest('Эцсийн хамгаалалт тохируулаагүй байна.')
+      const { name, buffer } = await milestoneWorkbook(q, fd.rows[0].id)
       res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-      res.setHeader('Content-Disposition', attachment(`МСМТ Дипломын дүнгийн тайлан ${name}.xlsx`, 'grades.xlsx'))
+      res.setHeader('Content-Disposition', attachment(`Дипломын ${name}.xlsx`, 'grades.xlsx'))
       return new StreamableFile(buffer)
     })
   }
