@@ -29,8 +29,6 @@ const ELIGIBLE = `
     or p.advisor_id = $uid
     or exists (select 1 from committee_members c where c.milestone_id = m.id and c.user_id = $uid))`
 const eligible = (uid: string, role: string) => ELIGIBLE.replaceAll('$uid', uid).replaceAll('$role', role)
-/** Тухайн үзлэгт материал илгээсэн төслийг ямар ч багш үнэлж болно (trigger-тэй ижил). Миний ажлын жагсаалтад орохгүй. */
-export const OPEN_EVAL = `($role in ('advisor', 'reviewer', 'secretary') and exists (select 1 from submissions s where s.project_id = p.id and s.milestone_id = m.id))`
 
 @Controller()
 export class EvaluationsController {
@@ -158,7 +156,7 @@ export class EvaluationsController {
   private async loadForm(q: Queryable, user: AuthUser, pid: number, mid: number) {
     const ctx = await q.query<{ title: string; thesis_type: string; milestone: { id: number; name: string; code: string; max_score: number; is_open: boolean }; ok: boolean }>(
       `select t.title, t.thesis_type, json_build_object('id', m.id, 'name', m.name, 'code', m.code, 'max_score', m.max_score, 'is_open', m.is_open) as milestone,
-              (${eligible('$3', '$4')} or (p.status = 'approved' and m.code <> 'review' and ${OPEN_EVAL.replaceAll('$role', '$4')})) as ok
+              (${eligible('$3', '$4')}) as ok
          from projects p join topics t on t.id = p.topic_id, milestones m
         where p.id = $1 and m.id = $2`,
       [pid, mid, user.id, user.role],
