@@ -794,9 +794,14 @@ describe('P7 дүнгийн нэгтгэл (logic.docx 4.12, 5.3, 5.4): тулг
     const ExcelJS = (await import('exceljs')).default
     const pwb = new ExcelJS.Workbook()
     await pwb.xlsx.load(px.body)
-    const pws = pwb.getWorksheet('Явцын үнэлгээ')!
-    expect(String(pws.getCell(1, 1).value)).toContain('явцын үнэлгээ')
-    expect((pws.getRow(3).values as unknown[]).slice(1, 3)).toEqual(['№', 'Код'])
+    // Үзлэг бүр тэнхимийн загвартай хуудас (эцсийн хамгаалалт, шүүмжгүй) + нэгтгэл
+    expect(pwb.worksheets.map((w) => w.name)).toEqual(['I үзлэг', 'II үзлэг', 'III үзлэг', 'Урьдчилсан хамгаалалт', 'Нэгтгэл'])
+    const pws = pwb.getWorksheet('I үзлэг')!
+    const phead: unknown[][] = []
+    pws.eachRow((row) => { if (row.getCell(1).value === '№') phead.push((row.values as unknown[]).slice(1)) })
+    expect(phead.length).toBeGreaterThan(0)
+    expect(phead[0].slice(0, 6)).toEqual(['№', 'Оюутны код', 'Оюутны нэр', 'Дипломын сэдэв', 'Дипломын төслийн төрөл', 'Удирдагч багш'])
+    expect(phead[0].slice(-2)).toEqual(['Нийт оноо', '10 онооноос'])
     const g = await as('head').get('/api/gradebook')
     expect(g.status).toBe(200)
     expect(g.body.year.grade_status).toBe('open')
@@ -1439,10 +1444,13 @@ describe('Эцсийн тайлан (нарийн бичиг): тэнхимий�
     await wb.xlsx.load(res.body)
     expect(wb.worksheets.map((w) => w.name)).toEqual(['Дүнгийн тайлан', 'Статистик'])
     const ws = wb.getWorksheet('Дүнгийн тайлан')!
-    const head = (ws.getRow(3).values as unknown[]).slice(1)
-    expect(head.slice(0, 3)).toEqual(['№', 'Код', 'Оюутан'])
-    expect(head).toEqual(expect.arrayContaining(['Нийт', 'Эцсийн оноо', 'Үсэг']))
-    expect(head.filter((h) => /\(\d+\)$/.test(String(h)))).toEqual(['Эцсийн хамгаалалт (40)']) // эцсийн тайланд зөвхөн эцсийн хамгаалалт
+    // Тэнхимийн загвар: анги бүрт гарчиг + толгой мөр; зөвхөн эцсийн хамгаалалт
+    const heads: unknown[][] = []
+    ws.eachRow((row) => { if (row.getCell(1).value === '№') heads.push((row.values as unknown[]).slice(1)) })
+    expect(heads.length).toBeGreaterThan(0)
+    expect(heads[0].slice(0, 3)).toEqual(['№', 'Оюутны код', 'Оюутны нэр'])
+    expect(heads[0].slice(-5)).toEqual(['Нийт оноо', '10 онооноос', 'Эцсийн оноо', 'Үсэг', 'Тайлбар'])
+    expect(String(ws.getCell(1, 1).value)).toContain('дүнгийн тайлан')
     expect(ws.rowCount).toBeGreaterThan(3)
     expect((await as('t1').get(`${url}/grades.xlsx`)).status).toBe(403)
   })
