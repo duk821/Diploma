@@ -136,7 +136,7 @@ function ReportTab({ d, canWrite, onSaved }: { d: Report; canWrite: boolean; onS
         <Metric label="Эцсийн дүн гарсан" value={`${graded}/${d.grades.length}`} warn={graded < d.grades.length} />
         <Metric label="Эцсийн хамгаалалт" value={d.final.date ?? '—'} sub={[d.final.time, d.final.room].filter(Boolean).join(' · ')} />
       </div>
-      <FormCard key={JSON.stringify(d.form)} d={d} canWrite={canWrite} onSaved={onSaved} />
+      {canWrite && <FormCard key={JSON.stringify(d.form)} d={d} canWrite={canWrite} onSaved={onSaved} />}
       <Card className="overflow-hidden">
         <CardHeader title="Оюутан, сэдэв" />
         {!d.students.length ? <EmptyState title="Хамгаалалтад орох оюутан алга" /> : (

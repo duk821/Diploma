@@ -989,18 +989,22 @@ describe('P8 үзлэг, хамгаалалтын бэлтгэл (logic.docx 4.8
     expect((await as('t1').patch(url, { repo_url: '' })).body.project.repo_url).toBeNull()
   })
 
-  test('самбар: ментор багш өөрийн төслийг харна, хамааралгүй багшид хоосон, оюутан 403', async () => {
+  test('самбар: ментор багш өөрийн төслийг харна, материал илгээсэн төслийг бусад багш харж үнэлнэ, оюутан 403', async () => {
     expect((await as('s1').get(`/api/milestones/${ms.insp1}/board`)).status).toBe(403)
     const b = await as('t1').get(`/api/milestones/${ms.insp1}/board`)
     expect(b.body.rows.find((r: { project_id: number }) => r.project_id === pS1)).toMatchObject({ as_advisor: true, can_evaluate: true })
-    expect((await as('t3').get(`/api/milestones/${ms.insp1}/board`)).body.rows).toHaveLength(0)
+    const other = (await as('t3').get(`/api/milestones/${ms.insp1}/board`)).body.rows as { project_id: number; submission: unknown }[]
+    expect(other.every((r) => r.submission)).toBe(true) // материал илгээгээгүй төсөл харагдахгүй
+    expect(other.find((r) => r.project_id === pS1)).toMatchObject({ as_advisor: false, can_evaluate: true })
+    expect((await as('t3').get(`/api/projects/${pS1}/milestones/${ms.insp1}/evaluation`)).status).toBe(200)
+    expect((await as('t3').put(`/api/projects/${pS1}/milestones/${ms.insp1}/evaluation`, { feedback: '', scores: [] })).status).toBe(200) // trigger зөвшөөрнө
   })
 
-  test('илгээлтийн сэтгэгдэл: гишүүн ба ментор багш; хамааралгүй 403', async () => {
+  test('илгээлтийн сэтгэгдэл: гишүүн ба багш; хамааралгүй оюутан 403', async () => {
     const subs = (await as('s1').get(`/api/projects/${pS1}/submissions`)).body.submissions as { id: number }[]
     expect(subs.length).toBeGreaterThan(0)
     const url = `/api/submissions/${subs[0].id}/comments`
-    expect((await as('t3').post(url, { body: 'x' })).status).toBe(403)
+    expect((await as('s2').post(url, { body: 'x' })).status).toBe(403)
     expect((await as('s1').post(url, { body: '' })).status).toBe(400)
     expect((await as('s1').post(url, { body: 'Хувилбар 1-ийг шалгана уу' })).status).toBe(201)
     const r = await as('t1').post(url, { body: 'Бүлэг 2-ыг өргөжүүл' })

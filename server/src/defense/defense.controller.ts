@@ -11,11 +11,12 @@ import { parseId, score } from '../common/validation.js'
 import { asUser, CurrentUser, Roles, type AuthUser } from '../auth/auth.guard.js'
 import { memberIds, notify } from '../notify/notify.js'
 import { MANAGERS } from '../catalog/topics.controller.js'
+import { OPEN_EVAL } from '../evaluations/evaluations.controller.js'
 
 // Үзлэгийг хуанлийн өдрөөр (УБ цагаар, R1) хоцорсон эсэхийг тооцно
 const LATE = `((s.created_at at time zone 'Asia/Ulaanbaatar')::date > m.due_date)`
-/** Самбарт харагдах төсөл: эрхлэгч/НБ бүгд, бусад нь ментор багш эсвэл тухайн үзлэгийн комисс. */
-const VISIBLE = `($role in ('head', 'secretary') or p.advisor_id = $uid
+/** Самбарт харагдах төсөл: эрхлэгч/НБ бүгд, бусад нь тухайн үзлэгт материал илгээсэн төсөл эсвэл өөрийн комисс. */
+const VISIBLE = `($role in ('head', 'secretary') or exists (select 1 from submissions s where s.project_id = p.id and s.milestone_id = m.id)
   or exists (select 1 from committee_members c where c.milestone_id = m.id and c.user_id = $uid))`
 const CAN_EVAL = `($role = 'head' or p.advisor_id = $uid
   or exists (select 1 from committee_members c where c.milestone_id = m.id and c.user_id = $uid))`
@@ -104,7 +105,7 @@ export class DefenseController {
       const m = await q.query(`select id, code, name, max_score, due_date, is_open from milestones where id = $1`, [id])
       if (!m.rows[0]) throw notFound('Үзлэг олдсонгүй.')
       const { rows } = await q.query(
-        `select p.id as project_id, t.title, (p.advisor_id = $1) as as_advisor, (select a.full_name from users a where a.id = p.advisor_id) as advisor_name, (${sub(CAN_EVAL)}) and not project_stage_locked(p.id, m.id) as can_evaluate,
+        `select p.id as project_id, t.title, (p.advisor_id = $1) as as_advisor, (select a.full_name from users a where a.id = p.advisor_id) as advisor_name, (${sub(CAN_EVAL)} or ${sub(OPEN_EVAL)}) and not project_stage_locked(p.id, m.id) as can_evaluate,
                 project_stage_locked(p.id, m.id) as locked,
                 coalesce((select string_agg(u.full_name, ', ' order by pm.is_leader desc) from project_members pm join users u on u.id = pm.student_id
                            where pm.project_id = p.id), '') as members,
