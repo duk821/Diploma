@@ -4,15 +4,15 @@
 // Засах, устгах, тогтоох — зохиогч эсвэл эрхлэгч/нарийн бичиг. Хавсралт ≤5, Storage signed URL-аар.
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
-import { BarChart3, ClipboardList, Download, MessageCircle, Paperclip, Pencil, Pin, PinOff, ThumbsUp, Trash2, X } from 'lucide-react'
+import { BarChart3, Download, MessageCircle, Paperclip, Pencil, Pin, PinOff, ThumbsUp, Trash2, X } from 'lucide-react'
 import { useUser } from '@/components/auth'
-import { Avatar, Badge, Button, ConfirmDialog, Dialog, ErrorState, Field, Input, LoadingState, Select, Tabs, Textarea } from '@/components/ui'
+import { Avatar, Badge, Button, ConfirmDialog, Dialog, ErrorState, Field, Input, LoadingState, Textarea } from '@/components/ui'
 import { del, get, post, put } from '@/lib/api'
 import { ROLE_LABEL } from '@/lib/labels'
 import type { Post, PostComment } from '@/lib/types'
 import { useAction } from '@/lib/useAction'
 import { useAsync } from '@/lib/useAsync'
-import { cn, formatDate, formatDateTime, TIME_ZONE } from '@/lib/utils'
+import { cn, formatDate, formatDateTime } from '@/lib/utils'
 
 const MAX_FILES = 5
 const MIME = [
@@ -21,7 +21,6 @@ const MIME = [
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ]
-type Filter = 'all' | 'task' | 'notice'
 interface Draft {
   id: number | null
   kind: 'notice' | 'task'
@@ -56,7 +55,6 @@ export function Channel() {
   const user = useUser()
   const teacher = ['head', 'secretary', 'advisor'].includes(user.role)
   const manager = user.role === 'head' || user.role === 'secretary'
-  const [filter, setFilter] = useState<Filter>('all')
   const s = useAsync(() => get<{ posts: Post[] }>('/posts'))
   const [draft, setDraft] = useState<Draft | null>(null)
   const [thread, setThread] = useState<Post | null>(null)
@@ -72,9 +70,7 @@ export function Channel() {
   if (s.loading && !s.data) return <LoadingState />
   if (s.error || !s.data) return <ErrorState error={s.error} onRetry={s.reload} />
   const posts = s.data.posts
-  const shown = posts.filter((p) => filter === 'all' || p.kind === filter)
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(new Date())
-  const openTasks = posts.filter((p) => p.kind === 'task' && p.due_date && p.due_date >= today).sort((a, b) => a.due_date!.localeCompare(b.due_date!))
+  const shown = posts
   const replace = (p: Post) => s.setData({ posts: posts.map((x) => (x.id === p.id ? p : x)) })
 
   async function save() {
@@ -128,20 +124,16 @@ export function Channel() {
   return (
     <>
       <h2 className="mt-8 mb-4 text-lg font-bold text-heading">Тэнхимийн нэгдсэн суваг</h2>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className={cn('grid gap-6', manager && 'lg:grid-cols-[minmax(0,1fr)_300px]')}>
         <div className="min-w-0 space-y-4">
           {teacher && (
             <div className="flex w-full items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3.5 shadow-card transition hover:shadow-lift">
               <Avatar name={user.full_name} className="size-9 text-xs" />
               <button type="button" onClick={() => compose('notice')} className="flex-1 rounded-xl bg-paper px-4 py-2.5 text-left text-sm text-slate-400 ring-1 ring-line hover:bg-muted">
-                Мэдэгдэл бичих эсвэл үзлэгийн даалгавар үүсгэх…
-              </button>
-              <button type="button" onClick={() => compose('task')} className="hidden items-center gap-1.5 text-[13px] font-medium text-brand-600 hover:underline sm:inline-flex">
-                <ClipboardList className="size-4" aria-hidden="true" /> Даалгавар
+                Мэдэгдэл бичих…
               </button>
             </div>
           )}
-          <Tabs value={filter} onChange={setFilter} label="Шүүлтүүр" items={[{ value: 'all', label: 'Бүгд' }, { value: 'task', label: 'Даалгавар' }, { value: 'notice', label: 'Мэдэгдэл' }]} />
           {shown.length === 0 && <p className="rounded-2xl border border-line bg-surface px-5 py-8 text-center text-sm text-slate-500">Одоогоор пост алга.</p>}
           {shown.map((p) => (
             <article key={p.id} id={`post-${p.id}`} className={cn('scroll-mt-24 overflow-hidden rounded-2xl border bg-surface shadow-card', p.pinned ? 'border-accent-200' : 'border-line')}>
@@ -192,22 +184,9 @@ export function Channel() {
             </article>
           ))}
         </div>
+        {manager && (
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
-          <section className="panel">
-            <div className="px-5 pt-5 pb-2"><p className="text-[11px] font-semibold tracking-[0.14em] text-slate-400 uppercase">Нээлттэй даалгавар</p></div>
-            <ul className="px-3 pb-3">
-              {openTasks.length === 0 && <li className="px-2 py-3 text-sm text-slate-500">Одоогоор алга.</li>}
-              {openTasks.map((t) => (
-                <li key={t.id}>
-                  <a href={`#post-${t.id}`} className="block rounded-md px-2 py-2 hover:bg-muted">
-                    <span className="block truncate text-[13px] font-medium text-navy-900">{t.title}</span>
-                    <span className="block text-[11.5px] text-slate-500">Хугацаа: {formatDate(t.due_date)}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </section>
-          {manager && (
+          {(
             <Link href="/final-report" className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 shadow-card transition hover:shadow-lift">
               <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><BarChart3 className="size-5" aria-hidden="true" /></span>
               <span className="min-w-0 flex-1">
@@ -217,6 +196,7 @@ export function Channel() {
             </Link>
           )}
         </aside>
+        )}
       </div>
 
       <Dialog
@@ -228,17 +208,9 @@ export function Channel() {
       >
         {draft && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Төрөл" required>
-              {(id) => (
-                <Select id={id} value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as Draft['kind'] })}>
-                  <option value="notice">Мэдэгдэл</option>
-                  <option value="task">Даалгавар</option>
-                </Select>
-              )}
-            </Field>
-            {draft.kind === 'task' ? (
-              <Field label="Хугацаа" required error={fields.due_date}>{(id) => <Input id={id} type="date" value={draft.due_date} onChange={(e) => setDraft({ ...draft, due_date: e.target.value })} />}</Field>
-            ) : <div />}
+            {draft.kind === 'task' && (
+              <Field label="Хугацаа" required error={fields.due_date} className="sm:col-span-2">{(id) => <Input id={id} type="date" value={draft.due_date} onChange={(e) => setDraft({ ...draft, due_date: e.target.value })} />}</Field>
+            )}
             <Field label="Гарчиг" required error={fields.title} className="sm:col-span-2">{(id) => <Input id={id} value={draft.title} maxLength={200} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />}</Field>
             <Field label="Агуулга" error={fields.body} className="sm:col-span-2">{(id) => <Textarea id={id} rows={6} maxLength={8000} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} />}</Field>
             <div className="space-y-2 sm:col-span-2">
