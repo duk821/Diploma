@@ -3,7 +3,7 @@
 // Сэдвийн дэлгэрэнгүй: агуулга, хэлэлцүүлэг (зөвхөн багш нар), эрхийн дагуух үйлдэл.
 // Товч харагдах нөхцөл нь API-ийн дүрмийг давтана; эцсийн шалгалтыг API хийнэ.
 import { useState } from 'react'
-import { AlertTriangle, CheckCircle2, Lock, Pencil, Send, Trash2, Unlock } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Lock, XCircle, Pencil, Send, Trash2, Unlock } from 'lucide-react'
 import { del, get, patch, post, put } from '@/lib/api'
 import { approvePct, PROJECT_STATUS, TOPIC_STATUS, TOPIC_VOTE, VOTE_PASS_PCT } from '@/lib/labels'
 import type { ProjectDetail, Topic, TopicComment, TopicVote } from '@/lib/types'
@@ -17,17 +17,17 @@ import { useToast } from './toast'
 import { Avatar, Badge, Button, ConfirmDialog, Dialog, ErrorState, Field, InfoRow, LoadingState, Notice, Select, Textarea } from './ui'
 
 type Detail = { topic: Topic; comments?: TopicComment[] }
-type Mode = 'view' | 'edit' | 'choose' | 'delete' | 'approve'
+type Mode = 'view' | 'edit' | 'choose' | 'delete' | 'approve' | 'cancel'
 
 export function TopicDialog({
   id,
-  hasProject,
+  mine,
   onClose,
   onChanged,
   onChosen,
 }: {
   id: number | null
-  hasProject: boolean
+  mine: ProjectDetail | null
   onClose: () => void
   onChanged: () => void
   onChosen: () => void
@@ -40,6 +40,8 @@ export function TopicDialog({
   const [codes, setCodes] = useState<string[]>([])
   const [size, setSize] = useState(1) // гүйцэтгэх хүний тоо: 1 бол багийн хэсэг гарахгүй
   const [comment, setComment] = useState('')
+  const [reason, setReason] = useState('')
+  const hasProject = !!mine
 
   const close = () => {
     setMode('view')
@@ -96,6 +98,21 @@ export function TopicDialog({
       onChosen()
     }
   }
+  // Өөрийн сэдвийг шууд цуцална; сэдвийн сангийн эзэмшиж буй сэдвийг тэнхимд хүсэлтээр (ProjectView-ийн TeamCard-тай ижил дүрэм).
+  const pr = mine?.project
+  const canCancel = !!t && student && !!t.is_mine && !!pr && !!mine?.access.is_leader && !pr.cancel_requested_at
+  const needsRequest = !!pr && pr.proposed_by_role !== 'student' && ['submitted', 'revision_requested', 'approved'].includes(pr.status)
+  async function cancel() {
+    if (!pr) return
+    const ok = needsRequest
+      ? await run('cancel', () => post(`/projects/${pr.id}/cancel-request`, { reason }), 'Цуцлах хүсэлт тэнхимд илгээгдлээ.')
+      : await run('cancel', async () => (await del(`/projects/${pr.id}`), true), 'Сэдэв цуцлагдлаа. Өөр сэдэв сонгож болно.')
+    if (ok) {
+      setReason('')
+      onChanged()
+      close()
+    }
+  }
   async function addComment(e: React.FormEvent) {
     e.preventDefault()
     if (!t) return
@@ -129,7 +146,7 @@ export function TopicDialog({
   return (
     <>
       <Dialog
-        open={id !== null && mode !== 'delete' && mode !== 'approve'}
+        open={id !== null && mode !== 'delete' && mode !== 'approve' && mode !== 'cancel'}
         onClose={close}
         size="lg"
         title={t?.title ?? 'Сэдэв'}
@@ -166,6 +183,7 @@ export function TopicDialog({
                 </Button>
               )}
               {canApprove && <Button icon={<CheckCircle2 className="size-4" />} onClick={() => setMode('approve')}>Батлах</Button>}
+              {canCancel && <Button variant="danger" icon={<XCircle className="size-4" />} onClick={() => setMode('cancel')}>{needsRequest ? 'Сэдэв цуцлах хүсэлт' : 'Сэдвээ цуцлах'}</Button>}
               {canChoose && mode === 'view' && <Button onClick={() => { setSize(t.min_members); setMode('choose') }}>Сонгох</Button>}
               {mode === 'choose' && <Button loading={busy === 'choose'} onClick={choose}>Хүсэлт илгээх</Button>}
             </>
@@ -269,6 +287,29 @@ export function TopicDialog({
         onConfirm={remove}
         onClose={() => setMode('view')}
       />
+      <Dialog
+        open={mode === 'cancel'}
+        onClose={() => setMode('view')}
+        title={needsRequest ? 'Сэдэв цуцлах хүсэлт' : 'Сэдвээ цуцлах уу?'}
+        description={t?.title}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setMode('view')} disabled={busy === 'cancel'}>Болих</Button>
+            <Button variant="danger" loading={busy === 'cancel'} disabled={needsRequest && !reason.trim()} onClick={cancel}>{needsRequest ? 'Хүсэлт илгээх' : 'Цуцлах'}</Button>
+          </>
+        }
+      >
+        {needsRequest ? (
+          <>
+            <p className="mb-3 text-sm text-slate-600">Сэдвийн сангаас сонгосон сэдвийг тэнхим зөвшөөрсний дараа цуцлана. Зөвшөөрвөл төсөл{pr?.status === 'approved' ? ', оноо, материал' : ''} устаж, та өөр сэдэв сонгож болно.</p>
+            <Field label="Шалтгаан" required error={fields.reason}>
+              {(fid) => <Textarea id={fid} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />}
+            </Field>
+          </>
+        ) : (
+          <p className="text-sm text-slate-600">Төсөл{pr?.status === 'approved' ? ', оноо, материал' : ''} устаж, энэ сэдэв хасагдана. Дараа нь өөр сэдэв сонгох эсвэл санал болгож болно.</p>
+        )}
+      </Dialog>
     </>
   )
 }

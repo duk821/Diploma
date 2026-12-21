@@ -192,10 +192,11 @@ function Topics({ initialTab }: { initialTab: Tab }) {
 
       <TopicDialog
         id={openId}
-        hasProject={hasProject}
+        mine={mine.data && 'access' in mine.data ? mine.data : null}
         onClose={() => setOpenId(null)}
         onChanged={() => {
           topics.reload()
+          mine.reload()
           setRev((n) => n + 1)
         }}
         onChosen={() => router.push('/my-project')}

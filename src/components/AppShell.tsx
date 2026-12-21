@@ -12,6 +12,7 @@ import {
   FileText,
   FolderKanban,
   GraduationCap,
+  HelpCircle,
   LayoutDashboard,
   Lightbulb,
   ListChecks,
@@ -353,6 +354,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
             <TermSwitcher canSwitch={user.role === 'head' || isSecretary(user)} />
             <div className="ml-auto flex items-center gap-2">
+              <a href="/garyn-avlaga.pdf" target="_blank" rel="noreferrer" className="top-chip flex h-10 items-center gap-1.5 rounded-full px-3 text-[13px] text-slate-500 hover:text-heading" title="Хэрэглэгчийн гарын авлага">
+                <HelpCircle className="size-[18px]" aria-hidden />
+                <span className="hidden sm:inline">Тусламж</span>
+              </a>
               <ThemeToggle />
               <div className="top-chip flex size-10 items-center justify-center rounded-full">
                 <NotificationBell />
