@@ -347,7 +347,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
       <div className="transition-[padding] duration-300 ease-out lg:pl-[calc(var(--sb)+12px)]">
-        <header className="sticky top-0 z-20 px-3 pt-3 sm:px-6">
+        <header className="sticky top-0 z-30 px-3 pt-3 sm:px-6">
           <div className="flex h-14 items-center gap-3">
             <button type="button" className="top-chip flex size-10 items-center justify-center rounded-full text-slate-600 lg:hidden" onClick={() => setOpen(true)} aria-label="Цэс нээх">
               <Menu className="size-5" />
