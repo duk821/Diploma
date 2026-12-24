@@ -123,7 +123,7 @@ export const NAV: Record<Role, NavGroup[]> = {
   admin: [{ items: [I.home] }, { title: GRADES, items: [I.users] }],
   external: [], // нэвтрэхгүй
   // Тэнхимийн туслах: зөвхөн эцсийн хамгаалалтын протокол хөтөлнө
-  dept_assistant: [{ items: [I.home, I.users] }, { title: FLOW, items: [I.protocol, I.graduation] }],
+  dept_assistant: [{ items: [I.home, I.users] }, { title: FLOW, items: [I.protocol] }],
 }
 
 

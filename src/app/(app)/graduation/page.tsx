@@ -15,7 +15,7 @@ const FLAGS: [Flag, string][] = [['survey_done', 'Судалгаа'], ['fee_paid
 
 export default function GraduationPage() {
   return (
-    <RoleGate roles={['secretary', 'head', 'dept_assistant']}>
+    <RoleGate roles={['secretary', 'head']}>
       <Graduation />
     </RoleGate>
   )
