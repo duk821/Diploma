@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import {
   ChevronDown,
+  ClipboardCheck,
   ClipboardList,
   Contact,
   FilePenLine,
@@ -67,6 +68,7 @@ const I = {
   reviews: { href: '/reviews', label: 'Шүүмж', icon: GraduationCap },
   committee: { href: '/committee', label: 'Комисс томилох', icon: UserCheck },
   settings: { href: '/settings', label: 'Үзлэгийн тохиргоо', icon: Settings2 },
+  graduation: { href: '/graduation', label: 'Төгсөлтийн ажил', icon: ClipboardCheck },
   users: { href: '/users', label: 'Хэрэглэгчийн бүртгэл', icon: Users, children: [
     { href: '/users/teacher', label: 'Багш' },
     { href: '/users/student', label: 'Оюутан' },
@@ -99,14 +101,15 @@ const ADVISOR: NavGroup[] = [
   { title: FLOW, items: [I.topics, I.projects, I.evaluations, I.surveys] },
 ]
 
-const SECRETARY_GROUP: NavGroup = { title: 'Нарийн бичиг', items: [I.settings, I.docs, I.committee, I.users] }
+// Хэрэглэгчийн бүртгэл Нүүрийн доор (navFor), төгсөлтийн ажил комиссын доор (2026-12)
+const SECRETARY_GROUP: NavGroup = { title: 'Нарийн бичиг', items: [I.settings, I.docs, I.committee, I.graduation] }
 
 export const NAV: Record<Role, NavGroup[]> = {
   head: HEAD,
   // Нарийн бичиг нь мөн ментор багш: багшийн цэс + өөрийн ажлын бүлэг
   // Тэмдэглэл, протокол, тайлан нь «Баримт бичиг»-ийн дэд таб (DOC_TABS)
   secretary: [
-    { items: [I.home, I.teachers] },
+    { items: [I.home, I.users, I.teachers] },
     { title: FLOW, items: [I.topics, I.projects, I.evaluations, I.reviews, I.surveys] },
     // «Дүн ба тохиргоо» бүлэггүй: тохиргоо энд, багш нар нүүрний доор
     SECRETARY_GROUP,
@@ -120,7 +123,7 @@ export const NAV: Record<Role, NavGroup[]> = {
   admin: [{ items: [I.home] }, { title: GRADES, items: [I.users] }],
   external: [], // нэвтрэхгүй
   // Тэнхимийн туслах: зөвхөн эцсийн хамгаалалтын протокол хөтөлнө
-  dept_assistant: [{ items: [I.home] }, { title: FLOW, items: [I.protocol, I.users] }],
+  dept_assistant: [{ items: [I.home, I.users] }, { title: FLOW, items: [I.protocol, I.graduation] }],
 }
 
 
@@ -151,7 +154,16 @@ function useHasReviews(role: Role) {
 }
 function navFor(role: Role, hasReviews: boolean, actingSecretary: boolean): NavGroup[] {
   // Өөрийгөө нарийн бичгээр томилсон эрхлэгч: нарийн бичгийн бүлэг нэмэгдэнэ (тохиргоо давхардахгүй)
-  const base = actingSecretary ? [...NAV[role].map((g) => ({ ...g, items: g.items.filter((i) => !SECRETARY_GROUP.items.includes(i)) })), SECRETARY_GROUP] : NAV[role]
+  // Хэрэглэгчийн бүртгэл нарийн бичигтэй адил Нүүрийн доор
+  const base = actingSecretary
+    ? [
+        ...NAV[role].map((g, i) => {
+          const items = g.items.filter((x) => !SECRETARY_GROUP.items.includes(x) && x !== I.users)
+          return { ...g, items: i === 0 ? [items[0], I.users, ...items.slice(1)] : items }
+        }),
+        SECRETARY_GROUP,
+      ]
+    : NAV[role]
   // Шүүмжлэгчийг зөвхөн нарийн бичиг ононо: томилогдсон эрхлэгчид ч «Шүүмж» цэс хэрэгтэй
   if (!hasReviews && !actingSecretary) return base
   return base.map((g) => (g.title === FLOW ? { ...g, items: [...g.items.slice(0, 1), I.reviews, ...g.items.slice(1)] } : g))
@@ -161,7 +173,7 @@ const FLOW_HREFS = FLOW_TABS.map((t) => t.href)
 /** «Баримт бичиг» доторх табууд — тус бүр өөрийн хуудастай. */
 const DOC_TABS: (NavItem & { roles: Role[] })[] = [
   { ...I.notebook, roles: ['secretary'] }, // эрхлэгчид харагдахгүй (2026-12)
-  { ...I.protocol, roles: ['secretary', 'dept_assistant'] },
+  { ...I.protocol, roles: ['dept_assistant'] }, // нарийн бичигт харагдахгүй (2026-12)
   { ...I.finalReport, roles: ['head', 'secretary'] },
 ]
 const DOC_HREFS = DOC_TABS.map((t) => t.href)

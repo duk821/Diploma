@@ -44,7 +44,7 @@ const ubTime = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: TIM
 
 export default function ProtocolPage() {
   return (
-    <RoleGate roles={['dept_assistant', 'head', 'secretary']}>
+    <RoleGate roles={['dept_assistant', 'head']}>
       <ProtocolLoader />
     </RoleGate>
   )

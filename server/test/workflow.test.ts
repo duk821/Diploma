@@ -1258,9 +1258,10 @@ describe('Эцсийн хамгаалалтын протокол: тэнхими
     expect(rows[0]).toMatchObject({ role: 'dept_assistant', position: 'МСМТ-ийн туслах', is_active: true, n: 1 })
   })
 
-  test('эрх: туслах бичнэ; эрхлэгч, нарийн бичиг зөвхөн харна; багш, оюутан 403; бусад үзлэгт 400', async () => {
+  test('эрх: туслах бичнэ; эрхлэгч зөвхөн харна; нарийн бичиг, багш, оюутан 403; бусад үзлэгт 400', async () => {
     expect((await as('t1').get(base())).status).toBe(403)
     expect((await as('s1').get(base())).status).toBe(403)
+    expect((await as('sec').get(base())).status).toBe(403)
     expect((await as('head').get(base())).status).toBe(200)
     const g = await as('asst').get(base())
     expect(g.status, JSON.stringify(g.body)).toBe(200)

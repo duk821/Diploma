@@ -1,0 +1,68 @@
+'use client'
+
+// Төгсөлтийн ажил: оюутан бүрийн судалгаа, хураамж, Turnitin, бүтээлийн сан, дипломын дугаарыг нарийн бичиг/туслах тэмдэглэнэ.
+import { useState } from 'react'
+import { Search } from 'lucide-react'
+import { RoleGate } from '@/components/auth'
+import { Card, EmptyState, ErrorState, Input, LoadingState, PageHeader, Table, Td, Th } from '@/components/ui'
+import { get, patch, qs } from '@/lib/api'
+import type { User } from '@/lib/types'
+import { useAction } from '@/lib/useAction'
+import { useAsync } from '@/lib/useAsync'
+
+type Flag = 'survey_done' | 'fee_paid' | 'turnitin' | 'repository'
+const FLAGS: [Flag, string][] = [['survey_done', 'Судалгаа'], ['fee_paid', 'Хураамж'], ['turnitin', 'Turnitin'], ['repository', 'Бүтээлийн сан']]
+
+export default function GraduationPage() {
+  return (
+    <RoleGate roles={['secretary', 'head', 'dept_assistant']}>
+      <Graduation />
+    </RoleGate>
+  )
+}
+
+function Graduation() {
+  const [q, setQ] = useState('')
+  const s = useAsync(() => get<{ users: User[] }>(`/users${qs({ group: 'student', q })}`), [q])
+  const { run } = useAction()
+  // Шууд хадгалаад мөрийг серверийн хариугаар солино (хүснэгтийг дахин ачаалахгүй)
+  async function mark(u: User, v: Partial<Pick<User, Flag | 'diploma'>>) {
+    const r = await run(`m${u.id}`, () => patch<{ user: User }>(`/users/${u.id}`, v))
+    if (r && s.data) s.setData({ users: s.data.users.map((x) => (x.id === u.id ? r.user : x)) })
+  }
+  const list = s.data?.users ?? []
+
+  return (
+    <>
+      <PageHeader title="Төгсөлтийн ажил" description="Оюутан бүрээр судалгаа бөглөсөн, хураамж төлсөн, Turnitin, бүтээлийн санд оруулсныг тэмдэглэж, дипломын дугаарыг оруулна. Шууд хадгалагдана." />
+      <div className="relative mb-4">
+        <Search className="pointer-events-none absolute left-3 top-3 size-4 text-slate-400" />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Нэр, имэйл, оюутны код" className="pl-9" aria-label="Хайх" />
+      </div>
+      <Card>
+        {s.loading ? <LoadingState /> : s.error ? <ErrorState error={s.error} onRetry={s.reload} /> : !list.length ? <EmptyState title="Оюутан олдсонгүй" /> : (
+          <Table>
+            <thead>
+              <tr>
+                <Th>Оюутан</Th>
+                {FLAGS.map(([k, l]) => <Th key={k} className="text-center">{l} <span className="font-normal text-slate-400">{list.filter((u) => u[k]).length}/{list.length}</span></Th>)}
+                <Th>Диплом</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((u) => (
+                <tr key={u.id}>
+                  <Td className="font-medium">{u.full_name}{u.student_code && <span className="ml-1 text-xs text-slate-500">{u.student_code}</span>}</Td>
+                  {FLAGS.map(([k, l]) => (
+                    <Td key={k} className="text-center"><input type="checkbox" className="size-4 accent-brand-600" checked={u[k]} onChange={(e) => mark(u, { [k]: e.target.checked })} aria-label={`${u.full_name}: ${l}`} /></Td>
+                  ))}
+                  <Td><Input key={u.diploma ?? ''} defaultValue={u.diploma ?? ''} onBlur={(e) => e.target.value !== (u.diploma ?? '') && mark(u, { diploma: e.target.value })} className="h-9 w-40" aria-label={`${u.full_name}: диплом`} /></Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        )}
+      </Card>
+    </>
+  )
+}

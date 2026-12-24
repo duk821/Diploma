@@ -57,7 +57,7 @@ export class ProtocolController {
   constructor(@Inject(DATABASE) private readonly db: Database) {}
 
   @Get('milestones/:id/defense-protocol')
-  @Roles('dept_assistant', 'head', 'secretary')
+  @Roles('dept_assistant', 'head') // нарийн бичигт харагдахгүй (2026-12)
   async get(@CurrentUser() user: AuthUser, @Param('id') raw: string) {
     return asUser(this.db, user, (q) => loadDefenseProtocol(q, parseId(raw)))
   }
