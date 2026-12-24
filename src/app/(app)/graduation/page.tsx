@@ -28,7 +28,7 @@ function Graduation() {
   const s = useAsync(() => get<{ users: User[] }>(`/users${qs({ group: 'student', q })}`), [q])
   const { run } = useAction()
   // Шууд хадгалаад мөрийг серверийн хариугаар солино (хүснэгтийг дахин ачаалахгүй)
-  async function mark(u: User, v: Partial<Pick<User, Flag | 'diploma'>>) {
+  async function mark(u: User, v: Partial<Pick<User, Flag>>) {
     const r = await run(`m${u.id}`, () => patch<{ user: User }>(`/users/${u.id}`, v))
     if (r && s.data) s.setData({ users: s.data.users.map((x) => (x.id === u.id ? r.user : x)) })
   }
@@ -36,7 +36,7 @@ function Graduation() {
 
   return (
     <>
-      <PageHeader title="Төгсөлтийн ажил" description="Оюутан бүрээр судалгаа, хураамж, Turnitin, бүтээлийн сан, дипломын дугаар, мөн ЭЗС албанаас ромбо, диплом, тууз, төгсөлтийн хувцас авсныг тэмдэглэнэ. Шууд хадгалагдана." />
+      <PageHeader title="Төгсөлтийн ажил" description="Оюутан бүрээр судалгаа, хураамж, Turnitin, бүтээлийн сан, мөн ЭЗС албанаас ромбо, диплом, тууз, төгсөлтийн хувцас авсныг тэмдэглэнэ. Шууд хадгалагдана." />
       <div className="relative mb-4">
         <Search className="pointer-events-none absolute left-3 top-3 size-4 text-slate-400" />
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Нэр, имэйл, оюутны код" className="pl-9" aria-label="Хайх" />
@@ -50,7 +50,6 @@ function Graduation() {
                 <Th>Овог</Th>
                 <Th>Нэр</Th>
                 {FLAGS.map(([k, l]) => <Th key={k} className="text-center">{l} <span className="font-normal text-slate-400">{list.filter((u) => u[k]).length}/{list.length}</span></Th>)}
-                <Th>Диплом</Th>
                 {ITEMS.map(([k, l]) => <Th key={k} className="min-w-28 text-center">{l} <span className="font-normal text-slate-400">{list.filter((u) => u[k]).length}/{list.length}</span></Th>)}
               </tr>
             </thead>
@@ -62,7 +61,6 @@ function Graduation() {
                   <Td>{u.first_name ? u.last_name || '—' : '—'}</Td>
                   <Td className="font-medium">{u.first_name || u.full_name}</Td>
                   {FLAGS.map(([k, l]) => <Check key={k} u={u} k={k} l={l} mark={mark} />)}
-                  <Td><Input key={u.diploma ?? ''} defaultValue={u.diploma ?? ''} onBlur={(e) => e.target.value !== (u.diploma ?? '') && mark(u, { diploma: e.target.value })} className="h-9 w-40" aria-label={`${u.full_name}: диплом`} /></Td>
                   {ITEMS.map(([k, l]) => <Check key={k} u={u} k={k} l={l} mark={mark} />)}
                 </tr>
               ))}
