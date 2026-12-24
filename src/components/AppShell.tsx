@@ -215,7 +215,7 @@ function Sidebar({ role, actingSecretary = false, collapsed, onToggle, onNavigat
           </span>
           {!collapsed && (
             <span className="min-w-0 leading-tight">
-              <span className="block truncate text-[15px] font-bold text-heading">СЭЗИС · МСМТ</span>
+              <span className="block truncate text-[15px] font-bold text-heading">СЭЗИС МСМТ</span>
             </span>
           )}
         </Link>
