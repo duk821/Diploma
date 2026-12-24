@@ -3,9 +3,11 @@
 // Багш нар (design.html pg-teachers; logic.docx 4.14): карт дарахад дэлгэрэнгүй.
 import { useState } from 'react'
 import { BookOpen, Mail, MapPin, Search, Users } from 'lucide-react'
+import { useUser } from '@/components/auth'
 import { Avatar, Dialog, EmptyState, ErrorState, Input, LoadingState, PageHeader } from '@/components/ui'
+import { USER_ADMIN_ROLES, useUserAdmin } from '@/components/UserAdmin'
 import { get } from '@/lib/api'
-import type { Teacher } from '@/lib/types'
+import type { Teacher, User } from '@/lib/types'
 import { useAsync } from '@/lib/useAsync'
 import { cn } from '@/lib/utils'
 
@@ -27,6 +29,11 @@ export default function TeachersPage() {
   const s = useAsync(() => get<{ teachers: Teacher[] }>('/teachers'))
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<Teacher | null>(null)
+  // Эрхлэгч/нарийн бичиг/админд карт бүрт «…» (засах, нууц үг, хаах): /teachers-д is_active г.м. байхгүй тул /users-ээс авна
+  const admin = USER_ADMIN_ROLES.includes(useUser().role)
+  const users = useAsync(() => (admin ? get<{ users: User[] }>('/users') : Promise.resolve({ users: [] as User[] })), [admin])
+  const byId = new Map((users.data?.users ?? []).map((u) => [u.id, u]))
+  const ua = useUserAdmin(() => { s.reload(); users.reload() })
   const needle = q.trim().toLowerCase()
   const list = (s.data?.teachers ?? []).filter((t) => !needle || `${t.full_name} ${t.research ?? ''} ${t.courses ?? ''}`.toLowerCase().includes(needle))
 
@@ -50,14 +57,14 @@ export default function TeachersPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {list.map((t, i) => (
+            <div key={t.id} className="relative">
             <button
-              key={t.id}
               type="button"
               onClick={() => setOpen(t)}
-              className="group flex animate-rise flex-col panel hover-lift text-left"
+              className="group flex size-full animate-rise flex-col panel hover-lift text-left"
               style={{ animationDelay: `${Math.min(i, 12) * 40}ms` }}
             >
-              <div className="flex items-center gap-4 px-5 pt-5">
+              <div className={cn('flex items-center gap-4 px-5 pt-5', admin && 'pr-12')}>
                 <Photo t={t} className="size-20" />
                 <div className="min-w-0">
                   <p className="truncate text-base font-bold text-heading group-hover:text-brand-600">{t.full_name}</p>
@@ -79,6 +86,8 @@ export default function TeachersPage() {
                 <Stat icon={BookOpen} value={t.open_topics} label="Нээлттэй сэдэв" />
               </div>
             </button>
+            {byId.has(t.id) && <div className="absolute top-3 right-3">{ua.menu(byId.get(t.id)!)}</div>}
+            </div>
           ))}
         </div>
       )}
@@ -103,6 +112,7 @@ export default function TeachersPage() {
           </div>
         )}
       </Dialog>
+      {ua.dialogs}
     </>
   )
 }
