@@ -10,7 +10,7 @@ import { ANONYMOUS, type Database, type Role } from '../db/database.js'
 import { HttpError, badRequest } from '../common/errors.js'
 import { changePasswordSchema, loginSchema, password, USER_COLUMNS } from '../users/schemas.js'
 import { imageMime } from '../imports/parse.js'
-import { asUser, CurrentUser, Public, type AuthUser } from './auth.guard.js'
+import { asUser, CurrentUser, EFFECTIVE_ROLE, Public, type AuthUser } from './auth.guard.js'
 import type { LoginLimiter } from './login-limiter.js'
 import { checkPassword, DUMMY_HASH, hashPassword, signToken } from './tokens.js'
 import type { Mailer } from '../mail/mailer.js'
@@ -32,7 +32,7 @@ const resetSchema = z.object({ token: tokenSchema.shape.token, password })
 const RESET_TTL_MIN = 30
 const PHOTO_MAX_BYTES = 3 * 1024 * 1024
 // photo_version: зураг солиход URL өөрчлөгдөж браузерын кэш шинэчлэгдэнэ
-const ME_COLUMNS = `${USER_COLUMNS}, exists (select 1 from user_photos p where p.user_id = users.id) as has_photo,
+const ME_COLUMNS = `${USER_COLUMNS.replace(' role,', ` ${EFFECTIVE_ROLE} as role,`)}, exists (select 1 from user_photos p where p.user_id = users.id) as has_photo,
   (select floor(extract(epoch from p.updated_at) * 1000)::bigint::text from user_photos p where p.user_id = users.id) as photo_version,
   (users.role = 'student' and exists (select 1 from academic_years y where y.is_active
      and not exists (select 1 from self_assessments s where s.student_id = users.id and s.academic_year_id = y.id))) as needs_self_assessment`

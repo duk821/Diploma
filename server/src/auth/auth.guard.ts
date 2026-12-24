@@ -55,7 +55,7 @@ export class AuthGuard implements CanActivate {
     const token: unknown = req.cookies?.[this.config.cookieName]
     const payload = typeof token === 'string' && token ? verifyToken(this.config.jwtSecret, token) : null
     if (!payload) throw unauthorized()
-    const { rows } = await this.db.read<AuthUser & { is_active: boolean }>(`select id, email, full_name, role, student_code, is_active,
+    const { rows } = await this.db.read<AuthUser & { is_active: boolean }>(`select id, email, full_name, ${EFFECTIVE_ROLE} as role, student_code, is_active,
             role = 'head' and id is not distinct from (select secretary_id from academic_years where is_active limit 1) as acting_secretary
        from users where id = $1`, [
       Number(payload.sub),
@@ -70,6 +70,11 @@ export class AuthGuard implements CanActivate {
     return true
   }
 }
+
+/** Улирлын нарийн бичиг: идэвхтэй улиралд томилогдсон багш тэр улиралд л нарийн бичгийн эрхтэй (users.role нь «advisor» хэвээр).
+ *  Улирал солигдоход дахин нэвтрэхгүйгээр шууд багшийн эрх рүү буцна. */
+export const EFFECTIVE_ROLE = `(case when users.role = 'advisor' and users.id = (select secretary_id from academic_years where is_active limit 1)
+  then 'secretary'::user_role else users.role end)`
 
 /** Нэвтэрсэн хэрэглэгчийн нэрээр транзакц (аудит, trigger-ийн эрх: app.user_id / app.role). */
 export function asUser<T>(db: Database, user: AuthUser, fn: (q: Queryable) => Promise<T>): Promise<T> {

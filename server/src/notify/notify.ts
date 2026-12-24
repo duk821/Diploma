@@ -26,6 +26,6 @@ export async function memberIds(q: Queryable, projectId: number): Promise<number
 }
 
 export async function managerIds(q: Queryable): Promise<number[]> {
-  const { rows } = await q.query<{ id: number }>(`select id from users where is_active and role in ('head', 'secretary')`)
+  const { rows } = await q.query<{ id: number }>(`select id from users where is_active and (role in ('head', 'secretary') or id = (select secretary_id from academic_years where is_active limit 1))`)
   return rows.map((r) => r.id)
 }

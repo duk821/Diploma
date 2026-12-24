@@ -916,10 +916,11 @@ describe('/settings: төгсөлт, шалгуур, комисс', () => {
     expect(y.status, JSON.stringify(y.body)).toBe(200)
     expect(y.body.academic_year).toMatchObject({ secretary_id: c.ids.t3, workload_rates: { inspection: 0.5, advisor: 2 } })
     const roleOf = async (id: number) => (await c.db.read<{ role: string }>(`select role from users where id = $1`, [id])).rows[0].role
-    // Томилгоогоор биш үүссэн нарийн бичиг (sec) хөндөгдөхгүй
-    expect([await roleOf(c.ids.t3), await roleOf(c.ids.sec)]).toEqual(['secretary', 'secretary'])
+    const meRole = async (k: string) => (await as(k).get('/api/auth/me')).body.user.role
+    // Томилогдсон багш идэвхтэй улиралд нарийн бичиг; DB-ийн эрх нь багш хэвээр. Томилгоогоор биш үүссэн нарийн бичиг (sec) хөндөгдөхгүй
+    expect([await roleOf(c.ids.t3), await meRole('t3'), await roleOf(c.ids.sec)]).toEqual(['advisor', 'secretary', 'secretary'])
     expect((await as('head').patch(url, { secretary_id: c.ids.sec })).status).toBe(200)
-    expect([await roleOf(c.ids.t3), await roleOf(c.ids.sec)]).toEqual(['advisor', 'secretary'])
+    expect([await roleOf(c.ids.t3), await meRole('t3'), await roleOf(c.ids.sec)]).toEqual(['advisor', 'advisor', 'secretary'])
     expect((await as('head').patch(url, { workload_rates: { unknown: 1 } })).status).toBe(400)
     const roles = async (path: string) => (await as('sec').get(path)).body.teachers.map((t: { role: string }) => t.role)
     expect(await roles('/api/teachers')).not.toContain('reviewer')
