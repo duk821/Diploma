@@ -64,14 +64,14 @@ export function MyTestimonial() {
         actions={t && <Badge tone={t.is_published ? 'green' : 'amber'}>{t.is_published ? 'Нийтлэгдсэн' : 'Хянагдаж байна'}</Badge>}
       />
       <CardBody className="space-y-4">
-        <Field label="Сэтгэгдэл" required error={fields.body}>
+        <Field label="Сэтгэгдэл" required error={fields.body} hint={form.body.trim().length < 10 ? `Хамгийн багадаа 10 тэмдэгт (${form.body.trim().length}/10)` : undefined}>
           {(id) => <Textarea id={id} rows={3} maxLength={1500} value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} placeholder="Диплом бичих явц, юу сурсан, юу хамгийн их тус болсон бэ…" />}
         </Field>
         <Field label="Доод курсийнханд өгөх зөвлөмж" error={fields.advice}>
           {(id) => <Textarea id={id} rows={3} maxLength={1500} value={form.advice} onChange={(e) => setForm({ ...form, advice: e.target.value })} placeholder="Сэдэв сонгох, цагаа төлөвлөх, хамгаалалтад бэлдэх…" />}
         </Field>
         <div className="flex justify-end">
-          <Button loading={busy === 'save'} disabled={form.body.trim().length < 10} onClick={save}>Хадгалах</Button>
+          <Button loading={busy === 'save'} disabled={!form.body.trim()} onClick={save}>Хадгалах</Button>
         </div>
       </CardBody>
     </Card>
