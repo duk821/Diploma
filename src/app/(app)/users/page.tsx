@@ -1,7 +1,7 @@
 'use client'
 
-import { useState } from 'react'
-import { KeyRound, Pencil, Plus, Search } from 'lucide-react'
+import { useId, useRef, useState, type ReactNode } from 'react'
+import { KeyRound, MoreHorizontal, Pencil, Plus, Power, Search } from 'lucide-react'
 import { RoleGate, useUser } from '@/components/auth'
 import { ImportButton } from '@/components/ImportDialog'
 import { Badge, Button, Card, Dialog, EmptyState, ErrorState, Field, Input, LoadingState, PageHeader, Select, Table, Td, Th } from '@/components/ui'
@@ -87,9 +87,11 @@ function Users() {
                   <Td>{ROLE_LABEL[u.role]}</Td>
                   <Td><Badge tone={u.is_active ? 'green' : 'slate'}>{u.is_active ? 'Идэвхтэй' : 'Идэвхгүй'}</Badge></Td>
                   <Td className="whitespace-nowrap text-right">
-                    <Button variant="ghost" size="sm" icon={<Pencil className="size-4" />} onClick={() => open(u)}>Засах</Button>
-                    <Button variant="ghost" size="sm" icon={<KeyRound className="size-4" />} onClick={() => setReset(u)}>Нууц үг</Button>
-                    {u.id !== me.id && <Button variant="ghost" size="sm" loading={busy === `a${u.id}`} onClick={() => toggleActive(u)}>{u.is_active ? 'Хаах' : 'Нээх'}</Button>}
+                    <RowMenu label={`${u.full_name}: үйлдэл`} busy={busy === `a${u.id}`} items={[
+                      { label: 'Засах', icon: <Pencil className="size-4" />, onClick: () => open(u) },
+                      { label: 'Нууц үг', icon: <KeyRound className="size-4" />, onClick: () => setReset(u) },
+                      ...(u.id !== me.id ? [{ label: u.is_active ? 'Хаах' : 'Нээх', icon: <Power className="size-4" />, onClick: () => toggleActive(u) }] : []),
+                    ]} />
                   </Td>
                 </tr>
               ))}
@@ -118,6 +120,30 @@ function Users() {
       <Dialog open={!!reset} onClose={() => setReset(null)} title={`Нууц үг шинэчлэх: ${reset?.full_name ?? ''}`} footer={<Button loading={busy === 'reset'} disabled={newPass.length < 8} onClick={resetPassword}>Шинэчлэх</Button>}>
         <Field label="Шинэ нууц үг" required error={fields.password} hint="8+ тэмдэгт">{(id) => <Input id={id} type="password" autoComplete="new-password" value={newPass} onChange={(e) => setNewPass(e.target.value)} />}</Field>
       </Dialog>
+    </>
+  )
+}
+
+/** «…» товч: дарахад мөрийн үйлдлүүд гарна. popover нь top layer-т гарч, хүснэгтийн overflow-д таслагдахгүй; гадна дарах/Esc-ээр хаагдана. */
+function RowMenu({ label, busy, items }: { label: string; busy?: boolean; items: { label: string; icon: ReactNode; onClick: () => void }[] }) {
+  const id = useId()
+  const menu = useRef<HTMLDivElement>(null)
+  function place(e: React.MouseEvent<HTMLButtonElement>) {
+    const r = e.currentTarget.getBoundingClientRect()
+    menu.current!.style.top = `${r.bottom + 4}px`
+    menu.current!.style.right = `${window.innerWidth - r.right}px`
+  }
+  return (
+    <>
+      <Button variant="ghost" size="sm" loading={busy} popoverTarget={id} onClick={place} aria-label={label} icon={<MoreHorizontal className="size-4" />} />
+      <div ref={menu} id={id} popover="auto" role="menu" className="panel fixed inset-auto m-0 w-44 p-1.5 shadow-lg">
+        {items.map((it) => (
+          <button key={it.label} type="button" role="menuitem" popoverTarget={id} popoverTargetAction="hide" onClick={it.onClick}
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-muted">
+            {it.icon}{it.label}
+          </button>
+        ))}
+      </div>
     </>
   )
 }
