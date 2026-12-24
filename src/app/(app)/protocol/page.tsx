@@ -169,12 +169,6 @@ function HeaderCard({ d, base, canWrite, onSaved }: { d: Protocol; base: string;
           <Field label="Хаана (өрөө)" error={fields.room}>{(id) => <Input id={id} value={f.room} onChange={set('room')} maxLength={60} placeholder="C102" disabled={!canWrite} />}</Field>
           <Field label="Эхэлсэн цаг" error={fields.started_at}>{(id) => <Input id={id} type="time" value={f.started_at} onChange={set('started_at')} disabled={!canWrite} />}</Field>
           <Field label="Дууссан цаг" error={fields.ended_at}>{(id) => <Input id={id} type="time" value={f.ended_at} onChange={set('ended_at')} disabled={!canWrite} />}</Field>
-          <Field label="Комиссын дарга" hint="Протоколд яг ингэж гарна. Хоосон бол комиссын бүрэлдэхүүнээс." error={fields.chair_name} className="col-span-2">
-            {(id) => <Input id={id} value={f.chair_name} onChange={set('chair_name')} maxLength={120} placeholder={chairDefault || 'Албан тушаал Овог.Нэр'} disabled={!canWrite} />}
-          </Field>
-          <Field label="Комиссын нарийн бичиг" hint="Жишээ нь: Д.ХУЛАН /ахлах багш/" error={fields.secretary_name} className="col-span-2">
-            {(id) => <Input id={id} value={f.secretary_name} onChange={set('secretary_name')} maxLength={120} placeholder={secretaryDefault || 'О.НЭР /албан тушаал/'} disabled={!canWrite} />}
-          </Field>
           <Field label="Дүгнэлт" hint="Протоколын төгсгөлд «Дүгнэлт:» гэж гарна. Мөр бүр тусдаа догол мөр болно." error={fields.conclusion} className="col-span-2">
             {(id) => <Textarea id={id} rows={4} value={f.conclusion} onChange={set('conclusion')} maxLength={8000} disabled={!canWrite} />}
           </Field>
@@ -183,8 +177,22 @@ function HeaderCard({ d, base, canWrite, onSaved }: { d: Protocol; base: string;
           <p className="font-semibold text-navy-900">Комиссын бүрэлдэхүүн</p>
           {!d.committee.length && <Notice tone="amber">Комисс томилоогүй байна. Эрхлэгч/нарийн бичиг «Комисс томилох»-оос тохируулна.</Notice>}
           <dl className="space-y-2">
-            <Officer label="Комиссын дарга" v={d.header.chair_name || chairDefault || null} />
-            <Officer label="Комиссын нарийн бичиг" v={d.header.secretary_name || secretaryDefault || null} />
+            {/* Комисст томилоогүй ч протоколд гараар бичнэ (хоосон бол комиссын бүрэлдэхүүнээс) */}
+            {canWrite ? (
+              <>
+                <Field label="Комиссын дарга" error={fields.chair_name}>
+                  {(id) => <Input id={id} value={f.chair_name} onChange={set('chair_name')} maxLength={120} placeholder={chairDefault || 'Жишээ: Профессор Б.Бат'} />}
+                </Field>
+                <Field label="Комиссын нарийн бичиг" error={fields.secretary_name}>
+                  {(id) => <Input id={id} value={f.secretary_name} onChange={set('secretary_name')} maxLength={120} placeholder={secretaryDefault || 'Жишээ: Д.ХУЛАН /ахлах багш/'} />}
+                </Field>
+              </>
+            ) : (
+              <>
+                <Officer label="Комиссын дарга" v={d.header.chair_name || chairDefault || null} />
+                <Officer label="Комиссын нарийн бичиг" v={d.header.secretary_name || secretaryDefault || null} />
+              </>
+            )}
             <div>
               <dt className="text-xs text-slate-500">Комиссын гишүүд</dt>
               <dd>
@@ -199,7 +207,7 @@ function HeaderCard({ d, base, canWrite, onSaved }: { d: Protocol; base: string;
               </dd>
             </div>
           </dl>
-          {!secretary && d.committee.length > 0 && <p className="text-xs text-amber-700">Комиссын нарийн бичиг томилоогүй тул шүүмжийн мөрийг «Нарийн бичиг» гэж гаргана.</p>}
+          {!secretary && !f.secretary_name.trim() && d.committee.length > 0 && <p className="text-xs text-amber-700">Комиссын нарийн бичиг томилоогүй тул шүүмжийн мөрийг «Нарийн бичиг» гэж гаргана.</p>}
         </div>
       </CardBody>
     </Card>
