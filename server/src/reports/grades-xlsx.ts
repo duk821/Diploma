@@ -1,7 +1,9 @@
 // Үзлэг/хамгаалалтын дүнгийн Excel: тэнхимийн «Дипломын үзлэг … sem.xlsx» загвар.
 //  · Багш бүрийн хуудас: төрөл бүрийн рубрик (шалгуур × түвшний тайлбар), оюутан бүр нэг багана, SUM.
 //  · «Дипломын сэдвүүд»: анги бүрээр хуваарь (эхлэх, дуусах).
-//  · «Нэгтгэсэн дүн»: анги бүрээр, багшийн хуудсуудын нийлбэр рүү томьёо, «Авсан оноо», «10 оноо авахаас».
+//  · «Санал зөвлөмж өгөх»: оюутан × багшийн санал зөвлөмж (үнэлгээний feedback).
+//  · «Нэгтгэл»: төрөл бүрээр шалгуур × (оюутан × багш), багшийн хуудас руу томьёо, оюутан бүрийн дундаж.
+//  · «Нэгтгэсэн дүн»: анги бүрээр, багшийн хуудсуудын нийлбэр рүү томьёо, «Авсан оноо», «<үзлэгийн жин> оноо авахаас».
 // Явцын үнэлгээ: үзлэг тус бүр нэг файл; эцсийн тайлан: эцсийн хамгаалалтын файл.
 import ExcelJS from 'exceljs'
 import type { Queryable } from '../db/database.js'
@@ -36,13 +38,14 @@ interface Evaluation {
   project_id: number
   evaluator_id: number
   evaluator: string
+  feedback: string
   scores: Record<string, number>
 }
 
 /** Ганц үзлэг/хамгаалалтын загвартай файл. */
 export async function milestoneWorkbook(q: Queryable, milestoneId: number) {
-  const ms = await q.query<{ id: number; name: string; year: string }>(
-    `select m.id, m.name, y.name as year from milestones m join academic_years y on y.id = m.academic_year_id where m.id = $1`,
+  const ms = await q.query<{ id: number; name: string; year: string; weight: number }>(
+    `select m.id, m.name, y.name as year, m.max_score::float as weight from milestones m join academic_years y on y.id = m.academic_year_id where m.id = $1`,
     [milestoneId],
   )
   const m = ms.rows[0]
@@ -73,7 +76,7 @@ export async function milestoneWorkbook(q: Queryable, milestoneId: number) {
       [milestoneId],
     ),
     q.query<Evaluation>(
-      `select e.project_id, e.evaluator_id, u.full_name as evaluator,
+      `select e.project_id, e.evaluator_id, u.full_name as evaluator, e.feedback,
               coalesce((select json_object_agg(s.criterion_id, s.score::float) from evaluation_scores s where s.evaluation_id = e.id), '{}') as scores
          from evaluations e join users u on u.id = e.evaluator_id
         where e.milestone_id = $1 and e.status = 'submitted'
@@ -93,6 +96,7 @@ export async function milestoneWorkbook(q: Queryable, milestoneId: number) {
 
   // 1. Багш бүрийн хуудас; нийлбэрийн нүдийг «Нэгтгэсэн дүн»-д томьёогоор холбоно
   const sumCell = new Map<string, { ref: string; value: number }>() // `${evaluator_id}:${project_id}`
+  const scoreCell = new Map<string, { ref: string; value: number | null }>() // `${evaluator_id}:${project_id}:${criterion_id}`
   const sheetNames = new Set<string>()
   const evaluators = [...new Map(evaluations.rows.map((e) => [e.evaluator_id, e.evaluator])).entries()]
   for (const [evaluatorId, evaluator] of evaluators) {
@@ -127,6 +131,7 @@ export async function milestoneWorkbook(q: Queryable, milestoneId: number) {
       crit.forEach((c, k) => {
         const row = ws.getRow(r + 4 + k)
         row.values = [k + 1, c.name, ...levels.map((l) => c.levels.find((x) => x.label === l.label)?.description ?? ''), ...list.map((p) => mine.find((e) => e.project_id === p.id)?.scores[c.id] ?? null)]
+        list.forEach((p, j) => scoreCell.set(`${evaluatorId}:${p.id}:${c.id}`, { ref: `${quote(ws.name)}!${ws.getColumn(first + j).letter}${r + 4 + k}`, value: mine.find((e) => e.project_id === p.id)?.scores[c.id] ?? null }))
         row.height = 60
         for (let i = 1; i < first + list.length; i++) {
           const cell = row.getCell(i)
@@ -194,7 +199,119 @@ export async function milestoneWorkbook(q: Queryable, milestoneId: number) {
   }
   ;[6.27, 14, 17.27, 58.73, 27.86, 17.73, 10.73, 10.73].forEach((w, i) => (topics.getColumn(i + 1).width = w))
 
-  // 3. Нэгтгэсэн дүн: анги бүрээр, үнэлэгч бүр нэг багана (багшийн хуудас руу томьёо)
+  // 3. Санал зөвлөмж өгөх: оюутан бүр нэг мөр, багш бүр нэг багана
+  const advice = wb.addWorksheet('Санал зөвлөмж өгөх', { pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } })
+  caption(advice.getCell(1, 4), title(''))
+  const ah = advice.getRow(2)
+  ah.values = ['№', 'Оюутны код', 'Оюутны нэр', 'Дипломын сэдэв', 'Дипломын төслийн төрөл', 'Удирдагч багш', ...evaluators.map(([, n]) => lastName(n))]
+  ah.height = 28.5
+  ah.eachCell((c) => {
+    c.font = { ...arial(11, true), color: { argb: 'FF000000' } }
+    c.fill = fill(4, 0.7999816888943144)
+    c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }
+    c.border = THIN
+  })
+  let ar = 3
+  for (const p of projects.rows) {
+    const notes = evaluators.map(([id]) => evaluations.rows.find((e) => e.project_id === p.id && e.evaluator_id === id)?.feedback.trim() || null)
+    if (p.postponed && !notes.some(Boolean)) notes[0] = 'хойшилсон'
+    for (const s of p.members) {
+      const row = advice.getRow(ar)
+      row.values = [ar - 2, s.code, s.name, p.title, p.type_name, p.advisor, ...notes]
+      for (let i = 1; i <= 6 + evaluators.length; i++) {
+        const c = row.getCell(i)
+        c.border = THIN
+        c.font = arial(11)
+        c.alignment = { horizontal: i === 1 ? 'center' : 'left', vertical: 'top', wrapText: true }
+      }
+      ar++
+    }
+  }
+  ;[6.27, 14, 17.27, 58.73, 27.86, 17.73, ...evaluators.map(() => 40)].forEach((w, i) => (advice.getColumn(i + 1).width = w))
+
+  // 4. Нэгтгэл: төрөл бүрээр шалгуур × (оюутан × багш), багшийн хуудас руу томьёо; оюутан бүрийн доор дундаж
+  const cmp = wb.addWorksheet('Нэгтгэл', { pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } })
+  let cr = 1
+  let cmpLevels = 4
+  for (const type of [...new Set(projects.rows.map((p) => p.thesis_type))]) {
+    const crit = byType.get(type) ?? []
+    const list = projects.rows
+      .filter((p) => p.thesis_type === type)
+      .map((p) => ({ p, evs: evaluators.filter(([id]) => sumCell.has(`${id}:${p.id}`)) }))
+      .filter((x) => x.evs.length)
+    if (!crit.length || !list.length) continue
+    const levels = crit[0].levels.length ? crit[0].levels : DEFAULT_LEVELS
+    cmpLevels = Math.max(cmpLevels, levels.length)
+    const first = 3 + levels.length
+    const last = first + list.reduce((a, x) => a + x.evs.length, 0) - 1
+    cmp.mergeCells(cr, 2, cr, 2 + levels.length)
+    const t = cmp.getCell(cr, 2)
+    t.value = `${typeName.get(type) ?? type}: Диплом ${genitive(m.name)} үнэлгээний рубрик`
+    t.font = arial(14, true)
+    t.alignment = { horizontal: 'center', vertical: 'middle' }
+    const head = cmp.getRow(cr + 3)
+    head.values = ['№', 'Шалгуур', ...levels.map((l) => `${l.label} (${l.min_score === l.max_score ? fmt(l.max_score) : `${fmt(l.min_score)}–${fmt(l.max_score)}`})`)]
+    head.height = 37.5
+    let col = first
+    for (const { p, evs } of list) {
+      if (evs.length > 1) cmp.mergeCells(cr + 3, col, cr + 3, col + evs.length - 1)
+      cmp.getCell(cr + 3, col).value = p.members.map((s) => s.name).join('\n')
+      evs.forEach(([, n], k) => {
+        const c = cmp.getCell(cr + 2, col + k)
+        c.value = lastName(n)
+        c.font = arial(10)
+        c.alignment = { horizontal: 'center' }
+      })
+      col += evs.length
+    }
+    for (let i = 1; i <= last; i++) {
+      const c = head.getCell(i)
+      c.font = i >= first ? { ...arial(11, true), color: { argb: 'FF000000' } } : arial(11, true)
+      c.fill = fill(i >= first ? 9 : 7)
+      c.alignment = i === 1 ? { vertical: 'middle' } : { horizontal: 'center', vertical: 'middle', wrapText: true }
+      c.border = THIN
+    }
+    crit.forEach((c, k) => {
+      const row = cmp.getRow(cr + 4 + k)
+      row.values = [k + 1, c.name, ...levels.map((l) => c.levels.find((x) => x.label === l.label)?.description ?? '')]
+      row.height = 60
+      let j = first
+      for (const { p, evs } of list)
+        for (const [id] of evs) {
+          const s = scoreCell.get(`${id}:${p.id}:${c.id}`)
+          if (s) row.getCell(j).value = { formula: s.ref, result: s.value ?? undefined } as ExcelJS.CellFormulaValue
+          j++
+        }
+      for (let i = 1; i <= last; i++) {
+        const cell = row.getCell(i)
+        cell.border = THIN
+        cell.font = i < first ? arial(11, i === 2) : arial(12)
+        if (i <= 2) cell.fill = fill(5, 0.7999816888943144)
+        else if (i >= first) cell.fill = fill(9, 0.7999816888943144)
+        if (i < first) cell.alignment = { horizontal: 'left', vertical: 'top', wrapText: true }
+      }
+    })
+    const sumRow = cr + 4 + crit.length
+    col = first
+    for (const { p, evs } of list) {
+      evs.forEach(([id], k) => {
+        const letter = cmp.getColumn(col + k).letter
+        const c = cmp.getCell(sumRow, col + k)
+        c.value = { formula: `SUM(${letter}${cr + 4}:${letter}${sumRow - 1})`, result: sumCell.get(`${id}:${p.id}`)!.value }
+        c.font = arial(11)
+      })
+      const end = col + evs.length - 1
+      const avg = cmp.getCell(sumRow + 1, end)
+      avg.value = { formula: `AVERAGE(${cmp.getColumn(col).letter}${sumRow}:${cmp.getColumn(end).letter}${sumRow})`, result: round(evs.reduce((a, [id]) => a + sumCell.get(`${id}:${p.id}`)!.value, 0) / evs.length) }
+      avg.font = arial(11, true)
+      avg.numFmt = '0.0'
+      col = end + 1
+    }
+    cr = sumRow + 3
+  }
+  for (let i = 1; i <= Math.max(cmp.columnCount, 2 + cmpLevels); i++) cmp.getColumn(i).width = i === 1 ? 3 : i === 2 ? 21 : i <= 2 + cmpLevels ? 27 : 9
+
+  // 5. Нэгтгэсэн дүн: анги бүрээр, үнэлэгч бүр нэг багана (багшийн хуудас руу томьёо)
   const sum = wb.addWorksheet('Нэгтгэсэн дүн', { pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } })
   let sr = 1
   let widest = 0
@@ -206,7 +323,7 @@ export async function milestoneWorkbook(q: Queryable, milestoneId: number) {
     sum.getRow(sr).height = 17.65
     const h = sum.getRow(sr + 1)
     const total = 7 + evs.length // «Авсан оноо» багана
-    h.values = ['№', 'Оюутны код', 'Оюутны нэр', 'Дипломын сэдэв', 'Дипломын төслийн төрөл', 'Удирдагч багш', ...evs.map(([, n]) => lastName(n)), 'Авсан оноо', '10 оноо авахаас']
+    h.values = ['№', 'Оюутны код', 'Оюутны нэр', 'Дипломын сэдэв', 'Дипломын төслийн төрөл', 'Удирдагч багш', ...evs.map(([, n]) => lastName(n)), 'Авсан оноо', `${fmt(m.weight)} оноо авахаас`]
     h.height = 28.5
     h.eachCell((c, i) => {
       c.border = THIN
@@ -239,7 +356,7 @@ export async function milestoneWorkbook(q: Queryable, milestoneId: number) {
           ++n, s.code, s.name, p.title, p.type_name, p.advisor,
           ...links.map((l) => (l ? { formula: l.ref, result: l.value } : null)),
           evs.length ? { formula: `SUM(${range})`, result: k } : null,
-          evs.length && got.length ? { formula: `10*${kRef}/(${maxTotal(p)}*COUNT(${range}))`, result: (10 * k) / (maxTotal(p) * got.length) } : null,
+          evs.length && got.length ? { formula: `${m.weight}*${kRef}/(${maxTotal(p)}*COUNT(${range}))`, result: (m.weight * k) / (maxTotal(p) * got.length) } : null,
         ]
         row.height = 27
         for (let i = 1; i <= total + 1; i++) {
@@ -275,9 +392,10 @@ function caption(c: ExcelJS.Cell, text: string) {
 /** «Д.Хулан» → «Хулан», «Амарбаясгалан Ууганбаяр» → «Ууганбаяр» (загварын багшийн нэр). */
 const lastName = (n: string) => n.split(/[.\s]+/).filter(Boolean).at(-1) ?? n
 const shortName = (n: string) => lastName(n).replace(/[:\\/?*[\]]/g, ' ').slice(0, 31)
+const RESERVED = ['Дипломын сэдвүүд', 'Санал зөвлөмж өгөх', 'Нэгтгэл', 'Нэгтгэсэн дүн']
 function uniqueName(used: Set<string>, base: string) {
   let name = base
-  for (let i = 2; used.has(name.toLowerCase()) || name === 'Дипломын сэдвүүд' || name === 'Нэгтгэсэн дүн'; i++) name = `${base.slice(0, 28)} ${i}`
+  for (let i = 2; used.has(name.toLowerCase()) || RESERVED.includes(name); i++) name = `${base.slice(0, 28)} ${i}`
   used.add(name.toLowerCase())
   return name
 }

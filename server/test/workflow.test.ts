@@ -796,10 +796,18 @@ describe('P7 дүнгийн нэгтгэл (logic.docx 4.12, 5.3, 5.4): тулг
     const ExcelJS = (await import('exceljs')).default
     const pwb = new ExcelJS.Workbook()
     await pwb.xlsx.load(px.body)
-    // Тэнхимийн загвар: үнэлэгч бүрийн рубрикийн хуудас + «Дипломын сэдвүүд» + «Нэгтгэсэн дүн» (багшийн хуудас руу томьёо)
+    // Тэнхимийн загвар: үнэлэгч бүрийн рубрикийн хуудас + сэдвүүд + санал зөвлөмж + нэгтгэл + нэгтгэсэн дүн (багшийн хуудас руу томьёо)
     const names = pwb.worksheets.map((w) => w.name)
-    expect(names.slice(-2)).toEqual(['Дипломын сэдвүүд', 'Нэгтгэсэн дүн'])
-    expect(names.length).toBeGreaterThan(2)
+    expect(names.slice(-4)).toEqual(['Дипломын сэдвүүд', 'Санал зөвлөмж өгөх', 'Нэгтгэл', 'Нэгтгэсэн дүн'])
+    expect(names.length).toBeGreaterThan(4)
+    // Нэгтгэл: шалгуурын нүд бүр багшийн хуудасны тэр нүд рүү, оюутан бүрийн доор AVERAGE
+    const cmp = pwb.getWorksheet('Нэгтгэл')!
+    const formulas: string[] = []
+    cmp.eachRow((row) => row.eachCell((c) => { const v = c.value as { formula?: string } | null; if (v?.formula) formulas.push(v.formula) }))
+    expect(formulas.some((f) => /^\w+!E5$/.test(f))).toBe(true)
+    expect(formulas.some((f) => f.startsWith('AVERAGE('))).toBe(true)
+    const advice = pwb.getWorksheet('Санал зөвлөмж өгөх')!
+    expect((advice.getRow(2).values as unknown[]).slice(1, 7)).toEqual(['№', 'Оюутны код', 'Оюутны нэр', 'Дипломын сэдэв', 'Дипломын төслийн төрөл', 'Удирдагч багш'])
     const teacher = pwb.worksheets[0]
     expect(String(teacher.getCell(1, 2).value)).toContain('Диплом I үзлэгийн үнэлгээний рубрик')
     expect(String(teacher.getCell(3, 2).value)).toMatch(/^Багш: /)
@@ -1473,10 +1481,11 @@ describe('Эцсийн тайлан (нарийн бичиг): тэнхимий�
     const wb = new ExcelJS.Workbook()
     await wb.xlsx.load(res.body)
     // Эцсийн хамгаалалтын тэнхимийн загвартай файл
-    expect(wb.worksheets.map((w) => w.name).slice(-2)).toEqual(['Дипломын сэдвүүд', 'Нэгтгэсэн дүн'])
+    expect(wb.worksheets.map((w) => w.name).slice(-4)).toEqual(['Дипломын сэдвүүд', 'Санал зөвлөмж өгөх', 'Нэгтгэл', 'Нэгтгэсэн дүн'])
     const ws = wb.getWorksheet('Нэгтгэсэн дүн')!
     expect(String(ws.getCell(1, 4).value)).toContain('Диплом Эцсийн хамгаалалт')
-    expect((ws.getRow(2).values as unknown[]).slice(1).slice(-2)).toEqual(['Авсан оноо', '10 оноо авахаас'])
+    // «N оноо авахаас»: үзлэгийн жин (эцсийн хамгаалалт ≠ 10)
+    expect((ws.getRow(2).values as unknown[]).slice(1).slice(-2)).toEqual(['Авсан оноо', expect.stringMatching(/^\d+ оноо авахаас$/)])
     expect(ws.rowCount).toBeGreaterThan(2)
     expect((await as('t1').get(`${url}/grades.xlsx`)).status).toBe(403)
   })
