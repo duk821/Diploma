@@ -60,7 +60,7 @@ const I = {
   myProject: { href: '/my-project', label: 'Миний төсөл', icon: FolderKanban },
   topics: { href: '/topics', label: 'Сэдвийн сан', icon: Lightbulb },
   projects: { href: '/projects', label: 'Төслүүд', icon: FolderKanban },
-  evaluations: { href: '/evaluations', label: 'Явц', icon: ClipboardList },
+  evaluations: { href: '/evaluations', label: 'Дипломын явц', icon: ClipboardList },
   notebook: { href: '/notebook', label: 'Үнэлгээний тэмдэглэл', icon: NotebookPen },
   protocol: { href: '/protocol', label: 'Хамгаалалтын протокол', icon: ScrollText },
   finalReport: { href: '/final-report', label: 'Тайлан', icon: FileText },
@@ -215,8 +215,7 @@ function Sidebar({ role, actingSecretary = false, collapsed, onToggle, onNavigat
           </span>
           {!collapsed && (
             <span className="min-w-0 leading-tight">
-              <span className="block truncate text-[15px] font-bold text-heading">Дипломын явц</span>
-              <span className="block text-[11px] text-slate-500">СЭЗИС · МСМТ</span>
+              <span className="block truncate text-[15px] font-bold text-heading">СЭЗИС · МСМТ</span>
             </span>
           )}
         </Link>
