@@ -63,14 +63,10 @@ export class HomeController {
   private async staff(q: Queryable, user: AuthUser, year: number, gradeStatus: string) {
     const { rows } = await q.query<Record<string, number>>(
       `select (select count(*)::int from users where role = 'student' and is_active) as students,
-              (select count(*)::int from topics where academic_year_id = $1 and status = 'open') as open_topics,
-              (select count(*)::int from projects where academic_year_id = $1 and status = 'approved') as approved,
               (select count(distinct pm.student_id)::int from project_members pm join projects p on p.id = pm.project_id
                 where p.academic_year_id = $1 and p.status <> 'draft') as registered,
               (select count(distinct pm.student_id)::int from project_members pm join projects p on p.id = pm.project_id
                 where p.academic_year_id = $1 and p.status = 'approved') as approved_students,
-              (select count(*)::int from submissions s join projects p on p.id = s.project_id where p.academic_year_id = $1) as submissions,
-              (select count(*)::int from evaluations e join projects p on p.id = e.project_id where p.academic_year_id = $1 and e.status = 'submitted') as evaluations,
               (select count(*)::int from projects where academic_year_id = $1 and status = 'submitted') as pending_projects,
               (select count(*)::int from topics where academic_year_id = $1 and status = 'proposed') as proposed_topics,
               (select count(*)::int from registrations where academic_year_id = $1 and status = 'submitted') as pending_regs,
@@ -88,6 +84,21 @@ export class HomeController {
       [year, user.id, user.role],
     )
     const c = rows[0]
+    // Одоогийн үзлэг: хугацаа нь болоогүй хамгийн ойрын нь, бүгд өнгөрсөн бол сүүлийнх
+    const cur = (await q.query<{ name: string; projects: number; submitted: number; mine: number; mine_done: number; evaluated: number }>(
+      `with m as (select id, name from milestones where academic_year_id = $1 and code <> 'review' and due_date is not null
+                   order by (due_date >= current_date) desc, case when due_date >= current_date then due_date end, due_date desc limit 1),
+            p as (select * from projects where academic_year_id = $1 and status = 'approved')
+       select m.name,
+              (select count(*)::int from p) as projects,
+              (select count(*)::int from p where exists (select 1 from submissions s where s.project_id = p.id and s.milestone_id = m.id)) as submitted,
+              (select count(*)::int from p where $3 = 'head' or p.advisor_id = $2 or exists (select 1 from committee_members c where c.milestone_id = m.id and c.user_id = $2)) as mine,
+              (select count(*)::int from p where ($3 = 'head' or p.advisor_id = $2 or exists (select 1 from committee_members c where c.milestone_id = m.id and c.user_id = $2))
+                 and exists (select 1 from evaluations e where e.project_id = p.id and e.milestone_id = m.id and e.evaluator_id = $2 and e.status = 'submitted')) as mine_done,
+              (select count(*)::int from p where exists (select 1 from evaluations e where e.project_id = p.id and e.milestone_id = m.id and e.status = 'submitted')) as evaluated
+         from m`,
+      [year, user.id, user.role],
+    )).rows[0]
     const manager = user.role === 'head' || user.role === 'secretary'
     const todo: Todo[] = []
     const add = (n: number, tone: Tone, text: string, href: string) => n > 0 && todo.push({ tone, text: `${n} ${text}`, href })
@@ -109,9 +120,15 @@ export class HomeController {
       progress: [
         { label: 'Бүртгүүлсэн', value: c.registered, total: c.students, href: manager ? '/projects?status=all' : '/topics' },
         { label: 'Сэдэв батлагдсан', value: c.approved_students, total: c.students, href: '/projects?status=approved' },
-        { label: 'Илгээсэн материал', value: c.submissions, total: null, href: '/evaluations' },
-        { label: 'Илгээсэн үнэлгээ', value: c.evaluations, total: null, href: manager ? '/final-report' : '/evaluations' },
-        { label: 'Нээлттэй сэдэв', value: c.open_topics, total: null, href: '/topics' },
+        // Одоогийн үзлэгийн явц: материал илгээсэн төсөл, үнэлгээ (өөрт ногдсон байвал өөрийнх, үгүй бол нийт)
+        ...(cur
+          ? [
+              { label: `${cur.name} · материал илгээсэн`, value: cur.submitted, total: cur.projects, href: '/evaluations' },
+              cur.mine
+                ? { label: `${cur.name} · миний үнэлгээ`, value: cur.mine_done, total: cur.mine, href: '/evaluations' }
+                : { label: `${cur.name} · үнэлэгдсэн`, value: cur.evaluated, total: cur.projects, href: '/evaluations' },
+            ]
+          : []),
       ],
       todo,
     }

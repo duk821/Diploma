@@ -3,7 +3,7 @@
 // Нүүр (logic.docx 4.2, дизайн pg-dashboard): мэндчилгээ + 3 тоо, явцын 4 карт (багш), шийдвэрлэх ажил, хурдан холбоос.
 import Link from 'next/link'
 import { useState } from 'react'
-import { CheckCircle2, FileUp, Lightbulb, MessageSquareText, Send, Users } from 'lucide-react'
+import { CheckCircle2, FileUp, MessageSquareText, Send, Users } from 'lucide-react'
 import { useUser } from '@/components/auth'
 import { Calendar } from '@/components/Calendar'
 import { NAV } from '@/components/AppShell'
@@ -20,7 +20,7 @@ import { useAsync } from '@/lib/useAsync'
 import { cn, formatScore, shortName, TIME_ZONE } from '@/lib/utils'
 
 const QUICK = ['/evaluations', '/final-report', '/reviews', '/my-project', '/topics', '/projects', '/teachers', '/users']
-const PROGRESS_ICON = [Users, CheckCircle2, FileUp, Send, Lightbulb]
+const PROGRESS_ICON = [Users, CheckCircle2, FileUp, Send]
 const DOT = { accent: 'bg-accent-500', red: 'bg-red-500', brand: 'bg-brand-600' }
 
 function greeting() {
@@ -57,7 +57,7 @@ export default function Home() {
         )}
       </section>
       {progress.length > 0 && (
-        <div className={cn('mb-8 grid gap-4 sm:grid-cols-2', progress.length > 4 ? 'lg:grid-cols-3 xl:grid-cols-5' : 'lg:grid-cols-4')}>
+        <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {progress.map((p, i) => {
             const Icon = PROGRESS_ICON[i] ?? Users
             return (

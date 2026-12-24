@@ -1,10 +1,10 @@
 'use client'
 
 // Нүүрний календар (бүх эрх): нарийн бичгийн «Үзлэгийн тохиргоо»-нд товлосон үзлэг бүрийн хугацаа, өрөө, заавар (хийх зүйлс).
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Circle, MapPin } from 'lucide-react'
-import { Badge, Card, CardBody, CardHeader, EmptyState, ErrorState, LoadingState, type Tone } from '@/components/ui'
+import { Badge, Card, CardHeader, EmptyState, ErrorState, LoadingState, type Tone } from '@/components/ui'
 import { get } from '@/lib/api'
 import type { AssignmentMilestone, Assignments, Milestone } from '@/lib/types'
 import { useAsync } from '@/lib/useAsync'
@@ -53,6 +53,15 @@ export function Calendar() {
   const now = today()
   const [ym, setYm] = useState(() => ({ y: Number(now.slice(0, 4)), m: Number(now.slice(5, 7)) - 1 }))
   const [picked, setPicked] = useState<string | null>(null)
+  // Хийх зүйлс календарын өндөртэй тэнцүү; багтахгүй бол «Дэлгэрэнгүй» дарж бүгдийг харна
+  const [more, setMore] = useState(false)
+  const [overflow, setOverflow] = useState(false)
+  const body = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = body.current
+    const o = !!el && el.scrollHeight > el.clientHeight + 1
+    if (o !== overflow) setOverflow(o)
+  })
 
   if (s.loading) return <LoadingState />
   if (s.error) return <ErrorState error={s.error} onRetry={s.reload} />
@@ -83,11 +92,11 @@ export function Calendar() {
 
   return (
     <section className="mb-8" aria-labelledby="calendar-title">
-      <h2 id="calendar-title" className="mb-3 flex items-center gap-2 text-lg font-bold text-heading"><CalendarDays className="size-5 text-brand-600" aria-hidden />Календар · юу, хэзээ хийх вэ</h2>
+      <h2 id="calendar-title" className="mb-3 flex items-center gap-2 text-lg font-bold text-heading"><CalendarDays className="size-5 text-brand-600" aria-hidden />Календар</h2>
       {events.length === 0 ? (
         <Card><EmptyState icon={<CalendarDays className="size-5" aria-hidden />} title="Товлогдсон үзлэг алга" description="Нарийн бичиг үзлэгийн хугацааг тохируулахад энд гарна." /></Card>
       ) : (
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_400px] xl:items-stretch">
           <Card>
             <div className="flex items-center justify-between border-b border-line px-5 py-3">
               <button type="button" onClick={() => shift(-1)} className="rounded-full p-2 text-slate-500 hover:bg-muted hover:text-heading" aria-label="Өмнөх сар"><ChevronLeft className="size-5" /></button>
@@ -117,9 +126,9 @@ export function Calendar() {
             </div>
           </Card>
 
-          <Card>
+          <Card className={cn('flex flex-col', !more && 'xl:h-0 xl:min-h-full overflow-hidden')}>
             <CardHeader title={picked ? `${formatDate(picked)} · хийх зүйлс` : 'Хийх зүйлс'} actions={picked && <button type="button" onClick={() => setPicked(null)} className="text-xs text-brand-600 hover:underline">Бүгдийг харах</button>} />
-            <CardBody className="space-y-4">
+            <div ref={body} className={cn('space-y-4 px-5 py-4', !more && 'min-h-0 flex-1 overflow-hidden')}>
               {list.length === 0 && <p className="text-sm text-slate-500">Энэ өдөр үзлэг товлогдоогүй.</p>}
               {list.map((e) => {
                 const st = status(e, now)
@@ -164,7 +173,12 @@ export function Calendar() {
                   </article>
                 )
               })}
-            </CardBody>
+            </div>
+            {(overflow || more) && (
+              <button type="button" onClick={() => setMore(!more)} className="border-t border-line px-5 py-3 text-sm font-medium text-brand-600 hover:bg-muted">
+                {more ? 'Хураах' : `Дэлгэрэнгүй (${list.length})`}
+              </button>
+            )}
           </Card>
         </div>
       )}
