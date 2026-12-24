@@ -2,10 +2,11 @@
 
 // Нүүрний календар (бүх эрх): нарийн бичгийн «Үзлэгийн тохиргоо»-нд товлосон үзлэг бүрийн хугацаа, өрөө, заавар (хийх зүйлс).
 import { useState } from 'react'
-import { CalendarDays, ChevronLeft, ChevronRight, MapPin } from 'lucide-react'
+import Link from 'next/link'
+import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Circle, MapPin } from 'lucide-react'
 import { Badge, Card, CardBody, CardHeader, EmptyState, ErrorState, LoadingState, type Tone } from '@/components/ui'
 import { get } from '@/lib/api'
-import type { Milestone } from '@/lib/types'
+import type { AssignmentMilestone, Assignments, Milestone } from '@/lib/types'
 import { useAsync } from '@/lib/useAsync'
 import { cn, formatDate, TIME_ZONE } from '@/lib/utils'
 
@@ -18,7 +19,23 @@ const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).fo
 const iso = (y: number, m: number, d: number) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000)
 
-type Dated = Milestone & { from: string; to: string; color: string }
+type Dated = Milestone & { from: string; to: string; color: string; tasks: Task[] }
+type Task = { label: string; done: boolean }
+
+/** Үзлэг бүрийн хийх ажил (Явц хуудасны мэдээллээр): оюутан илгээх, багш үнэлэх. */
+function tasksOf(a: AssignmentMilestone | undefined, view: Assignments['view'] | undefined): Task[] {
+  if (!a) return []
+  if (view === 'student') {
+    if (a.locked) return [{ label: 'Өмнөх үзлэгт тэнцээгүй тул энэ үзлэгт орохгүй', done: false }]
+    const t = [{ label: a.submissions ? `Материал илгээсэн (${a.submissions} удаа)` : 'Материалаа илгээх', done: !!a.submissions }]
+    if (a.points != null) t.push({ label: `Үнэлгээ: ${a.points} / ${a.max_score} оноо`, done: true })
+    return t
+  }
+  const t: Task[] = []
+  if (a.my_total) t.push({ label: `Төсөл үнэлэх: ${a.my_done ?? 0} / ${a.my_total}`, done: (a.my_done ?? 0) >= a.my_total })
+  if (a.projects) t.push({ label: `Оюутнууд илгээсэн: ${a.submitted ?? 0} / ${a.projects} төсөл`, done: (a.submitted ?? 0) >= a.projects })
+  return t
+}
 
 function status(m: Dated, now: string): { label: string; tone: Tone } {
   if (now > m.to) return { label: 'Дууссан', tone: 'slate' }
@@ -31,7 +48,8 @@ function status(m: Dated, now: string): { label: string; tone: Tone } {
 const todos = (text: string) => text.split('\n').map((l) => l.trim().replace(/^([-•*]|\d+[.)])\s*/, '')).filter(Boolean)
 
 export function Calendar() {
-  const s = useAsync(() => get<{ milestones: Milestone[] }>('/milestones'))
+  // Явцын мэдээлэл (илгээсэн, үнэлсэн) байхгүй/эрхгүй бол календар зөвхөн огноогоор ажиллана
+  const s = useAsync(() => Promise.all([get<{ milestones: Milestone[] }>('/milestones'), get<Assignments>('/assignments').catch(() => null)]))
   const now = today()
   const [ym, setYm] = useState(() => ({ y: Number(now.slice(0, 4)), m: Number(now.slice(5, 7)) - 1 }))
   const [picked, setPicked] = useState<string | null>(null)
@@ -40,9 +58,18 @@ export function Calendar() {
   if (s.error) return <ErrorState error={s.error} onRetry={s.reload} />
 
   // Эхлэх эсвэл дуусах огноотой үзлэгүүд (нэг нь л байвал нэг өдрийн үйл явдал)
-  const events: Dated[] = (s.data?.milestones ?? [])
+  const [ms, asg] = s.data ?? [{ milestones: [] }, null]
+  // API огноог «2026-12-25T00:00:00.000Z» гэж өгдөг: эхний 10 тэмдэгт нь өдөр
+  const day10 = (v: string | null) => v?.slice(0, 10) ?? null
+  const events: Dated[] = ms.milestones
     .filter((m) => m.start_date || m.due_date)
-    .map((m, i) => ({ ...m, from: (m.start_date ?? m.due_date)!, to: (m.due_date ?? m.start_date)!, color: COLORS[i % COLORS.length] }))
+    .map((m, i) => ({
+      ...m,
+      from: (day10(m.start_date) ?? day10(m.due_date))!,
+      to: (day10(m.due_date) ?? day10(m.start_date))!,
+      color: COLORS[i % COLORS.length],
+      tasks: tasksOf(asg?.milestones.find((a) => a.id === m.id), asg?.view),
+    }))
     .sort((a, b) => a.from.localeCompare(b.from))
   const on = (day: string) => events.filter((e) => e.from <= day && day <= e.to)
 
@@ -110,6 +137,16 @@ export function Calendar() {
                           <span className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" aria-hidden />{e.from === e.to ? formatDate(e.from) : `${formatDate(e.from)} – ${formatDate(e.to)}`}</span>
                           {e.room && <span className="inline-flex items-center gap-1"><MapPin className="size-3.5" aria-hidden />{e.room}</span>}
                         </p>
+                        {e.tasks.length > 0 && (
+                          <ul className="mt-3 space-y-1.5">
+                            {e.tasks.map((t) => (
+                              <li key={t.label} className={cn('flex items-center gap-2 text-sm', t.done ? 'text-slate-500' : 'font-medium text-heading')}>
+                                {t.done ? <CheckCircle2 className="size-4 shrink-0 text-emerald-600" aria-label="Хийсэн" /> : <Circle className="size-4 shrink-0 text-amber-500" aria-label="Хийх" />}
+                                {t.label}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                         {items.length > 0 ? (
                           <ul className="mt-3 space-y-1.5">
                             {items.map((t, j) => (
@@ -118,9 +155,10 @@ export function Calendar() {
                               </li>
                             ))}
                           </ul>
-                        ) : (
+                        ) : e.tasks.length === 0 && (
                           <p className="mt-3 text-sm text-slate-400">Заавар оруулаагүй.</p>
                         )}
+                        {e.code !== 'review' && <Link href="/evaluations" className="mt-3 inline-block text-xs font-medium text-brand-600 hover:underline">Явц руу очих →</Link>}
                       </div>
                     </div>
                   </article>
