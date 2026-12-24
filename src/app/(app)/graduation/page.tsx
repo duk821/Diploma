@@ -44,7 +44,9 @@ function Graduation() {
           <Table>
             <thead>
               <tr>
-                <Th>Оюутан</Th>
+                <Th>Оюутны код</Th>
+                <Th>Овог</Th>
+                <Th>Нэр</Th>
                 {FLAGS.map(([k, l]) => <Th key={k} className="text-center">{l} <span className="font-normal text-slate-400">{list.filter((u) => u[k]).length}/{list.length}</span></Th>)}
                 <Th>Диплом</Th>
               </tr>
@@ -52,7 +54,10 @@ function Graduation() {
             <tbody>
               {list.map((u) => (
                 <tr key={u.id}>
-                  <Td className="font-medium">{u.full_name}{u.student_code && <span className="ml-1 text-xs text-slate-500">{u.student_code}</span>}</Td>
+                  <Td className="whitespace-nowrap text-slate-600">{u.student_code ?? '—'}</Td>
+                  {/* Хуучин бүртгэлд овог/нэр тусдаа байхгүй бол бүтэн нэр «Нэр»-д */}
+                  <Td>{u.first_name ? u.last_name || '—' : '—'}</Td>
+                  <Td className="font-medium">{u.first_name || u.full_name}</Td>
                   {FLAGS.map(([k, l]) => (
                     <Td key={k} className="text-center"><input type="checkbox" className="size-4 accent-brand-600" checked={u[k]} onChange={(e) => mark(u, { [k]: e.target.checked })} aria-label={`${u.full_name}: ${l}`} /></Td>
                   ))}
