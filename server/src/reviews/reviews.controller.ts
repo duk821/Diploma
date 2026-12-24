@@ -220,7 +220,7 @@ export class ReviewsController {
     const pid = parseId(raw)
     if (user.role === 'student') throw forbidden('Хурлын тэмдэглэлийг багш нар, тэнхим харна.')
     const { rows } = await asUser(this.db, user, async (q) => {
-      if (user.role !== 'dept_assistant') await projectAccess(q, user, pid) // зохицуулагч: протокол хөтлөхийн тулд бүх төслийн мөрийг харна
+      if (user.role !== 'dept_assistant') await projectAccess(q, user, pid) // туслах: протокол хөтлөхийн тулд бүх төслийн мөрийг харна
       return q.query(
         `select n.id, n.milestone_id, m.name as milestone_name, n.speaker, n.note, n.created_at, u.full_name as author_name
            from protocol_notes n join milestones m on m.id = n.milestone_id join users u on u.id = n.author_id
@@ -231,7 +231,7 @@ export class ReviewsController {
     return { notes: rows }
   }
 
-  /** Протоколын мөр: зөвхөн тэнхимийн зохицуулагч, зөвхөн эцсийн хамгаалалтад (хэлсэн хүнтэй хөтлөх нь /protocol хуудсанд). */
+  /** Протоколын мөр: зөвхөн тэнхимийн туслах, зөвхөн эцсийн хамгаалалтад (хэлсэн хүнтэй хөтлөх нь /protocol хуудсанд). */
   @Post('projects/:pid/protocol-notes')
   @Roles('dept_assistant')
   async addNote(@CurrentUser() user: AuthUser, @Param('pid') raw: string, @Body() body: unknown) {

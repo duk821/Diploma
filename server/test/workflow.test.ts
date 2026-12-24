@@ -422,7 +422,7 @@ describe('Шүүмж, протокол, хуваарь, тайлан', () => {
     expect((await as('rev').get('/api/reviews/mine')).body.reviews).toHaveLength(1)
   })
 
-  test('протокол: ментор багш, комисс, нарийн бичиг бичихгүй (зөвхөн тэнхимийн зохицуулагч, эцсийн хамгаалалтад)', async () => {
+  test('протокол: ментор багш, комисс, нарийн бичиг бичихгүй (зөвхөн тэнхимийн туслах, эцсийн хамгаалалтад)', async () => {
     const url = `/api/projects/${pS1}/protocol-notes`
     for (const k of ['s1', 't1', 't2', 'sec', 'head']) expect((await as(k).post(url, { milestone_id: ms.insp1, note: 'x' })).status, k).toBe(403)
     expect((await as('s1').get(url)).status).toBe(403)
@@ -1229,7 +1229,7 @@ describe('P8 үзлэг, хамгаалалтын бэлтгэл (logic.docx 4.8
   })
 })
 
-describe('Эцсийн хамгаалалтын протокол: тэнхимийн зохицуулагч хөтөлнө, загвартай .docx', () => {
+describe('Эцсийн хамгаалалтын протокол: тэнхимийн туслах хөтөлнө, загвартай .docx', () => {
   const base = () => `/api/milestones/${ms.final_defense}/defense-protocol`
   let noteId: number
 
@@ -1239,19 +1239,19 @@ describe('Эцсийн хамгаалалтын протокол: тэнхими
     await c.db.tx(ANONYMOUS, async (q) => {
       await q.query(`update users set full_name = 'Нямдорж Саранчимэг', position = 'МСМТ-ийн эрхлэгч' where id = $1`, [c.ids.t2])
       await q.query(`update users set full_name = 'Дорж Хулан', position = 'ахлах багш' where id = $1`, [c.ids.t3])
-      await q.query(`update users set full_name = 'Алтан Наранцацрал', position = 'МСМТ-ийн зохицуулагч' where id = $1`, [c.ids.asst])
+      await q.query(`update users set full_name = 'Алтан Наранцацрал', position = 'МСМТ-ийн туслах' where id = $1`, [c.ids.asst])
     })
     const r = await as('sec').put(`/api/milestones/${ms.final_defense}/committee`, { members: [{ user_id: c.ids.t2, role: 'chair' }, { user_id: c.ids.t3, role: 'secretary' }] })
     expect(r.status, JSON.stringify(r.body)).toBe(200)
   })
 
-  test('migration: тэнхимийн зохицуулагчийн данс автоматаар үүсч, нэвтрэх боломжтой (нууц үгийг profile-аас солино)', async () => {
+  test('migration: тэнхимийн туслахын данс автоматаар үүсч, нэвтрэх боломжтой (нууц үгийг profile-аас солино)', async () => {
     const { rows } = await c.db.tx(ANONYMOUS, (q) => q.query<{ role: string; position: string; is_active: boolean; n: number }>(
       `select role::text, position, is_active, (select count(*)::int from users where lower(email) = 'zohitsuulagch@ufe.edu.mn') as n from users where lower(email) = 'zohitsuulagch@ufe.edu.mn'`))
-    expect(rows[0]).toMatchObject({ role: 'dept_assistant', position: 'МСМТ-ийн зохицуулагч', is_active: true, n: 1 })
+    expect(rows[0]).toMatchObject({ role: 'dept_assistant', position: 'МСМТ-ийн туслах', is_active: true, n: 1 })
   })
 
-  test('эрх: зохицуулагч бичнэ; эрхлэгч, нарийн бичиг зөвхөн харна; багш, оюутан 403; бусад үзлэгт 400', async () => {
+  test('эрх: туслах бичнэ; эрхлэгч, нарийн бичиг зөвхөн харна; багш, оюутан 403; бусад үзлэгт 400', async () => {
     expect((await as('t1').get(base())).status).toBe(403)
     expect((await as('s1').get(base())).status).toBe(403)
     expect((await as('head').get(base())).status).toBe(200)
@@ -1270,7 +1270,7 @@ describe('Эцсийн хамгаалалтын протокол: тэнхими
     expect((await as('asst').post(`/api/milestones/${ms.insp1}/defense-protocol/notes`, { project_id: pS1, note: 'x' })).status).toBe(400)
   })
 
-  test('толгой: цагийн дараалал шалгана; хадгалсан зохицуулагч «протокол хөтөлсөн» болно', async () => {
+  test('толгой: цагийн дараалал шалгана; хадгалсан туслах «протокол хөтөлсөн» болно', async () => {
     const bad = await as('asst').put(base(), { held_on: '2026-01-10', started_at: '16:30', ended_at: '10:00', room: 'C102' })
     expect(bad.status).toBe(400)
     expect(bad.body.error.fields.ended_at).toBeTruthy()
@@ -1278,7 +1278,7 @@ describe('Эцсийн хамгаалалтын протокол: тэнхими
     const ok = await as('asst').put(base(), { held_on: '2026-01-10', started_at: '10:00', ended_at: '16:30', room: 'C102', conclusion: 'Хамгаалалт амжилттай болов.\nОюутнууд шаардлага хангасан.' })
     expect(ok.status, JSON.stringify(ok.body)).toBe(200)
     expect(ok.body.header).toMatchObject({ held_on: '2026-01-10', started_at: '10:00', ended_at: '16:30', room: 'C102', saved: true })
-    expect(ok.body.recorder).toMatchObject({ full_name: 'Алтан Наранцацрал', position: 'МСМТ-ийн зохицуулагч' })
+    expect(ok.body.recorder).toMatchObject({ full_name: 'Алтан Наранцацрал', position: 'МСМТ-ийн туслах' })
   })
 
   test('мөр: хэлсэн хүн + үг дарааллаар; хэлэгчгүй тайлбар; засах, устгах; хамгаалалтад ороогүй төсөл 400', async () => {
@@ -1308,18 +1308,18 @@ describe('Эцсийн хамгаалалтын протокол: тэнхими
     expect(notes(ed.body)[1]).toMatchObject({ speaker: 'О.Тулга', note: 'Яагаад энэ сэдвийг сонгосон бэ? Практик ач холбогдол?' })
     expect((await as('sec').patch(`/api/protocol-notes/${noteId}`, { note: 'x' })).status).toBe(403)
     expect((await as('sec').del(`/api/protocol-notes/${noteId}`)).status).toBe(403)
-    // Хуучин endpoint: зөвхөн зохицуулагч, зөвхөн эцсийн хамгаалалт
+    // Хуучин endpoint: зөвхөн туслах, зөвхөн эцсийн хамгаалалт
     const old = `/api/projects/${pS1}/protocol-notes`
     expect((await as('asst').post(old, { milestone_id: ms.insp1, note: 'x' })).status).toBe(400)
     expect((await as('head').get(old)).body.notes.every((n: { milestone_id: number }) => n.milestone_id === ms.final_defense)).toBe(true)
   })
 
-  test('DB trigger: API-г тойрсон ч нарийн бичиг бичихгүй, зохицуулагч бусад үзлэгт бичихгүй', async () => {
+  test('DB trigger: API-г тойрсон ч нарийн бичиг бичихгүй, туслах бусад үзлэгт бичихгүй', async () => {
     const ins = (role: 'secretary' | 'dept_assistant', milestone: number) =>
       c.db.tx({ userId: c.ids[role === 'secretary' ? 'sec' : 'asst'], role }, (q) =>
         q.query(`insert into protocol_notes (project_id, milestone_id, author_id, note) values ($1, $2, app_user_id(), 'x')`, [pS1, milestone]),
       )
-    await expect(ins('secretary', ms.final_defense)).rejects.toThrow(/тэнхимийн зохицуулагч/)
+    await expect(ins('secretary', ms.final_defense)).rejects.toThrow(/тэнхимийн туслах/)
     await expect(ins('dept_assistant', ms.insp2)).rejects.toThrow(/эцсийн хамгаалалт/)
   })
 
@@ -1347,7 +1347,7 @@ describe('Эцсийн хамгаалалтын протокол: тэнхими
       'Оюутан судалгааныхаа зорилго, үр дүнг танилцуулав.\nД.Хулан: Шүүмжийн үнэлгээ 90%, шүүмжлэгч багш ',
       'О.Тулга: Яагаад энэ сэдвийг сонгосон бэ? Практик ач холбогдол?\nТ.s1: Байгууллагын бодит хэрэгцээнээс.',
       'Дүгнэлт: Хамгаалалт амжилттай болов.\nОюутнууд шаардлага хангасан.',
-      'ПРОТОКОЛ ХӨТӨЛСӨН:\nМСМТ-ийн зохицуулагч\t\t\t/А.Наранцацрал/',
+      'ПРОТОКОЛ ХӨТӨЛСӨН:\nМСМТ-ийн туслах\t\t\t/А.Наранцацрал/',
     ]) expect(text).toContain(s)
     // Оюутны нэр загварын дугаарлалттай (numId 18), гишүүд numId 1
     expect(xml).toMatch(/<w:numId w:val="18"\/><\/w:numPr>.*?Т\.s1/s)
@@ -1355,12 +1355,13 @@ describe('Эцсийн хамгаалалтын протокол: тэнхими
     expect(xml).not.toContain('{{BODY}}')
   })
 
-  test('зохицуулагчийн нүүрэнд протоколын ажил; цэсийн эрхгүй хуудсанд 403', async () => {
+  test('туслахын нүүрэнд протоколын ажил; цэсийн эрхгүй хуудсанд 403', async () => {
     const h = await as('asst').get('/api/dashboard')
     expect(h.status, JSON.stringify(h.body)).toBe(200)
     expect(h.body.todo.some((t: { href: string }) => t.href === '/protocol')).toBe(true)
     expect((await as('asst').get(`/api/milestones/${ms.final_defense}/evaluation-status`)).status).toBe(403)
     expect((await as('asst').get('/api/gradebook')).status).toBe(403)
+    expect((await as('asst').get('/api/users?group=student')).status).toBe(200) // хэрэглэгчийн бүртгэл хөтөлнө
   })
 })
 

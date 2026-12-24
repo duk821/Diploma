@@ -736,14 +736,14 @@ export function SubmissionsCard({ projectId, canUpload, milestone }: { projectId
   )
 }
 
-/** Эцсийн хамгаалалтын протоколд энэ төслийн талаар хөтөлсөн мөрүүд (зөвхөн харна; хөтлөх нь /protocol — тэнхимийн зохицуулагч). */
+/** Эцсийн хамгаалалтын протоколд энэ төслийн талаар хөтөлсөн мөрүүд (зөвхөн харна; хөтлөх нь /protocol — тэнхимийн туслах). */
 function ProtocolCard({ projectId }: { projectId: number }) {
   const notes = useAsync(() => get<{ notes: ProtocolNote[] }>(`/projects/${projectId}/protocol-notes`), [projectId])
   const list = notes.data?.notes ?? []
   if (list.length === 0) return null
   return (
     <Card id="protocol">
-      <CardHeader title="Хамгаалалтын протокол" description={`${list[0].milestone_name} · тэнхимийн зохицуулагч хөтөлсөн`} />
+      <CardHeader title="Хамгаалалтын протокол" description={`${list[0].milestone_name} · тэнхимийн туслах хөтөлсөн`} />
       <CardBody>
         <ul className="space-y-2">
           {list.map((n) => (

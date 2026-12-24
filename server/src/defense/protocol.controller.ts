@@ -1,4 +1,4 @@
-// Эцсийн хамгаалалтын протокол: тэнхимийн зохицуулагч хамгаалалтын үеэр хэлсэн хүн бүрийн үгийг мөр мөрөөр хөтөлж,
+// Эцсийн хамгаалалтын протокол: тэнхимийн туслах хамгаалалтын үеэр хэлсэн хүн бүрийн үгийг мөр мөрөөр хөтөлж,
 // дуусаад тэнхимийн загвартай .docx татна. Эрхлэгч, нарийн бичиг зөвхөн харж, татна.
 // Бичих эрх: @Roles('dept_assistant') + DB trigger (trg_defense_protocol_guard) — зөвхөн final_defense.
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Query, Res, StreamableFile } from '@nestjs/common'
@@ -59,7 +59,7 @@ export class ProtocolController {
     return asUser(this.db, user, (q) => loadDefenseProtocol(q, parseId(raw)))
   }
 
-  /** Толгой мэдээлэл: огноо, цаг, өрөө, дүгнэлт. Хадгалсан зохицуулагч «Протокол хөтөлсөн»-д гарна. */
+  /** Толгой мэдээлэл: огноо, цаг, өрөө, дүгнэлт. Хадгалсан туслах «Протокол хөтөлсөн»-д гарна. */
   @Put('milestones/:id/defense-protocol')
   @Roles('dept_assistant')
   async saveHeader(@CurrentUser() user: AuthUser, @Param('id') raw: string, @Body() body: unknown) {

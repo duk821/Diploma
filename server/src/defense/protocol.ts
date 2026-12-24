@@ -219,7 +219,7 @@ export function protocolBody(d: DefenseProtocol): string {
   out.push(p(PPR.title))
   out.push(p(PPR.sign, r('ПРОТОКОЛ ХӨТӨЛСӨН:')))
   const rec = d.recorder
-  out.push(p(PPR.sign, r(rec ? `${rec.position ?? 'МСМТ-ийн зохицуулагч'}\t\t\t/${shortName(rec.full_name)}/` : `МСМТ-ийн зохицуулагч\t\t\t/${DOTS}/`)))
+  out.push(p(PPR.sign, r(rec ? `${rec.position ?? 'МСМТ-ийн туслах'}\t\t\t/${shortName(rec.full_name)}/` : `МСМТ-ийн туслах\t\t\t/${DOTS}/`)))
   return out.join('')
 }
 

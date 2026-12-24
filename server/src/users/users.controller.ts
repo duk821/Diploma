@@ -9,7 +9,7 @@ import { hashPassword } from '../auth/tokens.js'
 import { createUserSchema, idParam, listUsersQuery, resetPasswordSchema, updateUserSchema, USER_COLUMNS } from './schemas.js'
 
 @Controller('users')
-@Roles('secretary', 'head', 'admin')
+@Roles('secretary', 'head', 'admin', 'dept_assistant')
 export class UsersController {
   constructor(
     @Inject(CONFIG) private readonly config: Config,

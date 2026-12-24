@@ -1,10 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { use, useState } from 'react'
 import { Plus, Search } from 'lucide-react'
 import { RoleGate } from '@/components/auth'
 import { ImportButton } from '@/components/ImportDialog'
-import { Badge, Button, Card, EmptyState, ErrorState, Input, LoadingState, PageHeader, Select, Table, Td, Th } from '@/components/ui'
+import { Badge, Button, Card, EmptyState, ErrorState, Input, LoadingState, PageHeader, Table, Td, Th } from '@/components/ui'
 import { USER_ADMIN_ROLES, useUserAdmin } from '@/components/UserAdmin'
 import { get, patch, qs } from '@/lib/api'
 import { ROLE_LABEL } from '@/lib/labels'
@@ -12,20 +12,22 @@ import type { User } from '@/lib/types'
 import { useAction } from '@/lib/useAction'
 import { useAsync } from '@/lib/useAsync'
 
-type Group = '' | 'teacher' | 'student' | 'other'
+// Ангилал нь URL-аас (/users/teacher г.м.): хажуугийн цэсний «Хэрэглэгчийн бүртгэл»-ийн дэд цэс
+const GROUPS = { teacher: 'Багш', student: 'Оюутан', other: 'Бусад' } as const
+type Group = keyof typeof GROUPS | ''
 type Flag = 'survey_done' | 'fee_paid' | 'turnitin' | 'repository'
 const FLAGS: [Flag, string][] = [['survey_done', 'Судалгаа'], ['fee_paid', 'Хураамж'], ['turnitin', 'Turnitin'], ['repository', 'Бүтээлийн сан']]
 
-export default function UsersPage() {
+export default function UsersPage({ params }: { params: Promise<{ group?: string[] }> }) {
+  const g = use(params).group?.[0]
   return (
     <RoleGate roles={USER_ADMIN_ROLES}>
-      <Users />
+      <Users group={g && g in GROUPS ? (g as Group) : ''} />
     </RoleGate>
   )
 }
 
-function Users() {
-  const [group, setGroup] = useState<Group>('')
+function Users({ group }: { group: Group }) {
   const [q, setQ] = useState('')
   const s = useAsync(() => get<{ users: User[] }>(`/users${qs({ group, q })}`), [group, q])
   const { open, menu, dialogs } = useUserAdmin(s.reload)
@@ -39,18 +41,10 @@ function Users() {
 
   return (
     <>
-      <PageHeader title="Хэрэглэгчид" description="Багш, ажилтны бүртгэл. Оюутан, багш @ufe.edu.mn хаягаар өөрөө бүртгүүлнэ; багшийн бүртгэлийг «Нээх» дарж идэвхжүүлнэ." actions={<><ImportButton onDone={s.reload} /><Button icon={<Plus className="size-4" />} onClick={() => open('new')}>Хэрэглэгч нэмэх</Button></>} />
-      <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_220px]">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-3 size-4 text-slate-400" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Нэр, имэйл, оюутны код" className="pl-9" aria-label="Хайх" />
-        </div>
-        <Select value={group} onChange={(e) => setGroup(e.target.value as Group)} aria-label="Ангилал">
-          <option value="">Бүх хэрэглэгч</option>
-          <option value="teacher">Багш</option>
-          <option value="student">Оюутан</option>
-          <option value="other">Бусад</option>
-        </Select>
+      <PageHeader title={group ? `Хэрэглэгчийн бүртгэл · ${GROUPS[group]}` : 'Хэрэглэгчийн бүртгэл'} description="Багш, ажилтны бүртгэл. Оюутан, багш @ufe.edu.mn хаягаар өөрөө бүртгүүлнэ; багшийн бүртгэлийг «Нээх» дарж идэвхжүүлнэ." actions={<><ImportButton onDone={s.reload} /><Button icon={<Plus className="size-4" />} onClick={() => open('new')}>Хэрэглэгч нэмэх</Button></>} />
+      <div className="relative mb-4">
+        <Search className="pointer-events-none absolute left-3 top-3 size-4 text-slate-400" />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Нэр, имэйл, оюутны код" className="pl-9" aria-label="Хайх" />
       </div>
       <Card>
         {s.loading ? <LoadingState /> : s.error ? <ErrorState error={s.error} onRetry={s.reload} /> : !s.data?.users.length ? <EmptyState title="Хэрэглэгч олдсонгүй" /> : (

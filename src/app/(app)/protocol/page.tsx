@@ -1,6 +1,6 @@
 'use client'
 
-// Эцсийн хамгаалалтын протокол: тэнхимийн зохицуулагч хамгаалалтын үеэр хэлсэн хүн бүрийн үгийг мөр мөрөөр хөтөлнө,
+// Эцсийн хамгаалалтын протокол: тэнхимийн туслах хамгаалалтын үеэр хэлсэн хүн бүрийн үгийг мөр мөрөөр хөтөлнө,
 // дуусаад тэнхимийн загвартай .docx татна. Эрхлэгч, нарийн бичиг зөвхөн харж, татна (API ба DB trigger давхар хамгаална).
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, FileText, Pencil, Save, Trash2 } from 'lucide-react'
@@ -82,7 +82,7 @@ function ProtocolEditor({ milestoneId }: { milestoneId: number }) {
     <>
       <PageHeader
         title="Эцсийн хамгаалалтын протокол"
-        description={`${d.milestone.year_name} · ${canWrite ? 'Хэлсэн хүн бүрийн үгийг мөр мөрөөр хөтөлнө.' : 'Тэнхимийн зохицуулагч хөтөлнө; та харж, татах боломжтой.'}`}
+        description={`${d.milestone.year_name} · ${canWrite ? 'Хэлсэн хүн бүрийн үгийг мөр мөрөөр хөтөлнө.' : 'Тэнхимийн туслах хөтөлнө; та харж, татах боломжтой.'}`}
         actions={
           <a href={`/api/milestones/${milestoneId}/protocol.docx`} className={buttonClass('secondary')}>
             <FileText className="size-4" aria-hidden />

@@ -11,7 +11,7 @@ import type { Role, User } from '@/lib/types'
 import { useAction } from '@/lib/useAction'
 
 const EMPTY = { email: '', full_name: '', role: 'advisor' as Role, student_code: '', phone: '', position: '', organization: '', password: '' }
-export const USER_ADMIN_ROLES: Role[] = ['secretary', 'head', 'admin']
+export const USER_ADMIN_ROLES: Role[] = ['secretary', 'head', 'admin', 'dept_assistant']
 
 export function useUserAdmin(reload: () => void) {
   const me = useUser()

@@ -86,7 +86,7 @@ function tasks(data: Board) {
       tracked([Scale, 'Урьдчилсан шийдвэр'], 'Өмнөх үзлэгийн дүнг нэгтгэж урьдчилсан шийдвэр гаргах', `${decisions}/${projects.length} төслийн шийдвэр бүртгэгдсэн`, '/projects?status=approved', decisions, projects.length),
       task([ClipboardList, 'Үнэлгээний хуудас'], 'Эцсийн хамгаалалтын үнэлгээний хуудас бэлдэх', final?.rubrics ? 'Комиссын рубрик бэлэн' : 'Комиссын рубрик хараахан бэлэн болоогүй', '/settings', 'auto'),
       tracked([ListTodo, 'Бэлэн байдал'], 'Эцсийн хамгаалалтын бэлтгэлийн жагсаалт', `${ready}/${passed.length} төсөл бэлэн`, '#defense-readiness', ready, passed.length),
-      tracked([FileText, 'Протокол'], 'Эцсийн хамгаалалтын протокол хөтлөх (тэнхимийн зохицуулагч)', final?.elapsed ? `${final.protocols}/${final.elapsed} протокол` : 'Хамгаалалт болоогүй байна', '/protocol', final?.protocols ?? 0, final?.elapsed ?? 0),
+      tracked([FileText, 'Протокол'], 'Эцсийн хамгаалалтын протокол хөтлөх (тэнхимийн туслах)', final?.elapsed ? `${final.protocols}/${final.elapsed} протокол` : 'Хамгаалалт болоогүй байна', '/protocol', final?.protocols ?? 0, final?.elapsed ?? 0),
     ] },
     { title: 'Дүн ба тайлан', icon: ChartColumn, description: 'Батлах, сургалтын алба, цагийн тооцоо', items: [
       tracked([Award, 'Эцсийн дүн'], 'Үнэлсэн оноо эцсийн дүн болж нэгтгэгдэнэ', `${s.graded}/${s.grades} оюутны эцсийн дүн бэлэн`, '/final-report', s.graded, s.grades),

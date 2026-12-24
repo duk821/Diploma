@@ -44,6 +44,8 @@ interface NavItem {
   href: string
   label: string
   icon: ComponentType<{ className?: string }>
+  /** Дэд цэс: дарахад доош задарна */
+  children?: { href: string; label: string }[]
 }
 interface NavGroup {
   title?: string
@@ -65,7 +67,11 @@ const I = {
   reviews: { href: '/reviews', label: 'Шүүмж', icon: GraduationCap },
   committee: { href: '/committee', label: 'Комисс томилох', icon: UserCheck },
   settings: { href: '/settings', label: 'Үзлэгийн тохиргоо', icon: Settings2 },
-  users: { href: '/users', label: 'Хэрэглэгчид', icon: Users },
+  users: { href: '/users', label: 'Хэрэглэгчийн бүртгэл', icon: Users, children: [
+    { href: '/users/teacher', label: 'Багш' },
+    { href: '/users/student', label: 'Оюутан' },
+    { href: '/users/other', label: 'Бусад' },
+  ] },
   teachers: { href: '/teachers', label: 'Багш нар', icon: Contact },
   surveys: { href: '/surveys', label: 'Санал асуулга', icon: MessageSquareText },
   feedback: { href: '/feedback', label: 'Үнэлгээ, зөвлөмж', icon: MessageSquare },
@@ -113,8 +119,8 @@ export const NAV: Record<Role, NavGroup[]> = {
   reviewer: [{ items: [I.home, I.teachers] }, { title: FLOW, items: [I.evaluations, I.surveys] }],
   admin: [{ items: [I.home] }, { title: GRADES, items: [I.users] }],
   external: [], // нэвтрэхгүй
-  // Тэнхимийн зохицуулагч: зөвхөн эцсийн хамгаалалтын протокол хөтөлнө
-  dept_assistant: [{ items: [I.home] }, { title: FLOW, items: [I.protocol] }],
+  // Тэнхимийн туслах: зөвхөн эцсийн хамгаалалтын протокол хөтөлнө
+  dept_assistant: [{ items: [I.home] }, { title: FLOW, items: [I.protocol, I.users] }],
 }
 
 
@@ -239,6 +245,7 @@ function Sidebar({ role, actingSecretary = false, collapsed, onToggle, onNavigat
             ))}
             {!(g.title && !collapsed && closed.includes(g.title)) && g.items.map((item) => {
               const active = isActive(pathname, item.href)
+              if (item.children && !collapsed) return <NavDropdown key={item.href} item={item} pathname={pathname} active={active} onNavigate={onNavigate} />
               return (
                 <Link
                   key={item.href}
@@ -277,6 +284,30 @@ function Sidebar({ role, actingSecretary = false, collapsed, onToggle, onNavigat
           {!collapsed && 'Гарах'}
         </button>
       </div>
+    </div>
+  )
+}
+
+/** Дэд цэстэй мөр: дарахад доош задарна; идэвхтэй хуудас дотор нь бол нээлттэй эхэлнэ. */
+function NavDropdown({ item, pathname, active, onNavigate }: { item: NavItem; pathname: string; active: boolean; onNavigate?: () => void }) {
+  const [open, setOpen] = useState(active)
+  useEffect(() => { if (active) setOpen(true) }, [active])
+  return (
+    <div>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
+        className={cn('group mx-3 flex h-11 w-[calc(100%-1.5rem)] items-center gap-3 rounded-full pr-3 pl-1 text-[13.5px] transition-colors duration-200', active ? 'font-semibold text-heading' : 'text-slate-600 hover:text-heading')}>
+        <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-full transition-all duration-200', active ? 'sb-icon-active text-white' : 'sb-icon text-slate-500 group-hover:text-brand-600')}>
+          <item.icon className="size-[17px]" />
+        </span>
+        <span className="truncate">{item.label}</span>
+        <ChevronDown className={cn('ml-auto size-4 shrink-0 transition-transform', !open && '-rotate-90')} aria-hidden />
+      </button>
+      {open && item.children!.map((c) => (
+        <Link key={c.href} href={c.href} onClick={onNavigate} aria-current={pathname === c.href ? 'page' : undefined}
+          className={cn('mx-3 ml-14 flex h-9 items-center rounded-full px-3 text-[13px] transition-colors', pathname === c.href ? 'sb-row-active font-semibold text-heading' : 'text-slate-600 hover:text-heading')}>
+          {c.label}
+        </Link>
+      ))}
     </div>
   )
 }

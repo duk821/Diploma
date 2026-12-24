@@ -59,7 +59,7 @@ function Notebook() {
   if (ms.error || !ms.data) return <ErrorState error={ms.error} onRetry={ms.reload} />
   const list = ms.data.milestones.filter((m) => m.code !== 'review')
   const current = sel ?? list[0]?.id ?? null
-  // Протокол зөвхөн эцсийн хамгаалалтад (тэнхимийн зохицуулагч /protocol хуудсанд хөтөлнө)
+  // Протокол зөвхөн эцсийн хамгаалалтад (тэнхимийн туслах /protocol хуудсанд хөтөлнө)
   const final = list.find((m) => m.id === current)?.code === 'final_defense'
   return (
     <>

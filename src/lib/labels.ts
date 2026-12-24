@@ -9,7 +9,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   secretary: 'Нарийн бичиг',
   admin: 'Системийн админ',
   external: 'Гадны комиссын гишүүн',
-  dept_assistant: 'Тэнхимийн зохицуулагч',
+  dept_assistant: 'Тэнхимийн туслах',
 }
 
 export const PROJECT_STATUS: Record<ProjectStatus, { label: string; tone: Tone }> = {
