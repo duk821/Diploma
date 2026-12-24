@@ -104,16 +104,14 @@ export class HomeController {
     add(c.my_plans, 'accent', 'ажлын төлөвлөгөө батлуулахаар ирсэн', '/projects?status=approved')
     add(c.my_reviews, 'red', 'шүүмж бичигдээгүй байна', '/reviews')
     return {
-      stats: [
-        { label: 'Оюутан', value: c.students },
-        { label: 'Нээлттэй сэдэв', value: c.open_topics },
-        { label: 'Батлагдсан', value: c.approved },
-      ],
+      // Оюутны тоо, батлагдсан нь доорх картуудын «/N»-д давхардаж байсан тул зөвхөн картууд
+      stats: [],
       progress: [
         { label: 'Бүртгүүлсэн', value: c.registered, total: c.students, href: manager ? '/projects?status=all' : '/topics' },
         { label: 'Сэдэв батлагдсан', value: c.approved_students, total: c.students, href: '/projects?status=approved' },
         { label: 'Илгээсэн материал', value: c.submissions, total: null, href: '/evaluations' },
         { label: 'Илгээсэн үнэлгээ', value: c.evaluations, total: null, href: manager ? '/final-report' : '/evaluations' },
+        { label: 'Нээлттэй сэдэв', value: c.open_topics, total: null, href: '/topics' },
       ],
       todo,
     }

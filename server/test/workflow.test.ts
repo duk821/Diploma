@@ -1619,8 +1619,8 @@ describe('P9 мэдэгдэл, сануулга, имэйл, хуанли, су�
   test('нүүр: эрхээр ялгаатай карт ба ажил', async () => {
     const h = await as('head').get('/api/dashboard')
     expect(h.status).toBe(200)
-    expect(h.body.stats.map((x: { label: string }) => x.label)).toEqual(['Оюутан', 'Нээлттэй сэдэв', 'Батлагдсан'])
-    expect(h.body.progress).toHaveLength(4)
+    expect(h.body.stats).toEqual([])
+    expect(h.body.progress.map((x: { label: string }) => x.label)).toEqual(['Бүртгүүлсэн', 'Сэдэв батлагдсан', 'Илгээсэн материал', 'Илгээсэн үнэлгээ', 'Нээлттэй сэдэв'])
     const s = await as('s1').get('/api/dashboard')
     expect(s.body.stats[0]).toEqual({ label: 'Сэдэв', value: 'Батлагдсан' })
     expect((await as('admin').get('/api/dashboard')).status).toBe(200)
