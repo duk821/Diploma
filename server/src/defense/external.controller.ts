@@ -91,8 +91,7 @@ export class ExternalController {
     const id = parseId(raw)
     const uid = parseId(rawU)
     return asUser(this.db, user, async (q) => {
-      const ev = await q.query(`select 1 from evaluations where milestone_id = $1 and evaluator_id = $2 limit 1`, [id, uid])
-      if (ev.rows[0]) throw new HttpError(409, 'has_evaluations', 'Үнэлгээ өгсөн гишүүнийг хасахгүй. Холбоосыг нь хаана уу.')
+      // Үнэлгээ өгсөн гишүүнийг ч хасна: холбоос, комиссын гишүүнчлэл устна; үнэлгээ нь evaluations-д үлдэж дундажид тооцогдсоор
       const r = await q.query(`delete from external_links where milestone_id = $1 and user_id = $2 returning user_id`, [id, uid])
       if (!r.rows[0]) throw notFound('Гадны гишүүн олдсонгүй.')
       await q.query(`delete from committee_members where milestone_id = $1 and user_id = $2`, [id, uid])

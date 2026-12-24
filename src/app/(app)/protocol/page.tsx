@@ -32,7 +32,7 @@ interface Project {
 }
 interface Protocol {
   milestone: { id: number; name: string; year_name: string }
-  header: { held_on: string | null; started_at: string | null; ended_at: string | null; room: string | null; conclusion: string; saved: boolean }
+  header: { held_on: string | null; started_at: string | null; ended_at: string | null; room: string | null; conclusion: string; chair_name: string | null; secretary_name: string | null; saved: boolean }
   recorder: { full_name: string; position: string | null } | null
   committee: { user_id: number; full_name: string; role: 'chair' | 'member' | 'secretary'; position: string | null; organization: string | null }[]
   projects: Project[]
@@ -90,7 +90,7 @@ function ProtocolEditor({ milestoneId }: { milestoneId: number }) {
           </a>
         }
       />
-      <HeaderCard key={`${d.header.held_on}|${d.header.started_at}|${d.header.ended_at}|${d.header.room}|${d.header.conclusion}`} d={d} base={base} canWrite={canWrite} onSaved={s.setData} />
+      <HeaderCard key={`${d.header.held_on}|${d.header.started_at}|${d.header.ended_at}|${d.header.room}|${d.header.conclusion}|${d.header.chair_name}|${d.header.secretary_name}`} d={d} base={base} canWrite={canWrite} onSaved={s.setData} />
 
       {!d.projects.length ? (
         <EmptyState title="Хамгаалалтад орох төсөл алга" description="Урьдчилсан хамгаалалтад тэнцсэн, батлагдсан төсөл энд гарна." />
@@ -140,12 +140,12 @@ function ProtocolEditor({ milestoneId }: { milestoneId: number }) {
 
 function HeaderCard({ d, base, canWrite, onSaved }: { d: Protocol; base: string; canWrite: boolean; onSaved: (p: Protocol) => void }) {
   const { run, busy, fields } = useAction()
-  const [f, setF] = useState({ held_on: d.header.held_on ?? '', started_at: d.header.started_at ?? '', ended_at: d.header.ended_at ?? '', room: d.header.room ?? '', conclusion: d.header.conclusion })
+  const [f, setF] = useState({ held_on: d.header.held_on ?? '', started_at: d.header.started_at ?? '', ended_at: d.header.ended_at ?? '', room: d.header.room ?? '', conclusion: d.header.conclusion, chair_name: d.header.chair_name ?? '', secretary_name: d.header.secretary_name ?? '' })
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
   async function save() {
     const r = await run(
       'header',
-      () => put<Protocol>(base, { held_on: f.held_on || null, started_at: f.started_at || null, ended_at: f.ended_at || null, room: f.room, conclusion: f.conclusion }),
+      () => put<Protocol>(base, { held_on: f.held_on || null, started_at: f.started_at || null, ended_at: f.ended_at || null, room: f.room, conclusion: f.conclusion, chair_name: f.chair_name, secretary_name: f.secretary_name }),
       'Протоколын мэдээлэл хадгалагдлаа.',
     )
     if (r) onSaved(r)
@@ -153,6 +153,9 @@ function HeaderCard({ d, base, canWrite, onSaved }: { d: Protocol; base: string;
   const chair = d.committee.find((c) => c.role === 'chair')
   const secretary = d.committee.find((c) => c.role === 'secretary')
   const members = d.committee.filter((c) => c.role === 'member')
+  // Гараар оруулаагүй бол протоколд комиссын бүрэлдэхүүнээс гарах нэр (placeholder)
+  const chairDefault = chair ? [chair.position, shortName(chair.full_name)].filter(Boolean).join(' ') : ''
+  const secretaryDefault = secretary ? `${shortName(secretary.full_name).toUpperCase()}${secretary.position ? ` /${secretary.position}/` : ''}` : ''
   return (
     <Card>
       <CardHeader
@@ -166,6 +169,12 @@ function HeaderCard({ d, base, canWrite, onSaved }: { d: Protocol; base: string;
           <Field label="Хаана (өрөө)" error={fields.room}>{(id) => <Input id={id} value={f.room} onChange={set('room')} maxLength={60} placeholder="C102" disabled={!canWrite} />}</Field>
           <Field label="Эхэлсэн цаг" error={fields.started_at}>{(id) => <Input id={id} type="time" value={f.started_at} onChange={set('started_at')} disabled={!canWrite} />}</Field>
           <Field label="Дууссан цаг" error={fields.ended_at}>{(id) => <Input id={id} type="time" value={f.ended_at} onChange={set('ended_at')} disabled={!canWrite} />}</Field>
+          <Field label="Комиссын дарга" hint="Протоколд яг ингэж гарна. Хоосон бол комиссын бүрэлдэхүүнээс." error={fields.chair_name} className="col-span-2">
+            {(id) => <Input id={id} value={f.chair_name} onChange={set('chair_name')} maxLength={120} placeholder={chairDefault || 'Албан тушаал Овог.Нэр'} disabled={!canWrite} />}
+          </Field>
+          <Field label="Комиссын нарийн бичиг" hint="Жишээ нь: Д.ХУЛАН /ахлах багш/" error={fields.secretary_name} className="col-span-2">
+            {(id) => <Input id={id} value={f.secretary_name} onChange={set('secretary_name')} maxLength={120} placeholder={secretaryDefault || 'О.НЭР /албан тушаал/'} disabled={!canWrite} />}
+          </Field>
           <Field label="Дүгнэлт" hint="Протоколын төгсгөлд «Дүгнэлт:» гэж гарна. Мөр бүр тусдаа догол мөр болно." error={fields.conclusion} className="col-span-2">
             {(id) => <Textarea id={id} rows={4} value={f.conclusion} onChange={set('conclusion')} maxLength={8000} disabled={!canWrite} />}
           </Field>
@@ -174,8 +183,8 @@ function HeaderCard({ d, base, canWrite, onSaved }: { d: Protocol; base: string;
           <p className="font-semibold text-navy-900">Комиссын бүрэлдэхүүн</p>
           {!d.committee.length && <Notice tone="amber">Комисс томилоогүй байна. Эрхлэгч/нарийн бичиг «Комисс томилох»-оос тохируулна.</Notice>}
           <dl className="space-y-2">
-            <Officer label="Комиссын дарга" v={chair ? [chair.position, shortName(chair.full_name)].filter(Boolean).join(' ') : null} />
-            <Officer label="Комиссын нарийн бичиг" v={secretary ? `${shortName(secretary.full_name)}${secretary.position ? ` /${secretary.position}/` : ''}` : null} />
+            <Officer label="Комиссын дарга" v={d.header.chair_name || chairDefault || null} />
+            <Officer label="Комиссын нарийн бичиг" v={d.header.secretary_name || secretaryDefault || null} />
             <div>
               <dt className="text-xs text-slate-500">Комиссын гишүүд</dt>
               <dd>

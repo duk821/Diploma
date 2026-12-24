@@ -18,8 +18,7 @@ export function TestimonialWall() {
   if (!list.length) return null
   return (
     <section className="mt-8">
-      <h2 className="mb-1 text-base font-bold text-heading">Төгсөгчдийн сэтгэгдэл</h2>
-      <p className="mb-4 text-sm text-slate-500">Өмнөх төгсөгчдийн туршлага, доод курсийнханд өгөх зөвлөмж</p>
+      <h2 className="mb-4 text-base font-bold text-heading">Төгсөгчдийн сэтгэгдэл</h2>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {list.map((t, i) => (
           <figure key={i} className="flex flex-col rounded-2xl border border-line bg-surface p-5 shadow-card">

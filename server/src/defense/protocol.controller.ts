@@ -36,6 +36,9 @@ const headerSchema = z.object({
     .transform((v) => (v === '' ? null : v))
     .nullable(),
   conclusion: z.string().trim().max(8000, { error: '8000 тэмдэгтээс ихгүй байна.' }).default(''),
+  // Протоколд гарах нэр (албан тушаалтай); хоосон бол комиссын бүрэлдэхүүнээс
+  chair_name: speaker,
+  secretary_name: speaker,
 })
 const noteSchema = z.object({ project_id: z.coerce.number().int().positive(), speaker, note: text(8000) })
 /** Асуулт + хариулт гэх мэт хэд хэдэн мөрийг нэг транзакцад (хагас хадгалагдахгүй). */
@@ -69,11 +72,12 @@ export class ProtocolController {
     return asUser(this.db, user, async (q) => {
       await loadDefenseProtocol(q, id) // final_defense эсэх, байгаа эсэхийг шалгана
       await q.query(
-        `insert into defense_protocols (milestone_id, held_on, started_at, ended_at, room, conclusion, recorder_id)
-         values ($1, $2, $3, $4, $5, $6, $7)
+        `insert into defense_protocols (milestone_id, held_on, started_at, ended_at, room, conclusion, recorder_id, chair_name, secretary_name)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          on conflict (milestone_id) do update set held_on = excluded.held_on, started_at = excluded.started_at, ended_at = excluded.ended_at,
-           room = excluded.room, conclusion = excluded.conclusion, recorder_id = excluded.recorder_id, updated_at = now()`,
-        [id, v.held_on, v.started_at, v.ended_at, v.room, v.conclusion, user.id],
+           room = excluded.room, conclusion = excluded.conclusion, recorder_id = excluded.recorder_id,
+           chair_name = excluded.chair_name, secretary_name = excluded.secretary_name, updated_at = now()`,
+        [id, v.held_on, v.started_at, v.ended_at, v.room, v.conclusion, user.id, v.chair_name ?? null, v.secretary_name ?? null],
       )
       return loadDefenseProtocol(q, id)
     })

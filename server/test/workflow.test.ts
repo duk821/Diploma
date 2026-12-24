@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { aiDeep, config, createCtx, type Ctx } from './helpers.js'
 import { aiQueue } from '../src/ai/ai.controller.js'
 import { docx } from '../src/common/docx.js'
+import { protocolBody } from '../src/defense/protocol.js'
 import { ANONYMOUS } from '../src/db/database.js'
 import { JobsService } from '../src/notify/jobs.js'
 
@@ -1104,13 +1105,18 @@ describe('P8 үзлэг, хамгаалалтын бэлтгэл (logic.docx 4.8
       await q.query(`delete from evaluations where project_id = $1 and milestone_id = $2 and evaluator_id in ($3, $4)`, [pS1, ms.final_defense, c.ids.t2, c.ids.t3])
       await q.query(`delete from committee_members where milestone_id = $1 and user_id = $2`, [ms.final_defense, c.ids.t3])
     })
-    // Үнэлгээтэй гишүүнийг хасахгүй; холбоос хаагдвал 410
-    expect((await as('sec').del(`${base}/${ext.user_id}`)).status).toBe(409)
+    // Холбоос хаагдвал 410
     expect((await as('sec').patch(`${base}/${ext.user_id}`, { is_active: false })).status).toBe(200)
     expect((await c.http().get(`/api/public/eval/${ext.token}`)).status).toBe(410)
     const regen = await as('sec').patch(`${base}/${ext.user_id}`, { is_active: true, regenerate: true })
     expect(regen.body.externals[0].token).not.toBe(ext.token)
     expect((await c.http().get(`/api/public/eval/${ext.token}`)).status).toBe(404)
+    // Үнэлгээ өгсөн гишүүнийг хасна; үнэлгээ нь хадгалагдаж оноонд тооцогдсоор
+    const before = await fd()
+    expect((await as('sec').del(`${base}/${ext.user_id}`)).status).toBe(200)
+    expect((await as('sec').get(base)).body.externals).toHaveLength(0)
+    expect((await c.db.read(`select 1 from evaluations where evaluator_id = $1 and status = 'submitted'`, [ext.user_id])).rows).toHaveLength(1)
+    expect(Number((await fd()).points)).toBe(Number(before.points))
   })
 
   test('урьдчилсан хамгаалалт: саналаас өөр шийдвэрт тайлбар; тэнцээгүй бол эцсийн хамгаалалт хаагдана', async () => {
@@ -1276,6 +1282,12 @@ describe('Эцсийн хамгаалалтын протокол: тэнхими
     expect(bad.status).toBe(400)
     expect(bad.body.error.fields.ended_at).toBeTruthy()
     expect((await as('asst').put(base(), { held_on: '2026-01-10', started_at: '9:00', ended_at: '10:00', room: 'C102' })).status).toBe(400)
+    // Дарга, нарийн бичгийн нэрийг гараар оруулбал протоколд тэр нэр гарна; хоосон бол комиссоос
+    const named = await as('asst').put(base(), { held_on: '2026-01-10', started_at: null, ended_at: null, room: null, chair_name: 'Доктор Б.Бат', secretary_name: 'Г.САРАА /багш/' })
+    expect(named.body.header).toMatchObject({ chair_name: 'Доктор Б.Бат', secretary_name: 'Г.САРАА /багш/' })
+    const xml = protocolBody(named.body)
+    expect(xml).toContain('Доктор Б.Бат')
+    expect(xml).toContain('Г.САРАА /багш/')
     const ok = await as('asst').put(base(), { held_on: '2026-01-10', started_at: '10:00', ended_at: '16:30', room: 'C102', conclusion: 'Хамгаалалт амжилттай болов.\nОюутнууд шаардлага хангасан.' })
     expect(ok.status, JSON.stringify(ok.body)).toBe(200)
     expect(ok.body.header).toMatchObject({ held_on: '2026-01-10', started_at: '10:00', ended_at: '16:30', room: 'C102', saved: true })

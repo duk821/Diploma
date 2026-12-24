@@ -37,7 +37,7 @@ export interface ProtocolProject {
 }
 export interface DefenseProtocol {
   milestone: { id: number; name: string; year_name: string }
-  header: { held_on: string | null; started_at: string | null; ended_at: string | null; room: string | null; conclusion: string; saved: boolean }
+  header: { held_on: string | null; started_at: string | null; ended_at: string | null; room: string | null; conclusion: string; chair_name: string | null; secretary_name: string | null; saved: boolean }
   recorder: { full_name: string; position: string | null } | null
   committee: CommitteeRow[]
   projects: ProtocolProject[]
@@ -57,9 +57,9 @@ export async function loadDefenseProtocol(q: Queryable, milestoneId: number): Pr
   const projects = s.projects.filter((p) => !p.postponed)
   const ids = projects.map((p) => p.project_id)
   const [head, committee, reviews, notes] = await Promise.all([
-    q.query<{ held_on: string | null; started_at: string | null; ended_at: string | null; room: string | null; conclusion: string; recorder_name: string | null; recorder_position: string | null }>(
+    q.query<{ held_on: string | null; started_at: string | null; ended_at: string | null; room: string | null; conclusion: string; chair_name: string | null; secretary_name: string | null; recorder_name: string | null; recorder_position: string | null }>(
       `select d.held_on::text as held_on, to_char(d.started_at, 'HH24:MI') as started_at, to_char(d.ended_at, 'HH24:MI') as ended_at,
-              d.room, d.conclusion, u.full_name as recorder_name, u.position as recorder_position
+              d.room, d.conclusion, d.chair_name, d.secretary_name, u.full_name as recorder_name, u.position as recorder_position
          from defense_protocols d left join users u on u.id = d.recorder_id where d.milestone_id = $1`,
       [milestoneId],
     ),
@@ -93,13 +93,15 @@ export async function loadDefenseProtocol(q: Queryable, milestoneId: number): Pr
   return {
     milestone: { id: s.milestone.id, name: s.milestone.name, year_name: s.milestone.year_name },
     header: h
-      ? { held_on: h.held_on, started_at: h.started_at, ended_at: h.ended_at, room: h.room, conclusion: h.conclusion, saved: true }
+      ? { held_on: h.held_on, started_at: h.started_at, ended_at: h.ended_at, room: h.room, conclusion: h.conclusion, chair_name: h.chair_name, secretary_name: h.secretary_name, saved: true }
       : {
           held_on: starts[0]?.slice(0, 10) ?? room.rows[0]?.due_date ?? null,
           started_at: starts[0]?.slice(11, 16) ?? null,
           ended_at: ends.at(-1)?.slice(11, 16) ?? null,
           room: room.rows[0]?.room ?? slots.find((x) => x.room)?.room ?? null,
           conclusion: '',
+          chair_name: null,
+          secretary_name: null,
           saved: false,
         },
     recorder: h?.recorder_name ? { full_name: h.recorder_name, position: h.recorder_position } : null,
@@ -171,13 +173,13 @@ export function protocolBody(d: DefenseProtocol): string {
   out.push(p(PPR.field, r('ХААНА:', true), r(` ${d.header.room ?? DOTS}`)))
   out.push(p(PPR.field))
   out.push(
-    p(PPR.officer, r('ДИПЛОМЫН ЭЦСИЙН ХАМГААЛАЛТЫН КОМИССЫН ДАРГА:', true), r(` ${chair ? [chair.position, shortName(chair.full_name)].filter(Boolean).join(' ') : DOTS}`)),
+    p(PPR.officer, r('ДИПЛОМЫН ЭЦСИЙН ХАМГААЛАЛТЫН КОМИССЫН ДАРГА:', true), r(` ${d.header.chair_name ?? (chair ? [chair.position, shortName(chair.full_name)].filter(Boolean).join(' ') : DOTS)}`)),
   )
   out.push(
     p(
       PPR.officer,
       r('КОМИССЫН НАРИЙН БИЧИГ:', true),
-      r(` ${secretary ? `${shortName(secretary.full_name).toUpperCase()}${secretary.position ? ` /${secretary.position}/` : ''}` : DOTS}`),
+      r(` ${d.header.secretary_name ?? (secretary ? `${shortName(secretary.full_name).toUpperCase()}${secretary.position ? ` /${secretary.position}/` : ''}` : DOTS)}`),
     ),
   )
   out.push(p(PPR.plain))
@@ -190,7 +192,8 @@ export function protocolBody(d: DefenseProtocol): string {
   out.push(p(PPR.gapIndent))
 
   // Шүүмжийн мөрийг комиссын нарийн бичиг уншина (загвар: «Д.Хулан: шүүмжийн үнэлгээ 93%, шүүмжлэгч багш Б.Бат-Оргил.»)
-  const reader = secretary ? shortName(secretary.full_name) : 'Нарийн бичиг'
+  // Гараар оруулсан нэрээс «/албан тушаал/»-ыг хасна
+  const reader = d.header.secretary_name?.replace(/\s*\/.*$/, '').trim() || (secretary ? shortName(secretary.full_name) : 'Нарийн бичиг')
   d.projects.forEach((pr, i) => {
     if (i) out.push(p(PPR.field))
     out.push(p(PPR.student, r(pr.members.map((m) => shortName(m.full_name)).join(', ') || pr.title, true)))

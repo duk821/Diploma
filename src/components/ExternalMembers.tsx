@@ -41,7 +41,7 @@ export function ExternalMembers({ milestoneId, onSaved, canEdit = true }: { mile
               {canEdit && <div className="flex flex-wrap gap-2">
                 <Button size="sm" variant="secondary" disabled={!x.is_active} onClick={() => setQr(x)}>Холбоос, QR</Button>
                 <Button size="sm" variant="ghost" loading={busy === `t${x.user_id}`} disabled={!!busy} onClick={async () => done(await run(`t${x.user_id}`, () => patch<Externals>(`${base}/${x.user_id}`, { is_active: !x.is_active }), x.is_active ? 'Холбоос хаагдлаа.' : 'Холбоос нээгдлээ.'))}>{x.is_active ? 'Хаах' : 'Нээх'}</Button>
-                {x.submitted === 0 && <Button size="sm" variant="ghost" loading={busy === `d${x.user_id}`} disabled={!!busy} onClick={async () => done(await run(`d${x.user_id}`, () => del<Externals>(`${base}/${x.user_id}`), 'Гадны гишүүн хасагдлаа.'))}>Хасах</Button>}
+                <Button size="sm" variant="ghost" loading={busy === `d${x.user_id}`} disabled={!!busy} onClick={async () => done(await run(`d${x.user_id}`, () => del<Externals>(`${base}/${x.user_id}`), x.submitted ? 'Гадны гишүүн хасагдлаа. Өгсөн үнэлгээ нь хадгалагдсан.' : 'Гадны гишүүн хасагдлаа.'))}>Хасах</Button>
               </div>}
             </li>
           ))}
