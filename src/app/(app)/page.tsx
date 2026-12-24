@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { CheckCircle2, FileUp, MessageSquareText, Send, Users } from 'lucide-react'
 import { useUser } from '@/components/auth'
+import { Calendar } from '@/components/Calendar'
 import { NAV } from '@/components/AppShell'
 import { Channel } from '@/components/Channel'
 import { HeadDashboard } from '@/components/HeadDashboard'
@@ -75,6 +76,7 @@ export default function Home() {
           })}
         </div>
       )}
+      <Calendar />
       {user.role === 'student' && <PendingSurveys />}
       {user.role === 'head' ? <HeadHome todo={todo} /> : (<>
       <div className="grid gap-6 lg:grid-cols-2">

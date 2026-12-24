@@ -1,9 +1,9 @@
 'use client'
 
-// Календар (бүх эрх): нарийн бичгийн «Үзлэгийн тохиргоо»-нд товлосон үзлэг бүрийн хугацаа, өрөө, заавар (хийх зүйлс).
+// Нүүрний календар (бүх эрх): нарийн бичгийн «Үзлэгийн тохиргоо»-нд товлосон үзлэг бүрийн хугацаа, өрөө, заавар (хийх зүйлс).
 import { useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, MapPin } from 'lucide-react'
-import { Badge, Card, CardBody, CardHeader, EmptyState, ErrorState, LoadingState, PageHeader, type Tone } from '@/components/ui'
+import { Badge, Card, CardBody, CardHeader, EmptyState, ErrorState, LoadingState, type Tone } from '@/components/ui'
 import { get } from '@/lib/api'
 import type { Milestone } from '@/lib/types'
 import { useAsync } from '@/lib/useAsync'
@@ -30,7 +30,7 @@ function status(m: Dated, now: string): { label: string; tone: Tone } {
 /** Зааврыг мөр мөрөөр нь хийх зүйлс болгоно («-», «•», «1.» эхлэлийг хасна). */
 const todos = (text: string) => text.split('\n').map((l) => l.trim().replace(/^([-•*]|\d+[.)])\s*/, '')).filter(Boolean)
 
-export default function CalendarPage() {
+export function Calendar() {
   const s = useAsync(() => get<{ milestones: Milestone[] }>('/milestones'))
   const now = today()
   const [ym, setYm] = useState(() => ({ y: Number(now.slice(0, 4)), m: Number(now.slice(5, 7)) - 1 }))
@@ -55,8 +55,8 @@ export default function CalendarPage() {
   const list = picked ? on(picked) : events.filter((e) => e.to >= now).concat(events.filter((e) => e.to < now))
 
   return (
-    <>
-      <PageHeader title="Календар" description="Нарийн бичгийн товлосон үзлэгүүдийн хугацаа, өрөө, хийх зүйлс. Өдөр дээр дарж тухайн өдрийн үзлэгийг харна." />
+    <section className="mb-8" aria-labelledby="calendar-title">
+      <h2 id="calendar-title" className="mb-3 flex items-center gap-2 text-lg font-bold text-heading"><CalendarDays className="size-5 text-brand-600" aria-hidden />Календар · юу, хэзээ хийх вэ</h2>
       {events.length === 0 ? (
         <Card><EmptyState icon={<CalendarDays className="size-5" aria-hidden />} title="Товлогдсон үзлэг алга" description="Нарийн бичиг үзлэгийн хугацааг тохируулахад энд гарна." /></Card>
       ) : (
@@ -130,6 +130,6 @@ export default function CalendarPage() {
           </Card>
         </div>
       )}
-    </>
+    </section>
   )
 }

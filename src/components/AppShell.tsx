@@ -5,7 +5,6 @@ import { NotificationBell } from '@/components/NotificationBell'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import {
-  CalendarDays,
   ChevronDown,
   ClipboardList,
   Contact,
@@ -56,7 +55,6 @@ interface NavGroup {
 // Нэршил ба бүлэг нь DTPMS-design.html-ийн цэстэй ижил. Одоо байгаа route-ууд л орно.
 const I = {
   home: { href: '/', label: 'Нүүр', icon: LayoutDashboard },
-  calendar: { href: '/calendar', label: 'Календар', icon: CalendarDays },
   tasks: { href: '/tasks', label: 'Ажлын самбар', icon: ListChecks },
   registry: { href: '/registry', label: 'Төгсөгчдийн бүртгэл', icon: FilePenLine },
   myProject: { href: '/my-project', label: 'Миний төсөл', icon: FolderKanban },
@@ -89,7 +87,7 @@ const GRADES = 'Дүн ба тохиргоо'
 // Хуудсууд URL-аар нээгдэх эрх хэвээр (API-ийн эрх өөрчлөгдөөгүй).
 // Ажлын самбар, шүүмж хасагдсан; нарийн бичгийн хяналт нүүр самбарт (тэнхимийн эрхлэгчийн шийдвэр, 2026-12).
 const HEAD: NavGroup[] = [
-  { items: [I.home, I.calendar] },
+  { items: [I.home] },
   // Төслүүд хасагдсан; санал асуулга буцааж цэсэнд (эрхлэгчийн шийдвэр, 2026-12)
   { title: FLOW, items: [I.topics, I.evaluations, I.finalReport, I.surveys] },
   { title: GRADES, items: [I.settings, I.teachers] },
@@ -97,7 +95,7 @@ const HEAD: NavGroup[] = [
 
 // Багш: үзлэгийн тохиргоо зөвхөн эрхлэгч, нарийн бичигт; багш нар нүүрний доор (2026-12)
 const ADVISOR: NavGroup[] = [
-  { items: [I.home, I.calendar, I.teachers] },
+  { items: [I.home, I.teachers] },
   { title: FLOW, items: [I.topics, I.projects, I.evaluations, I.surveys] },
 ]
 
@@ -108,21 +106,21 @@ export const NAV: Record<Role, NavGroup[]> = {
   // Нарийн бичиг нь мөн ментор багш: багшийн цэс + өөрийн ажлын бүлэг
   // Тэмдэглэл, протокол, тайлан нь «Баримт бичиг»-ийн дэд таб (DOC_TABS)
   secretary: [
-    { items: [I.home, I.calendar, I.teachers] },
+    { items: [I.home, I.teachers] },
     { title: FLOW, items: [I.topics, I.projects, I.evaluations, I.reviews, I.surveys] },
     // «Дүн ба тохиргоо» бүлэггүй: тохиргоо энд, багш нар нүүрний доор
     SECRETARY_GROUP,
   ],
   advisor: ADVISOR,
   student: [
-    { items: [I.home, I.calendar] },
+    { items: [I.home] },
     { title: FLOW, items: [I.topics, I.myProject, I.evaluations, I.teachers, I.surveys] }, // бүртгэл → /welcome, профайл
   ],
-  reviewer: [{ items: [I.home, I.calendar, I.teachers] }, { title: FLOW, items: [I.evaluations, I.surveys] }],
-  admin: [{ items: [I.home, I.calendar] }, { title: GRADES, items: [I.users] }],
+  reviewer: [{ items: [I.home, I.teachers] }, { title: FLOW, items: [I.evaluations, I.surveys] }],
+  admin: [{ items: [I.home] }, { title: GRADES, items: [I.users] }],
   external: [], // нэвтрэхгүй
   // Тэнхимийн туслах: зөвхөн эцсийн хамгаалалтын протокол хөтөлнө
-  dept_assistant: [{ items: [I.home, I.calendar] }, { title: FLOW, items: [I.protocol, I.users] }],
+  dept_assistant: [{ items: [I.home] }, { title: FLOW, items: [I.protocol, I.users] }],
 }
 
 
@@ -315,7 +313,7 @@ function NavDropdown({ item, pathname, active, onNavigate }: { item: NavItem; pa
 }
 
 function ThemeToggle() {
-  const [dark, setDark] = useState(true)
+  const [dark, setDark] = useState(false)
   useEffect(() => setDark(document.documentElement.dataset.theme !== 'light'), [])
   const toggle = () => {
     const next = dark ? 'light' : 'dark'
