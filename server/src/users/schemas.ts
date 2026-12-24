@@ -3,7 +3,7 @@ import { z } from 'zod'
 export const ROLES = ['student', 'advisor', 'head', 'reviewer', 'secretary', 'admin', 'dept_assistant'] as const
 
 export const USER_COLUMNS =
-  'id, email, full_name, last_name, first_name, role, student_code, phone, position, organization, degree, room, research, courses, bio, is_active, email_verified_at, created_at, updated_at'
+  'id, email, full_name, last_name, first_name, role, student_code, phone, position, organization, degree, room, research, courses, bio, survey_done, fee_paid, turnitin, repository, diploma, is_active, email_verified_at, created_at, updated_at'
 
 const email = z
   .string({ error: 'Имэйл хаягаа оруулна уу.' })
@@ -69,6 +69,11 @@ export const updateUserSchema = z
     position: optionalText,
     organization: optionalText,
     is_active: z.boolean({ error: 'Идэвхтэй эсэхийг true/false-аар илэрхийлнэ.' }),
+    survey_done: z.boolean(),
+    fee_paid: z.boolean(),
+    turnitin: z.boolean(),
+    repository: z.boolean(),
+    diploma: optionalText,
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, { error: 'Өөрчлөх талбар алга.' })
@@ -77,6 +82,8 @@ export const resetPasswordSchema = z.object({ password })
 
 export const listUsersQuery = z.object({
   role: role.optional(),
+  /** Ангилал: багш (багш, эрхлэгч), оюутан, бусад (ажилтан, шүүмжлэгч, гадны комиссын гишүүн) */
+  group: z.enum(['teacher', 'student', 'other']).optional(),
   q: z.string().trim().max(100).optional(),
   active: z.enum(['true', 'false']).optional(),
 })

@@ -19,8 +19,10 @@ export class UsersController {
   @Get()
   async list(@CurrentUser() user: AuthUser, @Query() query: unknown) {
     const f = listUsersQuery.parse(query)
-    // Гадны комиссын гишүүд системийн хэрэглэгч биш (холбоосоор л үнэлнэ)
-    const where: string[] = [`role <> 'external'`]
+    // Гадны комиссын гишүүд системийн хэрэглэгч биш (холбоосоор л үнэлнэ): зөвхөн «Бусад» ангилалд гарна
+    const where: string[] = [
+      f.group === 'teacher' ? `role in ('advisor', 'head')` : f.group === 'student' ? `role = 'student'` : f.group === 'other' ? `role not in ('advisor', 'head', 'student')` : `role <> 'external'`,
+    ]
     const params: unknown[] = []
     if (f.role) {
       params.push(f.role)

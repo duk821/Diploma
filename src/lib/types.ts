@@ -23,6 +23,12 @@ export interface User {
   is_active: boolean
   email_verified_at: string | null
   created_at: string
+  /** Оюутан: нарийн бичиг гараар тэмдэглэнэ */
+  survey_done: boolean
+  fee_paid: boolean
+  turnitin: boolean
+  repository: boolean
+  diploma: string | null
   /** Зөвхөн /auth/me: оюутан идэвхтэй улиралд өөрийн үнэлгээ бөглөөгүй бол /welcome руу */
   needs_self_assessment?: boolean
   /** Зөвхөн /auth/me: эрхлэгч идэвхтэй улиралд өөрийгөө нарийн бичгээр томилсон */
