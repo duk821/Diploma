@@ -9,7 +9,7 @@ import { Calendar } from '@/components/Calendar'
 import { NAV } from '@/components/AppShell'
 import { Channel } from '@/components/Channel'
 import { HeadDashboard } from '@/components/HeadDashboard'
-import { TestimonialModeration, TestimonialWall } from '@/components/Testimonials'
+import { MyTestimonial, TestimonialModeration, TestimonialWall } from '@/components/Testimonials'
 import { SecretaryOversight } from '@/components/SecretaryOversight'
 import { ErrorState, LoadingState, ProgressBar, Tabs } from '@/components/ui'
 import { get } from '@/lib/api'
@@ -81,7 +81,8 @@ export default function Home() {
       {user.role === 'head' ? <HeadHome todo={todo} /> : (<>
       <div className="grid gap-6 lg:grid-cols-2">
         <TodoPanel todo={todo} />
-        {quick.length > 0 && (
+        {/* Оюутан: хурдан холбоосын оронд сэтгэгдэл, зөвлөмж бичих хэсэг */}
+        {user.role === 'student' ? <MyTestimonial /> : quick.length > 0 && (
           <section className="panel">
             <div className="mb-4 flex min-h-12 items-center border-b border-line px-5 py-3">
               <h2 className="text-base font-bold text-heading">Хурдан холбоос</h2>
