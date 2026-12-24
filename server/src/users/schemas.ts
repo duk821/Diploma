@@ -3,7 +3,7 @@ import { z } from 'zod'
 export const ROLES = ['student', 'advisor', 'head', 'reviewer', 'secretary', 'admin', 'dept_assistant'] as const
 
 export const USER_COLUMNS =
-  'id, email, full_name, last_name, first_name, role, student_code, phone, position, organization, degree, room, research, courses, bio, survey_done, fee_paid, turnitin, repository, diploma, is_active, email_verified_at, created_at, updated_at'
+  'id, email, full_name, last_name, first_name, role, student_code, phone, position, organization, degree, room, research, courses, bio, survey_done, fee_paid, turnitin, repository, diploma, rombo_paid, rombo, diploma_get, sash, gown, is_active, email_verified_at, created_at, updated_at'
 
 const email = z
   .string({ error: 'Имэйл хаягаа оруулна уу.' })
@@ -74,6 +74,11 @@ export const updateUserSchema = z
     turnitin: z.boolean(),
     repository: z.boolean(),
     diploma: optionalText,
+    rombo_paid: z.boolean(),
+    rombo: z.boolean(),
+    diploma_get: z.boolean(),
+    sash: z.boolean(),
+    gown: z.boolean(),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, { error: 'Өөрчлөх талбар алга.' })

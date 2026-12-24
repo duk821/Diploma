@@ -29,6 +29,12 @@ export interface User {
   turnitin: boolean
   repository: boolean
   diploma: string | null
+  /** ЭЗС албанаас авах: ромбо, дипломын төлбөр; ромбо; диплом; тууз; төгсөлтийн хувцас */
+  rombo_paid: boolean
+  rombo: boolean
+  diploma_get: boolean
+  sash: boolean
+  gown: boolean
   /** Зөвхөн /auth/me: оюутан идэвхтэй улиралд өөрийн үнэлгээ бөглөөгүй бол /welcome руу */
   needs_self_assessment?: boolean
   /** Зөвхөн /auth/me: эрхлэгч идэвхтэй улиралд өөрийгөө нарийн бичгээр томилсон */

@@ -130,9 +130,9 @@ describe('UC1 эрхийн хяналт ба хэрэглэгч удирдах (
     expect((await roles('student')).every((r) => r === 'student')).toBe(true)
     expect((await roles('teacher')).every((r) => r === 'advisor' || r === 'head')).toBe(true)
     expect((await roles('other')).some((r) => r === 'advisor' || r === 'head' || r === 'student')).toBe(false)
-    const res = await c.http().patch(`/api/users/${c.ids.stu}`).set('Cookie', ck).send({ fee_paid: true, turnitin: true, diploma: 'Д-12345' })
+    const res = await c.http().patch(`/api/users/${c.ids.stu}`).set('Cookie', ck).send({ fee_paid: true, turnitin: true, diploma: 'Д-12345', rombo_paid: true, gown: true })
     expect(res.status).toBe(200)
-    expect(res.body.user).toMatchObject({ fee_paid: true, turnitin: true, survey_done: false, repository: false, diploma: 'Д-12345' })
+    expect(res.body.user).toMatchObject({ fee_paid: true, turnitin: true, survey_done: false, repository: false, diploma: 'Д-12345', rombo_paid: true, rombo: false, diploma_get: false, sash: false, gown: true })
   })
 
   test('оюутныг кодгүй үүсгэхгүй; кодыг том үсэгт хөрвүүлнэ', async () => {

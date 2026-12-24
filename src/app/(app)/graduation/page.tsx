@@ -10,8 +10,10 @@ import type { User } from '@/lib/types'
 import { useAction } from '@/lib/useAction'
 import { useAsync } from '@/lib/useAsync'
 
-type Flag = 'survey_done' | 'fee_paid' | 'turnitin' | 'repository'
+type Flag = 'survey_done' | 'fee_paid' | 'turnitin' | 'repository' | 'rombo_paid' | 'rombo' | 'diploma_get' | 'sash' | 'gown'
 const FLAGS: [Flag, string][] = [['survey_done', 'Судалгаа'], ['fee_paid', 'Хураамж'], ['turnitin', 'Turnitin'], ['repository', 'Бүтээлийн сан']]
+// ЭЗС албанаас авах (тэнхимийн «Ромбо, диплом, төгсөлтийн хувцас авах» хүснэгт)
+const ITEMS: [Flag, string][] = [['rombo_paid', 'Ромбо, дипломын төлбөр төлсөн'], ['rombo', 'Ромбо авах'], ['diploma_get', 'Диплом авах'], ['sash', 'Тууз авах'], ['gown', 'Төгсөлтийн хувцас авах']]
 
 export default function GraduationPage() {
   return (
@@ -34,7 +36,7 @@ function Graduation() {
 
   return (
     <>
-      <PageHeader title="Төгсөлтийн ажил" description="Оюутан бүрээр судалгаа бөглөсөн, хураамж төлсөн, Turnitin, бүтээлийн санд оруулсныг тэмдэглэж, дипломын дугаарыг оруулна. Шууд хадгалагдана." />
+      <PageHeader title="Төгсөлтийн ажил" description="Оюутан бүрээр судалгаа, хураамж, Turnitin, бүтээлийн сан, дипломын дугаар, мөн ЭЗС албанаас ромбо, диплом, тууз, төгсөлтийн хувцас авсныг тэмдэглэнэ. Шууд хадгалагдана." />
       <div className="relative mb-4">
         <Search className="pointer-events-none absolute left-3 top-3 size-4 text-slate-400" />
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Нэр, имэйл, оюутны код" className="pl-9" aria-label="Хайх" />
@@ -49,6 +51,7 @@ function Graduation() {
                 <Th>Нэр</Th>
                 {FLAGS.map(([k, l]) => <Th key={k} className="text-center">{l} <span className="font-normal text-slate-400">{list.filter((u) => u[k]).length}/{list.length}</span></Th>)}
                 <Th>Диплом</Th>
+                {ITEMS.map(([k, l]) => <Th key={k} className="min-w-28 text-center">{l} <span className="font-normal text-slate-400">{list.filter((u) => u[k]).length}/{list.length}</span></Th>)}
               </tr>
             </thead>
             <tbody>
@@ -58,10 +61,9 @@ function Graduation() {
                   {/* Хуучин бүртгэлд овог/нэр тусдаа байхгүй бол бүтэн нэр «Нэр»-д */}
                   <Td>{u.first_name ? u.last_name || '—' : '—'}</Td>
                   <Td className="font-medium">{u.first_name || u.full_name}</Td>
-                  {FLAGS.map(([k, l]) => (
-                    <Td key={k} className="text-center"><input type="checkbox" className="size-4 accent-brand-600" checked={u[k]} onChange={(e) => mark(u, { [k]: e.target.checked })} aria-label={`${u.full_name}: ${l}`} /></Td>
-                  ))}
+                  {FLAGS.map(([k, l]) => <Check key={k} u={u} k={k} l={l} mark={mark} />)}
                   <Td><Input key={u.diploma ?? ''} defaultValue={u.diploma ?? ''} onBlur={(e) => e.target.value !== (u.diploma ?? '') && mark(u, { diploma: e.target.value })} className="h-9 w-40" aria-label={`${u.full_name}: диплом`} /></Td>
+                  {ITEMS.map(([k, l]) => <Check key={k} u={u} k={k} l={l} mark={mark} />)}
                 </tr>
               ))}
             </tbody>
@@ -69,5 +71,13 @@ function Graduation() {
         )}
       </Card>
     </>
+  )
+}
+
+function Check({ u, k, l, mark }: { u: User; k: Flag; l: string; mark: (u: User, v: Partial<Pick<User, Flag>>) => void }) {
+  return (
+    <Td className="text-center">
+      <input type="checkbox" className="size-4 accent-brand-600" checked={u[k]} onChange={(e) => mark(u, { [k]: e.target.checked })} aria-label={`${u.full_name}: ${l}`} />
+    </Td>
   )
 }
