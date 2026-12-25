@@ -155,7 +155,8 @@ export class ProjectsController {
     const id = parseId(raw)
     const { student_code } = memberSchema.parse(body)
     await asUser(this.db, user, async (q) => {
-      const a = await this.leaderOnly(q, user, id)
+      // Тэнхим (эрхлэгч, нарийн бичиг) батлагдсан төсөлд ч гишүүн нэмж баг бүрдүүлнэ; оноо төсөлд тул багаар тооцогдоно
+      const a = (MANAGERS as readonly string[]).includes(user.role) ? await projectAccess(q, user, id) : await this.leaderOnly(q, user, id)
       const { rows } = await q.query<{ id: number }>(`select id from users where upper(student_code) = $1 and role = 'student' and is_active`, [student_code])
       if (!rows[0]) throw notFound('Ийм кодтой идэвхтэй оюутан олдсонгүй.')
       // Гишүүний дээд тоо, оюутны эрхийг trigger шалгана; нэг улиралд нэг төсөл — unique.
@@ -172,9 +173,14 @@ export class ProjectsController {
     const leaving = studentId === user.id
     await asUser(this.db, user, async (q) => {
       const a = await projectAccess(q, user, id)
-      if (!(a.isLeader || (leaving && a.isMember))) throw forbidden('Зөвхөн ахлагч гишүүн хасна.')
-      if (leaving && a.isLeader) throw badRequest('Ахлагч төслөөс гарахгүй. Төслийг устгана уу.')
-      if (!EDITABLE.includes(a.project.status)) throw badRequest('Хянагдаж буй эсвэл батлагдсан төслийн бүрэлдэхүүнийг өөрчлөхгүй.')
+      if (a.isStaff) {
+        const { rows } = await q.query(`select 1 from project_members where project_id = $1 and student_id = $2 and is_leader`, [id, studentId])
+        if (rows[0]) throw badRequest('Ахлагчийг хасахгүй.')
+      } else {
+        if (!(a.isLeader || (leaving && a.isMember))) throw forbidden('Зөвхөн ахлагч гишүүн хасна.')
+        if (leaving && a.isLeader) throw badRequest('Ахлагч төслөөс гарахгүй. Төслийг устгана уу.')
+        if (!EDITABLE.includes(a.project.status)) throw badRequest('Хянагдаж буй эсвэл батлагдсан төслийн бүрэлдэхүүнийг өөрчлөхгүй.')
+      }
       const { rows } = await q.query(`delete from project_members where project_id = $1 and student_id = $2 returning student_id`, [id, studentId])
       if (!rows[0]) throw notFound('Энэ оюутан төслийн гишүүн биш.')
     })

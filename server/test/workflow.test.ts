@@ -321,6 +321,19 @@ describe('Тэнхимийн шийдвэр (logic.docx 4.8, 5.2): эрхлэг�
     await as('sec').patch(`/api/projects/${pS1}/advisor`, { advisor_id: c.ids.t1 })
     await c.db.exec('update academic_years set advisor_load_max = 8')
   })
+  test('тэнхим батлагдсан төсөлд гишүүн нэмж баг бүрдүүлнэ, хасна; ахлагчийг хасахгүй; оюутан батлагдсан төсөлд нэмэхгүй', async () => {
+    const u = await as('sec').post('/api/users', { email: 'b21fa0009@ufe.edu.mn', full_name: 'Тест s9', role: 'student', student_code: 'B21FA0009', password: 'Password123' })
+    expect(u.status, JSON.stringify(u.body)).toBe(201)
+    const sid = u.body.user.id
+    expect((await as('s3').post(`/api/projects/${pTeam}/members`, { student_code: 'B21FA0009' })).status).toBe(400) // батлагдсан
+    const add = await as('sec').post(`/api/projects/${pTeam}/members`, { student_code: 'B21FA0009' })
+    expect(add.status, JSON.stringify(add.body)).toBe(201)
+    expect(add.body.project.status).toBe('approved')
+    expect(add.body.project.members.map((m: { student_code: string }) => m.student_code)).toContain('B21FA0009')
+    const leader = add.body.project.members.find((m: { is_leader: boolean }) => m.is_leader).student_id
+    expect((await as('sec').del(`/api/projects/${pTeam}/members/${leader}`)).status).toBe(400)
+    expect((await as('sec').del(`/api/projects/${pTeam}/members/${sid}`)).status).toBe(200)
+  })
 })
 
 describe('W6 үнэлгээ: эрхлэгч + ментор багш + комисс', () => {

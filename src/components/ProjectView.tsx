@@ -134,7 +134,9 @@ function TeamCard({ detail, onChange, onDeleted }: { detail: ProjectDetail; onCh
   const ownTopic = p.proposed_by_role === 'student'
   const returned = p.status === 'revision_requested' || p.status === 'rejected'
   const editable = EDITABLE.includes(p.status)
-  const canManage = access.is_leader && editable
+  // Тэнхим (эрхлэгч, нарийн бичиг) аль ч төлөвт гишүүн нэмж, хасна (баг бүрдүүлэх)
+  const staff = access.is_staff
+  const canManage = (access.is_leader && editable) || staff
   const canCancel = access.is_leader
   // Сэдвийн сангийн сэдэв эзэмшиж байвал шууд биш, тэнхимд цуцлах хүсэлт илгээнэ (өөрийн сэдвийг шууд цуцална)
   const needsRequest = !ownTopic && ['submitted', 'revision_requested', 'approved'].includes(p.status)
@@ -237,7 +239,7 @@ function TeamCard({ detail, onChange, onDeleted }: { detail: ProjectDetail; onCh
                 <span className="font-medium">{m.full_name}</span> <span className="text-slate-500">{m.student_code}</span>
                 {team && m.is_leader && <Badge tone="navy" className="ml-2">Ахлагч</Badge>}
               </span>
-              {editable && !m.is_leader && (access.is_leader || m.student_id === user.id) && (
+              {!m.is_leader && (staff || (editable && (access.is_leader || m.student_id === user.id))) && (
                 <Button variant="ghost" size="sm" loading={busy === `rm${m.student_id}`} icon={<UserMinus className="size-4" />} onClick={() => remove(m.student_id)}>
                   {m.student_id === user.id ? 'Гарах' : 'Хасах'}
                 </Button>
